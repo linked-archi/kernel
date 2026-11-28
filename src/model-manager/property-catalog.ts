@@ -82,9 +82,13 @@ export interface PropertySuggestion {
   usage?: PropertyUsage;
   /**
    * The values the model's concepts of this concept's type have, the most used first, then by value; at most
-   * {@link MAX_PROPOSED_VALUES}. Given with `usage`, and absent as it is.
+   * {@link MAX_PROPOSED_VALUES}. Given with `usage`, and absent as it is — but for a property from outside that no
+   * concept of the type has ({@link outside}), whose values are the model's concepts', counted over the model
+   * ({@link valuesInModel}).
    */
   values?: ProposedValue[];
+  /** `values` are counted over the model's concepts, not the type's (KD-13): no concept of the type has the property. */
+  valuesInModel?: true;
   /** A SHACL shape for the concept's type asks for at least one value (`sh:minCount` 1 or more). */
   required?: true;
   /** A custom property (KD-12): its name, as written. `iri` is then `schema:additionalProperty`. */
@@ -352,7 +356,7 @@ export class PropertyCatalog {
         else holders.set(p, new Set([q.subject.value]));
         const value = proposedValue(q.object);
         if (value) {
-          const key = `${value.isIri ? '<' : '"'}${value.datatype ?? ''}@${value.language ?? ''} ${value.value}`;
+          const key = valueKey(value);
           const byValue = valuesOf.get(p) ?? new Map();
           valuesOf.set(p, byValue);
           const known = byValue.get(key);
@@ -377,7 +381,7 @@ export class PropertyCatalog {
         for (const term of pairValues.get(pair) ?? []) {
           const value = proposedValue(term);
           if (!value) continue;
-          const key = `${value.isIri ? '<' : '"'}${value.datatype ?? ''}@${value.language ?? ''} ${value.value}`;
+          const key = valueKey(value);
           const byValue = customValues.get(name) ?? new Map();
           customValues.set(name, byValue);
           const known = byValue.get(key);
@@ -402,10 +406,26 @@ export class PropertyCatalog {
     const documentation = new Set([...DOCUMENTATION_PROPERTIES, ...LINKING_PROPERTIES]);
     const outside = (iri: string, group: PropertyGroup) =>
       group === 'model' && !iri.startsWith(namespace) && !documentation.has(iri) && isExternalLink(store, iri, drawn);
+    // A property from outside that no concept of the type has: what the model's concepts have, counted over the model.
+    const modelValues = (iri: string) => {
+      const byValue = new Map<string, { value: Omit<ProposedValue, 'count'>; subjects: Set<string> }>();
+      for (const q of store.getQuads(null, nn(iri), null)) {
+        const subject = q.subject.value;
+        if (q.graph.termType !== 'DefaultGraph' || models.has(subject) || pairs.has(subject) || records.has(subject)) continue;
+        const value = proposedValue(q.object);
+        if (!value) continue;
+        const known = byValue.get(valueKey(value));
+        if (known) known.subjects.add(subject);
+        else byValue.set(valueKey(value), { value, subjects: new Set([subject]) });
+      }
+      return mostUsed(byValue);
+    };
     return [
       ...[...groupOf].map(([iri, group]): PropertySuggestion => {
         const description = this.descriptionOf(iri);
         const count = holders.get(iri)?.size ?? 0;
+        const isOutside = outside(iri, group);
+        const inModel = count === 0 && isOutside ? modelValues(iri) : [];
         return {
           iri,
           label: this.labelOf(iri),
@@ -413,9 +433,13 @@ export class PropertyCatalog {
           group,
           groupLabel: heading[group],
           ...(description ? { description } : {}),
-          ...(count > 0 ? { usage: { count, of: peers.size }, values: mostUsed(valuesOf.get(iri)) } : {}),
+          ...(count > 0
+            ? { usage: { count, of: peers.size }, values: mostUsed(valuesOf.get(iri)) }
+            : inModel.length > 0
+              ? { values: inModel, valuesInModel: true as const }
+              : {}),
           ...(required.has(iri) ? { required: true as const } : {}),
-          ...(outside(iri, group) ? { outside: true as const } : {}),
+          ...(isOutside ? { outside: true as const } : {}),
         };
       }),
       ...[...customHolders].map(([name, subjects]): PropertySuggestion => ({
@@ -523,6 +547,11 @@ function declared(store: RdfStore, p: string): boolean {
 
 function offerable(iri: string): boolean {
   return !NOT_OFFERED.has(iri) && !NOT_OFFERED_NAMESPACES.some((ns) => iri.startsWith(ns));
+}
+
+/** A value's identity among those proposed: whether it is an IRI, its datatype, its language and its text. */
+function valueKey(value: Omit<ProposedValue, 'count'>): string {
+  return `${value.isIri ? '<' : '"'}${value.datatype ?? ''}@${value.language ?? ''} ${value.value}`;
 }
 
 /** A value proposed as it is written: a literal or an IRI; nothing else is model data. */

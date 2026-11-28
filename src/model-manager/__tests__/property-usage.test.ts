@@ -95,6 +95,15 @@ describe('PropertyCatalog.suggest — usage and required (KD-9)', () => {
     // On an Actor too, which no actor has: offered, with no usage.
     expect(find(catalog.suggest(`${M}a1`), 'https://schema.org/about')).toMatchObject({ group: 'model' });
     expect(find(catalog.suggest(`${M}a1`), 'https://schema.org/about')?.usage).toBeUndefined();
+    // No actor has it: what the model's concepts have is proposed, counted over the model.
+    expect(find(catalog.suggest(`${M}a1`), 'https://schema.org/about')).toMatchObject({
+      values: [{ value: 'https://example.org/topics/payments', isIri: true, count: 1 }],
+      valuesInModel: true,
+    });
+    // Where the type has it, the type's, as before.
+    expect(find(suggestions, 'https://schema.org/about')?.valuesInModel).toBeUndefined();
+    // The model's own property, used on another type only, proposes nothing.
+    expect(find(suggestions, `${M}team`)?.values).toBeUndefined();
     // A relationship's direct statement is drawn on the canvas, not added here.
     expect(find(suggestions, `${EX}serves`)).toBeUndefined();
     // A provenance record's statements — the tool's version, an edit's note — are no concept's.

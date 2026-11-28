@@ -75,7 +75,8 @@ that I can open and edit it in either tool and lose nothing.
    resource and no loaded vocabulary declares it (`schema:about` with an address); such a property takes links when
    its values in the model are links. A property the model uses from a vocabulary that is not loaded — not in the
    model's namespace, no documentation property — is marked as such (`outside`), so that a consumer may suggest it
-   for every type. A provenance record's statements (`prov:` types: the edits, the tool, the user) are no concept's
+   for every type; where no concept of the type has it, its values are what the model's concepts have, counted over
+   the model (`valuesInModel`). A provenance record's statements (`prov:` types: the edits, the tool, the user) are no concept's
    and are not offered (KD-13).
 9. A property's datatype, for a value no SHACL shape constrains, is the XSD datatype its vocabulary declares as its
    `rdfs:range`. There is none when the range is text in general (`rdfs:Literal`), a class, or not declared (KD-11).

@@ -255,5 +255,8 @@ default graph are all IRIs. Decision confirmed on 2026-11-28.
   — carries `outside: true`. It has no declared domain, so a consumer may suggest it for every type; la-gram does,
   behind a switch (its Req 3.24). A metamodel that wants it for some types only names it in a shape for them, and
   it is then the type's (`sh:path` to any IRI is offered by the shape). Decision confirmed on 2026-11-28.
+- **Values from the model, for a type that has none.** An `outside` suggestion no concept of the type has gets the
+  values the model's concepts have (not the model resource's, a pair's or a provenance record's), counted over the
+  model, with `valuesInModel: true`: suggested for every type, it would otherwise propose nothing where it is new.
 - **Provenance records are not concepts.** `suggest` skips subjects with a `prov:` type, as it skips the model
   resource and pairs: the tool's `schema:name` and `schema:softwareVersion` were offered under *used in this model*.
