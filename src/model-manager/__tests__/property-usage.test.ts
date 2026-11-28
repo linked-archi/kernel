@@ -1,0 +1,131 @@
+import { Parser } from 'n3';
+import type { Quad } from '@rdfjs/types';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { OxigraphRdfStore } from '../../rdf-engine/rdf-store.js';
+import { NAMESPACES } from '../../rdf-engine/namespaces.js';
+import { typeClosure } from '../model-queries.js';
+import { PropertyCatalog, type PropertySuggestion } from '../property-catalog.js';
+
+/**
+ * What the property catalog says of each suggestion beyond its group (KD-9): how many of the model's concepts of
+ * the type have it, which values they have, and whether a shape for the type asks for a value; the order in a group
+ * (KD-10); and a property's datatype from its range. The rest of `suggest` is tested in la-gram, through its
+ * application (KD-4).
+ */
+const EX = 'https://example.org/lang#';
+const O = 'https://example.org/other#';
+const M = 'https://example.org/model/';
+
+const DATA = `
+@prefix ex: <${EX}> .
+@prefix m: <${M}> .
+@prefix arch: <${NAMESPACES.arch}> .
+@prefix owl: <${NAMESPACES.owl}> .
+@prefix rdfs: <${NAMESPACES.rdfs}> .
+@prefix sh: <${NAMESPACES.sh}> .
+@prefix xsd: <${NAMESPACES.xsd}> .
+@prefix skos: <${NAMESPACES.skos}> .
+@prefix o: <${O}> .
+
+<https://example.org/lang> {
+  ex:Component rdfs:subClassOf arch:Element .
+  ex:Actor rdfs:subClassOf arch:Element .
+  ex:version a owl:DatatypeProperty ; rdfs:domain ex:Component ; rdfs:range xsd:integer .
+  ex:criticality a owl:DatatypeProperty ; rdfs:domain ex:Component ; rdfs:range rdfs:Literal .
+  ex:lifecycle a owl:DatatypeProperty ; rdfs:domain ex:Component .
+  ex:runsOn a owl:ObjectProperty ; rdfs:domain ex:Component ; rdfs:range ex:Component .
+  o:alpha a owl:DatatypeProperty ; rdfs:domain ex:Component .
+  ex:ComponentShape a sh:NodeShape ; sh:targetClass ex:Component ;
+    sh:property ex:criticalityShape, ex:lifecycleShape .
+  ex:criticalityShape sh:path ex:criticality ; sh:minCount 1 .
+  ex:lifecycleShape sh:path ex:lifecycle ; sh:minCount 0 .
+}
+
+m:model a arch:Model ; m:owner "The architects" .
+m:c1 a ex:Component ; m:owner "Team A" ; m:cost "10" ; ex:lifecycle "live" ; skos:note "Legacy"@en ; ex:runsOn m:c3 .
+m:c2 a ex:Component ; m:owner "Team B" ; m:owner "Team C" ; ex:version "2"^^xsd:integer ; skos:note "Legacy"@en, "Alt"@de .
+m:c3 a ex:Component ; m:owner "Team A" ; ex:runsOn m:c3 .
+m:c4 a ex:Component .
+m:a1 a ex:Actor ; m:cost "90" ; m:team "Payments" .
+`;
+
+let store: OxigraphRdfStore;
+let catalog: PropertyCatalog;
+
+beforeAll(async () => {
+  store = await OxigraphRdfStore.create();
+  store.addQuads(new Parser({ format: 'TriG' }).parse(DATA) as unknown as Quad[]);
+  const closure = typeClosure(store);
+  catalog = new PropertyCatalog(store, {
+    closure: () => closure,
+    prefixes: () => ({ ex: EX, o: O, m: M, skos: NAMESPACES.skos }),
+    modelNamespace: () => M,
+  });
+});
+afterAll(() => store.dispose());
+
+const find = (suggestions: PropertySuggestion[], iri: string) => suggestions.find((s) => s.iri === iri);
+
+describe('PropertyCatalog.suggest — usage and required (KD-9)', () => {
+  it('counts the concepts of the same type that have a property, the concept itself among them', () => {
+    const suggestions = catalog.suggest(`${M}c4`);
+    // Two values on one concept count it once; the model resource's owner is not counted.
+    expect(find(suggestions, `${M}owner`)).toMatchObject({ group: 'model', usage: { count: 3, of: 4 } });
+    expect(find(suggestions, `${M}cost`)?.usage).toEqual({ count: 1, of: 4 });
+    expect(find(suggestions, `${EX}version`)).toMatchObject({ group: 'type', usage: { count: 1, of: 4 } });
+    // Used in the model, but only on an Actor: offered, with no usage.
+    expect(find(suggestions, `${M}team`)).toMatchObject({ group: 'model' });
+    expect(find(suggestions, `${M}team`)?.usage).toBeUndefined();
+  });
+
+  it('counts by the concept’s own type', () => {
+    const suggestions = catalog.suggest(`${M}a1`);
+    expect(find(suggestions, `${M}team`)?.usage).toEqual({ count: 1, of: 1 });
+    expect(find(suggestions, `${M}cost`)?.usage).toEqual({ count: 1, of: 1 });
+    expect(find(suggestions, `${M}owner`)?.usage).toBeUndefined();
+  });
+
+  it('marks what a shape for the type asks a value of, and only that', () => {
+    const suggestions = catalog.suggest(`${M}c4`);
+    expect(find(suggestions, `${EX}criticality`)).toMatchObject({ group: 'type', required: true });
+    expect(find(suggestions, `${EX}lifecycle`)?.required).toBeUndefined(); // sh:minCount 0
+    expect(find(suggestions, `${EX}version`)?.required).toBeUndefined(); // no shape
+    expect(find(catalog.suggest(`${M}a1`), `${EX}criticality`)).toBeUndefined(); // not the Actor's
+  });
+
+  it('proposes the values the concepts of the type have, the most used first, each as it is written', () => {
+    const suggestions = catalog.suggest(`${M}c4`);
+    // Team A on two components; the model resource's owner is no component's.
+    expect(find(suggestions, `${M}owner`)?.values).toEqual([
+      { value: 'Team A', count: 2 },
+      { value: 'Team B', count: 1 },
+      { value: 'Team C', count: 1 },
+    ]);
+    expect(find(suggestions, `${EX}version`)?.values).toEqual([{ value: '2', datatype: `${NAMESPACES.xsd}integer`, count: 1 }]);
+    expect(find(suggestions, `${NAMESPACES.skos}note`)?.values).toEqual([
+      { value: 'Legacy', language: 'en', count: 2 },
+      { value: 'Alt', language: 'de', count: 1 },
+    ]);
+    expect(find(suggestions, `${EX}runsOn`)?.values).toEqual([{ value: `${M}c3`, isIri: true, count: 2 }]);
+    // None of the type has it: nothing to propose.
+    expect(find(suggestions, `${EX}criticality`)?.values).toBeUndefined();
+    expect(find(suggestions, `${M}team`)?.values).toBeUndefined();
+  });
+
+  it('lists a group by namespace, as its prefix shows it, then by name', () => {
+    const suggestions = catalog.suggest(`${M}c4`);
+    const of = (group: string) => suggestions.filter((s) => s.group === group).map((s) => s.curie);
+    // ex: before o:, whatever the names; the required and the most used are not put first.
+    expect(of('type')).toEqual(['ex:criticality', 'ex:lifecycle', 'ex:runsOn', 'ex:version', 'o:alpha']);
+    expect(of('model')).toEqual(['m:cost', 'm:owner', 'm:team', 'skos:note']);
+  });
+});
+
+describe('PropertyCatalog.datatypeOf', () => {
+  it('is the datatype the range names, and nothing for text in general, a class or no range', () => {
+    expect(catalog.datatypeOf(`${EX}version`)).toBe(`${NAMESPACES.xsd}integer`);
+    expect(catalog.datatypeOf(`${EX}criticality`)).toBeUndefined();
+    expect(catalog.datatypeOf(`${EX}runsOn`)).toBeUndefined();
+    expect(catalog.datatypeOf(`${EX}lifecycle`)).toBeUndefined();
+  });
+});

@@ -4,6 +4,47 @@
 
 ---
 
+## Values, range datatypes and the picker's order — 2026-11-28
+
+For la-gram's values proposed, its several values and *Is abstract* as a boolean (see `plan.md`, *Values, range
+datatypes and the picker's order*).
+
+- [x] `PropertySuggestion.values`: what the concepts of the concept's asserted types have, each as written (`isIri`,
+  `language`, `datatype` other than `xsd:string`) with its `count`, the most used first, then by value, at most
+  `MAX_PROPOSED_VALUES` (50); given with `usage` (KReq 4.8, KD-9, *property-usage.test.ts*).
+- [x] Within a group, sorted by namespace as the CURIE shows it, then by label, then by IRI; replaces required, then
+  most used (KReq 4.8, KD-10, *property-usage.test.ts*).
+- [x] `PropertyCatalog.datatypeOf(iri)`: the first XSD `rdfs:range` (KReq 4.9, KD-11, *property-usage.test.ts*).
+- [x] Typecheck and 877 tests across 56 files pass.
+- [x] Repack `0.1.5` again, still unpublished. `npm pack --ignore-scripts` (Node 26.13.1, npm 11.20.0) twice gives
+  the same 362-file archive, SHA-256 `8472ce5fa8cb7e37035cdc37ab6450a090ef272a0cd791045957d6f2c581281c`. Against
+  the first repack of the day only `src/model-manager/property-catalog.ts` differs.
+- [x] Installed in la-gram, the workspace and metamodel-studio, each lockfile changing only the archive's
+  integrity. The workspace's typecheck and 94 tests pass. The studio's 48 Node tests, 13 Python tests and 31 kernel
+  checks pass, and its fixtures match the assets.
+- [x] la-gram: values proposed, several values as a group, a datatype from the range, the fold's counts on demand
+  (la-gram's Req 3.24–3.27, DD-50 to DD-53); its unit and browser suites pass.
+
+## Property usage in suggestions — 2026-11-28
+
+For la-gram's *Suggested for ‹type›* fold in the Properties tab (see `plan.md`, *Property usage in suggestions*).
+
+- [x] `PropertySuggestion.usage` gives `{ count, of }` for the concepts of the concept's asserted types, the concept
+  included. `required` marks a property that a shape for the type asks for a value of (`sh:minCount` ≥ 1). Within a
+  group: required, then most used, then by name (KReq 4.8, KD-9, *property-usage.test.ts*); the order is KD-10's
+  since the second repack of the day.
+- [x] Typecheck and 875 tests across 56 files pass.
+- [x] Repack `0.1.5`, which is not published yet: decision confirmed on 2026-11-28 to keep that version for now.
+  `npm pack --ignore-scripts` (Node 26.13.1, npm 11.20.0) twice gives the same 362-file archive, SHA-256
+  `72456ae11533334ca9af1984933d5d67f72e3af4287507304c1af9f5d3872de7`. Against the archive of 2026-11-27 only
+  `src/model-manager/property-catalog.ts` differs.
+- [x] Installed in la-gram, the workspace and metamodel-studio, each with its lockfile. la-gram's and the
+  workspace's lockfiles change only the archive's integrity. The studio moves from `0.1.5-k02b.1`. la-gram's
+  typecheck and retained `property-catalog.test.ts` (13) pass. The workspace's typecheck and 94 tests pass. The
+  studio's 48 Node tests, 13 Python tests and 31 kernel checks pass, and its fixtures match the assets.
+- [x] la-gram: *Suggested for ‹type›* and the picker's count, on that archive (la-gram's Req 3.24, DD-50). la-gram's
+  2,147 unit tests and its browser check of the fold pass.
+
 ## K02b local 0.1.5 release — 2026-11-27
 
 - [x] Freeze the explicit 79-entry export map, including its asset wildcard, from the reviewed
@@ -13,7 +54,8 @@
   lists 60 module paths.
 - [x] Set the package and lockfile to `0.1.5`. Two runs of `npm pack --ignore-scripts` produce the
   same 362-file archive on Node 26.13.1 and npm 11.20.0. SHA-256
-  `56820a90bb081232e7bb59ea289f8c44096749642fadaea2ea6dda9917c3789c`.
+  `56820a90bb081232e7bb59ea289f8c44096749642fadaea2ea6dda9917c3789c`. Repacked twice on 2026-11-28: with the
+  property use counts, then with the values, range datatypes and order, as the two sections above record.
   The release README and package version account for all changes from the candidate. All 275
   assets and fixtures, and all TypeScript files, compare byte for byte.
 - [x] Typecheck and 871 tests across 55 files pass. Clean locked installs in the workspace
@@ -269,6 +311,26 @@ K02 API publication, or the PD-17 two-tool gate.
 - **No compiled build:** consumers need a TypeScript-aware bundler or runner (KD-2).
 
 ## Change log
+
+- **2026-11-28. Values proposed, a property's range datatype, and the order by namespace (KReq 4.8–4.9, KD-9 to
+  KD-11).**
+  - **`property-catalog.ts`:** a suggestion with `usage` lists `values`, what the type's concepts have, as written and
+    with how many, at most 50. `datatypeOf` gives a property's XSD `rdfs:range`. A group is sorted by namespace,
+    as the CURIE shows it, then by name.
+  - **Why:** la-gram proposes what others of the type have as a value, and adds it as they have it. core's
+    `isAbstract` has a boolean range and no shape, and was saved as text. The picker is read by eye; by count, its
+    entries moved about from one concept to the next. *property-usage.test.ts*
+  - **la-gram, the workspace and metamodel-studio** have it in `0.1.5`, repacked again.
+
+- **2026-11-28. A property suggestion says how its type uses it (KReq 4.8, KD-9).**
+  - **`property-catalog.ts`:** each `PropertySuggestion` has `usage`, how many of the model's concepts of the
+    concept's type have the property, of how many, the concept included. `required` marks a property that a SHACL
+    shape for the type asks for a value of. Within a group, required comes first, then the most used, then by name.
+  - **Why:** the picker's *Used in this model* listed every property used on any concept, by name. la-gram's
+    Properties tab is to offer what the type's other concepts have, as rows ready to fill, and the count belongs
+    with the catalog both tools use. *property-usage.test.ts*
+  - **la-gram, the workspace and metamodel-studio** have it in `0.1.5`, repacked. The version is unpublished, so
+    it stays the same.
 
 - **2026-11-27. Kernel 0.1.5 local release.** Freeze the verified package exports and conformance entry
   point. Both editors pass on a reproducible archive with the candidate's code, assets and fixtures.

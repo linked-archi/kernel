@@ -32,9 +32,21 @@
  * typed. Anything can be typed: a plain name becomes a
  * property in the model's namespace (`owner` → `m:owner`), a CURIE with a known
  * prefix is expanded, and a full IRI is taken as it is ({@link resolve}).
+ *
+ * Each suggestion also says how the model and the metamodel stand on it (KD-9):
+ * `usage`, how many of the model's concepts of the concept's type have it (the
+ * concept itself among them); `values`, what they have, the most used first, so
+ * that what a team fills in on every Application Component can be picked on the
+ * next one; and `required`, a SHACL shape for the type asks for at least one
+ * value (`sh:minCount`). Within a group, suggestions are sorted by namespace — the
+ * prefix they are shown with — then by name (KD-10).
+ *
+ * A value typed for a property no shape constrains takes the datatype its
+ * vocabulary declares as its range ({@link PropertyCatalog.datatypeOf}): core's
+ * `isAbstract` is an `xsd:boolean`.
  */
 
-import type { NamedNode } from '@rdfjs/types';
+import type { NamedNode, Term } from '@rdfjs/types';
 import type { PrefixMap, RdfStore } from '../rdf-engine/interfaces.js';
 import { NAMESPACES } from '../rdf-engine/namespaces.js';
 import type { TypeClosure } from './model-queries.js';
@@ -56,7 +68,42 @@ export interface PropertySuggestion {
   groupLabel: string;
   /** The vocabulary's definition, when it has one. */
   description?: string;
+  /**
+   * How many of the model's concepts of this concept's type have the property:
+   * `count` of the `of` concepts of the type, this one included. Absent when none has.
+   */
+  usage?: PropertyUsage;
+  /**
+   * The values the model's concepts of this concept's type have, the most used first, then by value; at most
+   * {@link MAX_PROPOSED_VALUES}. Given with `usage`, and absent as it is.
+   */
+  values?: ProposedValue[];
+  /** A SHACL shape for the concept's type asks for at least one value (`sh:minCount` 1 or more). */
+  required?: true;
 }
+
+/** How many concepts of a type have a property (see {@link PropertySuggestion.usage}). */
+export interface PropertyUsage {
+  count: number;
+  of: number;
+}
+
+/** A value the model's concepts of a type have for a property (see {@link PropertySuggestion.values}). */
+export interface ProposedValue {
+  /** A literal's text, or an IRI. */
+  value: string;
+  /** The value is an IRI — a link — not text. */
+  isIri?: true;
+  /** A literal's datatype, when it is not a plain string (`xsd:string`) or text in a language. */
+  datatype?: string;
+  /** A literal's language. */
+  language?: string;
+  /** How many of the type's concepts have it. */
+  count: number;
+}
+
+/** The most values a suggestion proposes: a property whose values are all different proposes few that help. */
+export const MAX_PROPOSED_VALUES = 50;
 
 /** What {@link PropertyCatalog.resolve} makes of typed text. */
 export interface ResolvedProperty {
@@ -205,20 +252,38 @@ export class PropertyCatalog {
     }
 
     // Constrained by a shape for the type: the shape says it belongs here.
+    const required = new Set<string>();
     for (const q of store.getQuads(null, nn(NAMESPACES.sh + 'targetClass'))) {
       if (!applicable.has(q.object.value)) continue;
       for (const link of store.getQuads(q.subject as NamedNode, nn(NAMESPACES.sh + 'property'))) {
         // A shape that lists the values (`sh:in`) makes even a link an attribute —
         // Backstage's bs:lifecycleState takes one of three named states.
         const listed = store.getQuads(link.object as NamedNode, nn(NAMESPACES.sh + 'in')).length > 0;
+        const atLeastOne = store
+          .getQuads(link.object as NamedNode, nn(NAMESPACES.sh + 'minCount'))
+          .some((m) => Number(m.object.value) >= 1);
         for (const path of store.getQuads(link.object as NamedNode, nn(NAMESPACES.sh + 'path'))) {
           // A shape on a relationship predicate constrains a relationship, drawn on the canvas.
           if (path.object.termType === 'NamedNode' && (listed || !objectProperties.has(path.object.value))) {
             offer(path.object.value, 'type');
+            if (atLeastOne) required.add(path.object.value);
           }
         }
       }
     }
+
+    // The model's concepts of the same type, this one included: what they have is counted (KD-9).
+    const peers = new Set(
+      types.flatMap((t) =>
+        store
+          .getQuads(null, T.rdfType, nn(t))
+          .filter((q) => q.graph.termType === 'DefaultGraph')
+          .map((q) => q.subject.value),
+      ),
+    );
+    const holders = new Map<string, Set<string>>();
+    // And their values, by property, each with the concepts that have it.
+    const valuesOf = new Map<string, Map<string, { value: Omit<ProposedValue, 'count'>; subjects: Set<string> }>>();
 
     // Used in this model: literal-valued properties, and anything in the model's
     // namespace — on its concepts, not on the model resource (the tool's metadata).
@@ -231,6 +296,20 @@ export class PropertyCatalog {
       if (models.has(q.subject.value)) continue;
       const p = q.predicate.value;
       if (q.object.termType === 'Literal' || p.startsWith(namespace)) offer(p, 'model');
+      if (peers.has(q.subject.value)) {
+        const subjects = holders.get(p);
+        if (subjects) subjects.add(q.subject.value);
+        else holders.set(p, new Set([q.subject.value]));
+        const value = proposedValue(q.object);
+        if (value) {
+          const key = `${value.isIri ? '<' : '"'}${value.datatype ?? ''}@${value.language ?? ''} ${value.value}`;
+          const byValue = valuesOf.get(p) ?? new Map();
+          valuesOf.set(p, byValue);
+          const known = byValue.get(key);
+          if (known) known.subjects.add(q.subject.value);
+          else byValue.set(key, { value, subjects: new Set([q.subject.value]) });
+        }
+      }
     }
 
     for (const iri of DOCUMENTATION_PROPERTIES) offer(iri, 'documentation');
@@ -242,8 +321,13 @@ export class PropertyCatalog {
       more: 'More',
     };
     return [...groupOf]
-      .map(([iri, group]) => {
+      .map(([iri, group]): PropertySuggestion => {
         const description = this.descriptionOf(iri);
+        const count = holders.get(iri)?.size ?? 0;
+        const values = [...(valuesOf.get(iri)?.values() ?? [])]
+          .map(({ value, subjects }): ProposedValue => ({ ...value, count: subjects.size }))
+          .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
+          .slice(0, MAX_PROPOSED_VALUES);
         return {
           iri,
           label: this.labelOf(iri),
@@ -251,9 +335,17 @@ export class PropertyCatalog {
           group,
           groupLabel: heading[group],
           ...(description ? { description } : {}),
+          ...(count > 0 ? { usage: { count, of: peers.size }, values } : {}),
+          ...(required.has(iri) ? { required: true as const } : {}),
         };
       })
-      .sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) || a.label.localeCompare(b.label));
+      .sort(
+        (a, b) =>
+          GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) ||
+          namespaceShown(a).localeCompare(namespaceShown(b)) ||
+          a.label.localeCompare(b.label) ||
+          a.iri.localeCompare(b.iri),
+      );
   }
 
   /**
@@ -290,6 +382,16 @@ export class PropertyCatalog {
       .some((q) => q.object.termType === 'NamedNode' && !LITERAL_RANGES.has(q.object.value) && !q.object.value.startsWith(NAMESPACES.xsd));
   }
 
+  /**
+   * The datatype a property's vocabulary declares as its range (`rdfs:range xsd:boolean`), for a value typed where
+   * no shape says: `undefined` when the range is text in general (`rdfs:Literal`), a class, or not declared.
+   */
+  datatypeOf(iri: string): string | undefined {
+    return this.store
+      .getQuads(nn(iri), nn(NAMESPACES.rdfs + 'range'))
+      .find((q) => q.object.termType === 'NamedNode' && q.object.value.startsWith(NAMESPACES.xsd))?.object.value;
+  }
+
   /** The vocabulary's label for a property, else its local name in words. */
   labelOf(iri: string): string {
     const subject = nn(iri);
@@ -315,6 +417,21 @@ export class PropertyCatalog {
 /** Whether a property may be offered at all. */
 function offerable(iri: string): boolean {
   return !NOT_OFFERED.has(iri) && !NOT_OFFERED_NAMESPACES.some((ns) => iri.startsWith(ns));
+}
+
+/** A value proposed as it is written: a literal or an IRI; nothing else is model data. */
+function proposedValue(term: Term): Omit<ProposedValue, 'count'> | undefined {
+  if (term.termType === 'NamedNode') return { value: term.value, isIri: true };
+  if (term.termType !== 'Literal') return undefined;
+  const language = term.language || undefined;
+  const datatype = !language && term.datatype.value !== NAMESPACES.xsd + 'string' ? term.datatype.value : undefined;
+  return { value: term.value, ...(datatype ? { datatype } : {}), ...(language ? { language } : {}) };
+}
+
+/** What a suggestion is sorted by first in its group: its prefix (`m:`), or the namespace of an IRI shown whole. */
+function namespaceShown(s: PropertySuggestion): string {
+  if (s.curie !== s.iri) return s.curie.slice(0, s.curie.indexOf(':') + 1);
+  return s.iri.slice(0, Math.max(s.iri.lastIndexOf('#'), s.iri.lastIndexOf('/')) + 1);
 }
 
 /** `cost center` → `costCenter`; a single word is kept as typed. */

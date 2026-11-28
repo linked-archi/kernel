@@ -39,3 +39,28 @@ and fresh test results in both applications.
 
 The K02b exit still requires the approved registry publication and consumer qualification on that artifact.
 Kotlin validation, the wider Studio engine contract and the newer meta snapshot have separate qualification.
+
+## Property usage in suggestions (2026-11-28)
+
+la-gram's Properties tab gets a *Suggested for ‹type›* fold. It shows the properties the metamodel declares for
+the type, and those that other concepts of the type have, as rows ready to fill. Decision confirmed on
+2026-11-28: the counting is the kernel's (KReq 4.8, KD-9), so la-gram's picker and fold, and the workspace, share
+one answer.
+
+| Step | Work | Done when |
+|---|---|---|
+| **1. Kernel** | `PropertySuggestion.usage` and `required`, and the order they give | Typecheck and the unit tests pass, with *property-usage.test.ts* |
+| **2. Archive** | `0.1.5` repacked, as it is not published yet (decision confirmed on 2026-11-28), and installed in la-gram, the workspace and metamodel-studio with their lockfiles | The consumers' unit suites pass on it, with la-gram's retained `property-catalog.test.ts`. The fields are optional additions, so no consumer changes anything else |
+| **3. la-gram** | The fold, and the picker's count beside an entry, specified in la-gram's own specs | la-gram's unit and browser suites pass |
+
+### Values, range datatypes and the picker's order (2026-11-28)
+
+The fold proposes what other concepts of the type have as values; a property no shape constrains takes the
+datatype of its range; the picker lists each group by namespace, then by name. Decision confirmed on 2026-11-28:
+all three are the kernel's (KReq 4.8–4.9, KD-9 to KD-11), on the same unpublished `0.1.5`.
+
+| Step | Work | Done when |
+|---|---|---|
+| **1. Kernel** | `PropertySuggestion.values`, `PropertyCatalog.datatypeOf`, the order by namespace | Typecheck and the unit tests pass, with *property-usage.test.ts* |
+| **2. Archive** | `0.1.5` repacked again and installed in la-gram, the workspace and metamodel-studio | The consumers' suites pass on it |
+| **3. la-gram** | Proposed values, range datatypes, the fold's details on demand, a property's values as a group | la-gram's unit and browser suites pass |

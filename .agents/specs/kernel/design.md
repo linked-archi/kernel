@@ -130,3 +130,56 @@ batch, intersected with the statements still present in the model. The JavaScrip
 order for the shared language and type fallback. Materializing the same statements in Oxigraph emits no edit
 event. Batches that contain identity-sensitive terms such as blank nodes take the existing quad path.
 A native load error replays the batch through that path, including after a partial insert.
+
+## KD-9 A property suggestion says how its type uses it (2026-11-28, KReq 4.8)
+
+`PropertyCatalog.suggest` gives each suggestion `usage`, `{ count, of }`. `of` is the number of concepts in the
+default graph that have one of the concept's asserted types, the concept itself included. `count` is how many of
+them have the property, counted once per concept however many values each has. The model resource's own
+properties are not counted, as they are not offered. `usage` is absent when no concept of the type has the
+property. With it come `values`: the values those concepts have, each as it is written — text with its language or
+datatype, or an IRI with `isIri` — and with how many of them have it, the most used first, then by value, at most
+`MAX_PROPOSED_VALUES` (50). `required: true` marks a property a shape for the type asks for a value of:
+`sh:minCount` 1 or more, in a shape the catalog already reads (`sh:targetClass` over the type closure). The order
+within a group is KD-10's.
+
+- **Why in the kernel.** Counting what a type's concepts have is a model query. la-gram's add-property picker and
+  its Properties tab's *Suggested for ‹type›* fold read the same answer, and so can the workspace. Counting in a
+  consumer would give each tool its own answer (Principle 1).
+- **Asserted types, not the closure.** A team's conventions follow the type. An Application Component's owner
+  says nothing about a Business Actor's, though both are `arch:Element`.
+- **Only what is offered is counted.** Lines drawn on the canvas, geometry and notation stay out of the catalog,
+  so their predicates get no count.
+- **Required is a hint, not validation.** The SHACL validator decides conformance. `required` only orders and
+  marks what to fill in.
+- **The cost.** One more set lookup per model quad, in the pass the *Used in this model* group already makes, and
+  one map entry per distinct value of a concept of the type.
+- **Values as written.** A value proposed is added as it was found, so `"Legacy"@en` stays in English and
+  `"2"^^xsd:integer` an integer. Fifty is enough for the names a team reuses (owners, platforms, states). A
+  property whose values all differ, such as a cost or an identifier, proposes values that do not help, and the
+  limit keeps them few.
+
+## KD-10 Suggestions are sorted by namespace, then by name (2026-11-28, KReq 4.8)
+
+Within a group, `suggest` sorts by the namespace as the suggestion's CURIE shows it (its prefix: `dcterms:`,
+`m:`), or, for an IRI no prefix covers, the IRI up to its local name; then by label; then by IRI. Decision
+confirmed on 2026-11-28; it replaces KD-9's first order (required, then most used).
+
+- **Why.** The add-property picker is read by eye, and each entry shows its prefixed name. Sorted by namespace,
+  a vocabulary's properties stay together, alphabetical by what one reads. Counts change as the model is edited,
+  so the order by them moved entries about from one concept to the next.
+- **What the type uses most is still first where it is suggested.** la-gram's *Suggested for ‹type›* fold sorts
+  its own rows by required, then the type's, then the count (la-gram's DD-50). The picker shows the count beside
+  an entry.
+
+## KD-11 A value takes its range's datatype where no shape says (2026-11-28, KReq 4.9)
+
+`PropertyCatalog.datatypeOf(iri)` is the first `rdfs:range` of the property that is in the XSD namespace. A
+consumer uses it for a value it adds or edits when no SHACL shape gives `sh:datatype` for the property.
+
+- **Why.** Core's `arch:isAbstract` has `rdfs:range xsd:boolean` and no shape. Without its range it was added as
+  text: `"true"`, which its vocabulary's range contradicts.
+- **Shapes first.** SHACL is the contract (la-gram's principle 3): a shape's `sh:datatype` decides where there is
+  one, and the range is the fallback.
+- **Only XSD.** `rdfs:Literal` says text of any kind, and a class says a link (`takesLinks`). `rdf:langString`
+  takes a language, which the consumer adds as it does for text.

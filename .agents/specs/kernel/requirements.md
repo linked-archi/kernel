@@ -61,6 +61,14 @@ that I can open and edit it in either tool and lose nothing.
    same place the higher is drawn above, the same in IRI order. Bringing nodes to the front or the back, or one step
    forward or backward, changes only the order between the nodes moved and those beside them: a step passes the next
    node a node overlaps, and no other two nodes that overlap change places.
+8. The properties offered for adding to a concept (la-gram's Req 3.6) each say how many of the model's concepts of
+   the concept's type have the property, counted once per concept, the concept itself included, as a count of the
+   type's concepts. Each lists the values those concepts have, each as it is written (text with its language or
+   datatype, or an IRI) and with how many have it: the most used first, then by value, at most 50. Each says whether
+   a SHACL shape for the type asks for a value (`sh:minCount` 1 or more) (KD-9). Within a group, properties are
+   sorted by namespace, as the prefix they are shown with, then by name (KD-10).
+9. A property's datatype, for a value no SHACL shape constrains, is the XSD datatype its vocabulary declares as its
+   `rdfs:range`. There is none when the range is text in general (`rdfs:Literal`), a class, or not declared (KD-11).
 
 ### Requirement 5: Change, diff and merge
 
