@@ -13,7 +13,12 @@ import {
   customPropertiesOf,
   customPropertyIri,
   customPropertyQuads,
+  customPropertyOwners,
+  customPropertyRename,
+  customPropertyRenameInModel,
   removeCustomProperty,
+  renameCustomProperty,
+  renameCustomPropertyInModel,
   setCustomPropertyValue,
 } from '../custom-properties.js';
 import { typeClosure } from '../model-queries.js';
@@ -101,6 +106,26 @@ describe('a concept’s custom properties', () => {
     expect(customPropertyQuads(store, `${M}c3`, 'Cost center', 'https://example.org/not-a-link')).toEqual([]);
   });
 
+  it('are added as a converter adds an exchange file’s: with its property ID, without a name or a value it lacks', () => {
+    // The ArchiMate converter's pair for this property of the payment platform's merchant, quad for quad.
+    const merchant = 'https://example.org/la/model/payment-platform/element/id-ba-merchant';
+    const quads = customPropertyQuads(store, merchant, 'leanixUrl', 'https://leanix.example.com/factsheet/id-ba-merchant', 'prop-def-1');
+    const pair = `${merchant}/property/668bb284d477cc80c084`;
+    expect(quads.map((q) => [q.subject.value, q.predicate.value, q.object.value])).toEqual([
+      [merchant, CUSTOM_PROPERTY, pair],
+      [pair, NAMESPACES.rdf + 'type', `${NAMESPACES.schema}PropertyValue`],
+      [pair, `${NAMESPACES.schema}propertyID`, 'prop-def-1'],
+      [pair, PAIR_NAME, 'leanixUrl'],
+      [pair, PAIR_VALUE, 'https://leanix.example.com/factsheet/id-ba-merchant'],
+    ]);
+    store.addQuads(quads);
+    expect(customPropertyQuads(store, merchant, 'leanixUrl', 'https://leanix.example.com/factsheet/id-ba-merchant', 'prop-def-1')).toEqual([]);
+    // No value: none written, and the digest says so (`-;`).
+    const empty = customPropertyQuads(store, merchant, 'note', undefined, 'prop-def-9');
+    expect(empty.map((q) => q.predicate.value)).not.toContain(PAIR_VALUE);
+    expect(empty[0]!.object.value).toBe(customPropertyIri(merchant, 'note', undefined, 'prop-def-9'));
+  });
+
   it('keep their IRI when a value is edited; a new pair the edited one’s IRI would name is named by a UUID', () => {
     const first = addCustomProperty(store, `${M}c3`, 'Owner', 'Team A');
     setCustomPropertyValue(store, first, 'Team B');
@@ -109,6 +134,102 @@ describe('a concept’s custom properties', () => {
     expect(second).not.toBe(first);
     expect(second).toMatch(new RegExp(`^${M}c3/property/[0-9a-f-]{36}$`));
     expect(customPropertiesOf(store, `${M}c3`).map((p) => p.value)).toEqual(['Team A', 'Team B']);
+  });
+
+  it('are renamed, every value of the name, keeping each pair’s IRI and its value as written', () => {
+    renameCustomProperty(store, `${M}c1`, 'Tier', '  Level ');
+    expect(customPropertiesOf(store, `${M}c1`)).toEqual([
+      { iri: `${M}c1-tier`, name: 'Level', value: '1', language: 'en', propertyId: 'prop-tier' },
+      { iri: `${M}c1-owner`, name: 'Owner', value: 'Team A' },
+    ]);
+    // The new name plain text, as the converters write it; the old one gone.
+    const names = store.getQuads(nn(`${M}c1-tier`), nn(PAIR_NAME), null);
+    expect(names.map((q) => [q.object.value, (q.object as { language?: string }).language])).toEqual([['Level', '']]);
+    // Several values of the name, all of them; another concept's of the same name unchanged.
+    addCustomProperty(store, `${M}c1`, 'Owner', 'Team B');
+    renameCustomProperty(store, `${M}c1`, 'Owner', 'Steward');
+    expect(customPropertiesOf(store, `${M}c1`).map((p) => `${p.name}=${p.value}`)).toEqual(['Level=1', 'Steward=Team A', 'Steward=Team B']);
+    expect(customPropertiesOf(store, `${M}c2`).map((p) => p.name)).toEqual(['Owner']);
+    // An unnamed pair, `''`, is given a name.
+    store.addQuads(new Parser().parse(`<${M}c3> <${CUSTOM_PROPERTY}> <${M}c3-x> . <${M}c3-x> <${PAIR_VALUE}> "v" .`) as unknown as Quad[]);
+    renameCustomProperty(store, `${M}c3`, '', 'Named');
+    expect(customPropertiesOf(store, `${M}c3`)).toEqual([{ iri: `${M}c3-x`, name: 'Named', value: 'v' }]);
+  });
+
+  it('are not renamed to nothing nor to their name; a value the new name has already is not had twice', () => {
+    expect(customPropertyRename(store, `${M}c1`, 'Owner', '   ')).toEqual({ removed: [], added: [] });
+    expect(customPropertyRename(store, `${M}c1`, 'Owner', ' Owner ')).toEqual({ removed: [], added: [] });
+    // c2 has Owner = Team A; its owner = Team A, renamed Owner, goes — and its owner = Team C is renamed.
+    addCustomProperty(store, `${M}c2`, 'owner', 'Team A');
+    const other = addCustomProperty(store, `${M}c2`, 'owner', 'Team C');
+    const change = customPropertyRename(store, `${M}c2`, 'owner', 'Owner');
+    renameCustomProperty(store, `${M}c2`, 'owner', 'Owner');
+    expect(customPropertiesOf(store, `${M}c2`)).toEqual([
+      { iri: `${M}c2-owner`, name: 'Owner', value: 'Team A' },
+      { iri: other, name: 'Owner', value: 'Team C' },
+    ]);
+    expect(change.removed.filter((q) => q.predicate.value === PAIR_VALUE).map((q) => q.object.value)).toEqual(['Team A']);
+  });
+
+  it('are renamed for their concept alone: a pair something else links to stays, and the concept has a copy', () => {
+    store.addQuads(new Parser().parse(`<${M}c3> <${CUSTOM_PROPERTY}> <${M}c1-tier> .`) as unknown as Quad[]);
+    renameCustomProperty(store, `${M}c3`, 'Tier', 'Level');
+    expect(customPropertiesOf(store, `${M}c1`).find((p) => p.iri === `${M}c1-tier`)?.name).toBe('Tier');
+    const copy = customPropertyIri(`${M}c3`, 'Level', '1', 'prop-tier');
+    expect(customPropertiesOf(store, `${M}c3`)).toEqual([{ iri: copy, name: 'Level', value: '1', language: 'en', propertyId: 'prop-tier' }]);
+    expect(store.getQuads(nn(`${M}c3`), nn(CUSTOM_PROPERTY), nn(`${M}c1-tier`))).toHaveLength(0);
+    expect(store.getQuads(nn(copy), nn(NAMESPACES.rdf + 'type'), nn(`${NAMESPACES.schema}PropertyValue`))).toHaveLength(1);
+  });
+
+  it('are renamed across the model on everything that has them, a shared pair once', () => {
+    expect(customPropertyOwners(store, 'Owner')).toEqual([`${M}a1`, `${M}c1`, `${M}c2`]);
+    expect(customPropertyOwners(store, 'Release')).toEqual([`${M}model`]);
+    // c3 shares c1's pair; c2 has Team A by the new name already.
+    store.addQuads(new Parser().parse(`<${M}c3> <${CUSTOM_PROPERTY}> <${M}c1-owner> .`) as unknown as Quad[]);
+    const kept = addCustomProperty(store, `${M}c2`, 'Steward', 'Team A');
+    renameCustomPropertyInModel(store, 'Owner', ' Steward ');
+    expect(customPropertyOwners(store, 'Owner')).toEqual([]);
+    expect(customPropertyOwners(store, 'Steward')).toEqual([`${M}a1`, `${M}c1`, `${M}c2`, `${M}c3`]);
+    expect(customPropertiesOf(store, `${M}c1`)[0]).toEqual({ iri: `${M}c1-owner`, name: 'Steward', value: 'Team A' });
+    expect(customPropertiesOf(store, `${M}c3`)).toEqual([{ iri: `${M}c1-owner`, name: 'Steward', value: 'Team A' }]);
+    expect(customPropertiesOf(store, `${M}a1`)).toEqual([{ iri: `${M}a1-owner`, name: 'Steward', value: 'Team Z' }]);
+    expect(customPropertiesOf(store, `${M}c2`)).toEqual([{ iri: kept, name: 'Steward', value: 'Team A' }]);
+    expect(quadsOf(`${M}c2-owner`)).toHaveLength(0);
+    // The model's own, of another name, untouched.
+    expect(customPropertiesOf(store, `${M}model`)[0]?.name).toBe('Release');
+  });
+
+  it('are renamed across the model but for what else links to a pair, which keeps it', () => {
+    store.addQuads(new Parser().parse(`<${M}c9> <${NAMESPACES.prov}wasDerivedFrom> <${M}c2-owner> .`) as unknown as Quad[]);
+    renameCustomPropertyInModel(store, 'Owner', 'Steward');
+    expect(customPropertiesOf(store, `${M}c2`)).toEqual([
+      { iri: customPropertyIri(`${M}c2`, 'Steward', 'Team A'), name: 'Steward', value: 'Team A' },
+    ]);
+    expect(store.getQuads(nn(`${M}c2-owner`), nn(PAIR_NAME), null).map((q) => q.object.value)).toEqual(['Owner']);
+  });
+
+  it('are renamed by a change undone as its inverse: the model as it was', () => {
+    const snapshot = () =>
+      store
+        .getQuads(null, null, null)
+        .filter((q) => q.graph.termType === 'DefaultGraph')
+        .map((q) => `${q.subject.value} ${q.predicate.value} ${q.object.termType}:${q.object.value}@${(q.object as { language?: string }).language ?? ''}`)
+        .sort();
+    store.addQuads(new Parser().parse(`<${M}c3> <${CUSTOM_PROPERTY}> <${M}c1-tier> . <${M}c9> <${NAMESPACES.prov}wasDerivedFrom> <${M}a1-owner> .`) as unknown as Quad[]);
+    addCustomProperty(store, `${M}c2`, 'Steward', 'Team A');
+    const before = snapshot();
+    for (const change of [
+      customPropertyRenameInModel(store, 'Owner', 'Steward'),
+      customPropertyRename(store, `${M}c3`, 'Tier', 'Level'),
+      customPropertyRename(store, `${M}c1`, 'Owner', 'Steward'),
+    ]) {
+      store.removeQuads(change.removed);
+      store.addQuads(change.added);
+      expect(snapshot()).not.toEqual(before);
+      store.removeQuads(change.added);
+      store.addQuads(change.removed);
+      expect(snapshot()).toEqual(before);
+    }
   });
 
   it('are removed with their pair, exactly the quads collected; a pair something else links to stays', () => {

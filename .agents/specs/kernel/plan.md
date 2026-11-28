@@ -76,3 +76,14 @@ is a custom property, its value plain text, and the kernel stays `0.1.5` (KReq 4
 | **1. Kernel** | `custom-properties.ts`, exported; the catalog's custom suggestions and `resolve`; a concept's pairs in its cascade | Typecheck and the unit tests pass, with *custom-properties.test.ts* |
 | **2. Archive** | `0.1.5` repacked again and installed in la-gram, the workspace and metamodel-studio | The consumers' suites pass on it |
 | **3. la-gram** | A pair as a property: listed by name, edited, removed, added from the picker and the fold | la-gram's unit and browser suites pass |
+
+### Renaming a custom property (2026-11-28)
+
+A concept's custom property is renamed by its name, all its values together, on that concept or across the model.
+Decisions confirmed on 2026-11-28, on the same unpublished `0.1.5` (KReq 4.11, KD-12).
+
+| Step | Work | Done when |
+|---|---|---|
+| **1. Kernel** | `customPropertyRename` and `customPropertyRenameInModel` (the changes), `renameCustomProperty`, `renameCustomPropertyInModel` and `customPropertyOwners` | Typecheck and the unit tests pass, with *custom-properties.test.ts* |
+| **2. Archive** | `0.1.5` repacked again and installed in la-gram, the workspace and metamodel-studio | The consumers' suites pass on it |
+| **3. la-gram** | A custom property's name edited in the Properties tab, *Only here* or *Across the model*, one undoable step | la-gram's unit and browser suites pass |

@@ -76,8 +76,15 @@ that I can open and edit it in either tool and lose nothing.
     a `schema:PropertyValue` the concept has through `schema:additionalProperty`, with `schema:name` and
     `schema:value` as plain text, named `{concept}/property/{digest}` exactly as the converters' `PartIri` names it.
     The same name and value on the same concept give the same IRI, whichever tool wrote them. Custom properties are
-    read, added, edited (the pair keeps its IRI) and removed (with a `collect…` twin). A pair goes with its concept
+    read, added — with the source's property ID (`schema:propertyID`), and without a name or a value the source
+    lacks, as the converters write them — edited (the pair keeps its IRI) and removed (with a `collect…` twin). A pair goes with its concept
     when the concept is deleted, unless something else links to it (KD-12).
+11. A concept's custom property is renamed by its name: each of the concept's pairs by that name is given the new name,
+    as plain text, and keeps its IRI. A pair something else links to as well keeps its name for that, and the concept
+    has a copy of it by the new name. A pair that would then have the same name and value as another of the concept's
+    is removed, so the concept has it once. An empty name, or the same name, changes nothing. A custom property is
+    renamed across the model in the same way on everything in the model that has it — elements, relationships, views
+    and the model itself — a pair several of them share renamed once (KD-12).
 
 ### Requirement 5: Change, diff and merge
 

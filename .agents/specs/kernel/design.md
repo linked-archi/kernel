@@ -184,17 +184,19 @@ consumer uses it for a value it adds or edits when no SHACL shape gives `sh:data
 - **Only XSD.** `rdfs:Literal` says text of any kind, and a class says a link (`takesLinks`). `rdf:langString`
   takes a language, which the consumer adds as it does for text.
 
-## KD-12 Custom properties are the converters' `schema:PropertyValue` pairs (2026-11-28, KReq 4.10)
+## KD-12 Custom properties are the converters' `schema:PropertyValue` pairs (2026-11-28, KReq 4.10–4.11)
 
 `custom-properties.ts` reads and writes a property no vocabulary declares as the converters write one: the concept
 `schema:additionalProperty` a pair, the pair `a schema:PropertyValue` with `schema:name` and `schema:value`, both
 plain literals. `customPropertyIri` is the converters' `PartIri.propertyValue`: `partIri(owner, 'property',
 keyDigest(encode(owner, 'property', propertyID, name, value, description)))`, each part written as its length, `:`,
-itself and `;`, an absent one as `-;`. `customPropertyQuads` gives the quads to add: none when the concept has that
-pair; a UUID-named pair (`{owner}/property/{uuid}`) when the converters' IRI already names another pair, an edited
-one. `setCustomPropertyValue` replaces a pair's value and keeps its IRI. `collectCustomProperty` is the removal's
-twin: the link, and the pair's own quads unless something else links to it. `cascade.ts` takes a concept's
-unshared pairs with it. In `PropertyCatalog`, a typed name that is no CURIE with a known prefix and no absolute IRI
+itself and `;`, an absent one as `-;`. `customPropertyQuads` gives the quads to add — with a source's property ID,
+and without a name or a value the source lacks, so la-gram's ArchiMate exchange import writes the converter's pairs:
+none when the concept has that pair; a UUID-named pair (`{owner}/property/{uuid}`) when the converters' IRI
+already names another pair, an edited one. `setCustomPropertyValue` replaces a pair's value and keeps its IRI;
+`customPropertyRename` renames a concept's custom property (below). `collectCustomProperty` is the removal's twin:
+the link, and the pair's own quads unless something else links to it. `cascade.ts` takes a concept's unshared pairs
+with it. In `PropertyCatalog`, a typed name that is no CURIE with a known prefix and no absolute IRI
 resolves to a custom property (`customName`), and the model's pairs are suggestions by name: `iri` is
 `schema:additionalProperty`, `customName` the name, with `usage` and `values` over the type's concepts as KD-9
 counts any property. The package exports the module, so its export map has 80 entries.
@@ -213,3 +215,17 @@ namespace (`owner` → `m:owner`); a value is plain text.
   another resource is a property of its own.
 - **An edit keeps the IRI.** A part is never renamed (la-gram's conventions), so after an edit the IRI no longer
   says what the pair says. Only a new pair the digest would give the same IRI needs another name.
+- **A rename by name, for one concept or across the model (KReq 4.11).** `customPropertyRename` and
+  `customPropertyRenameInModel` return the quads they remove and add, so a rename is one inverse-diffable change;
+  `renameCustomProperty` and `renameCustomPropertyInModel` apply them. Both take every pair of a concept by the old
+  name, because a property's values are listed together under it: the first on one concept, the second on each
+  that `customPropertyOwners` finds — whatever in the default graph has a pair of that name through
+  `schema:additionalProperty`, the model resource included. A pair's `schema:name` is replaced and its IRI kept, as an
+  edited value keeps it, once however many of the renamed concepts share it. A pair something outside them links to
+  as well is not renamed under that: each renamed concept drops its link and gets a copy, with every statement but
+  the name, named as `customPropertyQuads` names a pair. A pair that would repeat one a concept has by the new name,
+  value for value, is dropped by that concept, and removed when nothing else keeps it, as adding the same pair twice
+  adds nothing. One rule for both, over a set of concepts (`renameChange`), so one concept is the set of one.
+
+  Decision confirmed on 2026-11-28: the rename across the model is a choice la-gram offers beside the name; renaming
+  on one concept stays the default.

@@ -4,13 +4,36 @@
 
 ---
 
+## Renaming a custom property — 2026-11-28
+
+For la-gram's rename of a custom property (see `plan.md`, *Renaming a custom property*).
+
+- [x] `customPropertyRename`, the change, and `renameCustomProperty`. Every pair of the concept by the name is renamed
+  and keeps its IRI. A pair another concept links to is copied for the concept instead. A value the concept has
+  already by the new name is not had twice. An empty name, or the same name, changes nothing (KReq 4.11, KD-12,
+  *custom-properties.test.ts*).
+- [x] Across the model: `customPropertyOwners`, `customPropertyRenameInModel` and `renameCustomPropertyInModel`, on
+  one rule with the rename on one concept; a pair the renamed concepts share renamed once; each change undone as its
+  inverse gives the model back (KReq 4.11, KD-12, *custom-properties.test.ts*).
+- [x] Typecheck and 892 tests across 57 files pass.
+- [x] Repack `0.1.5` again, still unpublished. `npm pack --ignore-scripts` (Node 26.13.1, npm 11.20.0) twice gives
+  the same 363-file archive, SHA-256 `c5c63bbc7acf5ff089ff85f181775a292ed986d3501aade3aa5aa51d7f6a1dbd`
+  (`38b1a395…`, with the rename on one concept, and `04dc594b…` before it). Against `04dc594b…` only
+  `src/model-manager/custom-properties.ts` differs.
+- [x] Installed in la-gram, the workspace and metamodel-studio, each lockfile changing only the archive's integrity.
+  The workspace's typecheck and 101 tests pass. The studio's 48 Node tests, 13 Python tests and 31 kernel checks
+  pass.
+- [x] la-gram: a custom property renamed from its name in the Properties tab, *Only here* or *Across the model*
+  (la-gram's Req 3.29); its unit and browser suites pass.
+
 ## Custom properties — 2026-11-28
 
 For la-gram's custom properties (see `plan.md`, *Custom properties*).
 
 - [x] `custom-properties.ts`: `customPropertyIri`, the converters' `PartIri.propertyValue` (their output's digests
   for the payment platform's merchant reproduced); `customPropertiesOf`, `customPropertyQuads` (none when the concept
-  has the pair, a UUID-named one when the converters' IRI names an edited pair), `addCustomProperty`,
+  has the pair, a UUID-named one when the converters' IRI names an edited pair; with a source's property ID, and
+  without a name or a value it lacks — the converter's pair, quad for quad), `addCustomProperty`,
   `setCustomPropertyValue`, `collectCustomProperty` and `removeCustomProperty` (KReq 4.10, KD-12,
   *custom-properties.test.ts*).
 - [x] `cascade.ts`: a concept's unshared pairs go with it (*custom-properties.test.ts*).
@@ -18,16 +41,17 @@ For la-gram's custom properties (see `plan.md`, *Custom properties*).
   statements not offered; a name typed that is no CURIE with a known prefix and no absolute IRI resolved to a custom
   property (KReq 4.8, KD-12, *custom-properties.test.ts*).
 - [x] Exported as `./model-manager/custom-properties.js`: the export map has 80 entries.
-- [x] Typecheck and 885 tests across 57 files pass.
+- [x] Typecheck and 886 tests across 57 files pass.
 - [x] Repack `0.1.5` again, still unpublished (decision confirmed on 2026-11-28). `npm pack --ignore-scripts` (Node
   26.13.1, npm 11.20.0) twice gives the same 363-file archive, SHA-256
-  `8123ea74f1a54e36f2bdea2e3aa81d210fef1e875c92d1c877c90ba229cc9053`. Against the second repack of the day,
+  `04dc594b26332ae57eaface173891873c346d6ea8c44cbd4f4ea1258e128e1d1` (with the property ID; `8123ea74…` before it). Against the second repack of the day,
   `package.json`, `cascade.ts` and `property-catalog.ts` differ and `custom-properties.ts` is new.
 - [x] Installed in la-gram, the workspace and metamodel-studio, each lockfile changing only the archive's integrity.
   The workspace's typecheck and 101 tests pass. The studio's 48 Node tests, 13 Python tests and 31 kernel checks
   pass, and its fixtures match the assets.
 - [x] la-gram: custom properties listed, edited, removed, added from the picker and the fold (la-gram's Req 3.28,
-  DD-55); its unit and browser suites pass.
+  DD-55), and its ArchiMate exchange import's properties written as the converter's pairs (Req 13.7); its unit and
+  browser suites pass.
 
 ## Values, range datatypes and the picker's order — 2026-11-28
 
@@ -79,9 +103,9 @@ For la-gram's *Suggested for ‹type›* fold in the Properties tab (see `plan.m
   lists 60 module paths.
 - [x] Set the package and lockfile to `0.1.5`. Two runs of `npm pack --ignore-scripts` produce the
   same 362-file archive on Node 26.13.1 and npm 11.20.0. SHA-256
-  `56820a90bb081232e7bb59ea289f8c44096749642fadaea2ea6dda9917c3789c`. Repacked three times on 2026-11-28: with the
-  property use counts, with the values, range datatypes and order, and with custom properties, as the three
-  sections above record. The export map has 80 entries since the third.
+  `56820a90bb081232e7bb59ea289f8c44096749642fadaea2ea6dda9917c3789c`. Repacked five times on 2026-11-28: with the
+  property use counts, with the values, range datatypes and order, with custom properties, and twice with their
+  rename, as the sections above record. The export map has 80 entries since the third.
   The release README and package version account for all changes from the candidate. All 275
   assets and fixtures, and all TypeScript files, compare byte for byte.
 - [x] Typecheck and 871 tests across 55 files pass. Clean locked installs in the workspace
@@ -338,10 +362,22 @@ K02 API publication, or the PD-17 two-tool gate.
 
 ## Change log
 
+- **2026-11-28. Renaming a custom property, on a concept or across the model (KReq 4.11, KD-12).**
+  - **`custom-properties.ts`:** `customPropertyRename` gives the quads a rename removes and adds, and
+    `renameCustomProperty` applies them. A concept's pairs by the name are renamed and keep their IRIs. A pair
+    another concept links to is copied for the concept being renamed. A value the concept already has by the new
+    name is not had twice. `customPropertyRenameInModel` and `renameCustomPropertyInModel` do the same on
+    everything `customPropertyOwners` finds with the name, a shared pair renamed once.
+  - **Why:** a custom property's name was set only when it was added; la-gram renames one in its Properties tab.
+    *custom-properties.test.ts*
+  - **la-gram, the workspace and metamodel-studio** have it in `0.1.5`, repacked again.
+
 - **2026-11-28. Custom properties, as the converters keep them (KReq 4.10, KD-12).**
   - **`custom-properties.ts`**, new and exported: a concept's `schema:PropertyValue` pairs read, added — named
     `{concept}/property/{digest}` as the converters' `PartIri` names them — edited, keeping the IRI, and removed
     with a `collect…` twin. **`cascade.ts`:** a concept's unshared pairs go with it.
+  - `customPropertyQuads` takes a source's property ID and leaves out a name or a value it lacks, so la-gram's
+    ArchiMate exchange import writes the converter's pairs.
   - **`property-catalog.ts`:** the model's custom properties are offered by name, counted and with values; a name
     typed that is no CURIE with a known prefix and no IRI is a custom property, no longer a property in the model's
     namespace.
