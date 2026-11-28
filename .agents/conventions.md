@@ -72,7 +72,6 @@ src/
   metamodel-manager/   asset sources, loader, catalogue, palette, notation, viewpoints, SHACL property descriptors
   model-manager/       session, namespace, element/relationship/view managers, RDF edits, cascade, diff, merge, questions
   import-export/       model-io.ts only: reading and writing model files
-  types/               build-flags.d.ts, the build-time globals the modules read (until K02)
   storage-scope.ts     the browser storage names by la-gram's channel; version-history.ts needs it (until K02)
   __tests__/           sync-assets.test.ts, and fixtures/merge and fixtures/diff (the seed of the conformance suite)
 assets/                bundled metamodels, laid out as meta.linked.archi

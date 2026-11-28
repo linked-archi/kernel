@@ -458,6 +458,74 @@ describe('a large addition, given to the inner store in the background (Task 22)
     expect(keys(inner.getQuads(null, null, null, DG))).toEqual(keys(store.getQuads(null, null, null, DG)));
   });
 
+  it('finishes a large pending write natively without rebuilding the model graph or notifying listeners', async () => {
+    const { inner, store } = await stores();
+    try {
+      const resource = nn('https://ex.org/record');
+      const label = nn('http://www.w3.org/2004/02/skos/core#prefLabel');
+      const labels = [literal('Zèbre', 'fr'), literal('Aardvark', 'nl')];
+      const assertion = quad(resource, nn(P), literal('Line one\nline two', 'en'));
+      const quotation = quad(resource, nn('http://www.w3.org/1999/02/22-rdf-syntax-ns#reifies'), assertion) as unknown as Quad;
+      const quads = [
+        ...many(6000),
+        ...labels.map(value => quad(resource, label, value) as unknown as Quad),
+        quotation,
+      ];
+      store.addQuads(quads);
+      store.removeQuads([quads[600]]);
+      const originalOrder = store.getQuads(resource, label, null, DG);
+      const model = store.modelGraph();
+      const notify = vi.fn();
+      store.subscribe(notify);
+      const load = vi.spyOn(inner, 'load');
+      store.giveAll();
+      expect(load).toHaveBeenCalledExactlyOnceWith(expect.any(String), { format: 'application/n-triples' });
+      expect(store.behind).toBe(false);
+      expect(store.modelGraph()).toBe(model);
+      expect(store.getQuads(resource, label, null, DG)).toEqual(originalOrder);
+      expect(inner.has(quotation)).toBe(true);
+      expect(inner.has(quads[600])).toBe(false);
+      expect(inner.getQuads(null, null, null, DG)).toHaveLength(quads.length - 1);
+      expect(store.getQuads(null, null, null, nn('https://ex.org/g'))).toHaveLength(1);
+      expect(notify).not.toHaveBeenCalled();
+    } finally {
+      store.dispose();
+    }
+  });
+
+  it('keeps blank node identities by finishing their pending write through the quad path', async () => {
+    const { inner, store } = await stores();
+    try {
+      const blank = quad(DataFactory.blankNode('stable'), nn(P), literal('Kept')) as unknown as Quad;
+      store.addQuads([...many(6000), blank]);
+      const load = vi.spyOn(inner, 'load');
+      store.giveAll();
+      expect(load).not.toHaveBeenCalled();
+      expect(store.behind).toBe(false);
+      expect(inner.has(blank)).toBe(true);
+    } finally {
+      store.dispose();
+    }
+  });
+
+  it('finishes through the quad path if a native insertion fails after writing part of the batch', async () => {
+    const { inner, store } = await stores();
+    try {
+      const quads = many(6000);
+      store.addQuads(quads);
+      const load = vi.spyOn(inner, 'load').mockImplementationOnce(() => {
+        inner.addQuads([quads[0]]);
+        throw new Error('Native load failed');
+      });
+      store.giveAll();
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(store.behind).toBe(false);
+      expect(keys(inner.getQuads(null, null, null, DG))).toEqual(keys(quads));
+    } finally {
+      store.dispose();
+    }
+  });
+
   it('the whole model removed — another opened — is cleared in one go, told to listeners, the backlog dropped', async () => {
     const { inner, store } = await stores();
     const first = many(7000);

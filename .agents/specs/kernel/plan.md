@@ -18,10 +18,9 @@ flowchart LR
 | **K01** | Repository; the modules, their tests, fixtures, scripts and assets copied from la-gram; package, type-check, tests, CI; Git history imported | `npm install`, `npm run typecheck` and `npm test` pass; `npm pack` produces a tarball that installs in an empty project; the history import matches the copy file for file |
 | **K02** | The public API, frozen from the calls the workspace (W03, W04) and la-gram (L01) make; the findings queued in `tasks.md`; the conformance suite; the first published version | A published version installs from the registry; the conformance suite gives the same IRIs, Turtle and findings in the kernel, la-gram and the platform's validator |
 
-**L01:** la-gram consumes the same installed archive as the workspace as of 2026-11-24. Its migration task
-records web/desktop/CLI/browser checks and the API inventory. Shared modules are no longer copied between
-repositories. Updates are made here and delivered through a qualified archive and consumer lockfiles.
-The migration task retains explicit closure checks; E1/A remains open for the full metamodel matrix.
+**L01 complete, 2026-11-27.** la-gram and the workspace passed the full local metamodel matrix on the same
+`0.1.5` archive. la-gram's migration task records web, desktop, CLI and browser checks and the API inventory.
+Updates are made in the kernel and delivered through a qualified archive and consumer lockfiles.
 
 ## K01 qualification
 
@@ -32,8 +31,11 @@ The [task log](tasks.md) records the artifact digests and the exact ArchiMate 3.
 
 ## K02 package and conformance
 
-The K02b candidate has an explicit package export map and a shared open/save/validation check in the kernel,
-workspace and modeller unit suites. It takes the committed ArchiMate 3.2 asset from kernel `7f17a3a`, which
-matches meta `9a8dd0b`. The [task log](tasks.md) records the exact packed dependency checked in both tools.
-Registry publication and qualification of the final released version require review of the candidate. Kotlin
-qualification and the wider Studio engine contract follow the local editor work.
+The K02b local editor API is frozen in `0.1.5` through the explicit export map in `package.json`. It includes
+the shared open/save/validation runner and fixtures used by the kernel, workspace and modeller unit suites.
+The release carries the candidate's code and bundled assets, including the ArchiMate 3.2 asset from kernel
+`7f17a3a` and the drawing-order assets. The [task log](tasks.md) records the import audit, exact archive
+and fresh test results in both applications.
+
+The K02b exit still requires the approved registry publication and consumer qualification on that artifact.
+Kotlin validation, the wider Studio engine contract and the newer meta snapshot have separate qualification.

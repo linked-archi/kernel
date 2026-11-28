@@ -9,6 +9,7 @@ import SHACLValidator from 'rdf-validate-shacl';
 import { isInstanceOf } from 'rdf-validate-shacl/src/dataset-utils.js';
 import { Store as N3Store, DataFactory } from 'n3';
 import type { Quad, NamedNode, Term } from '@rdfjs/types';
+import { selectLocalizedLiteral } from './localized-text.js';
 import type {
   ShaclValidator,
   ValidationReport,
@@ -84,7 +85,7 @@ export class RdfShaclValidator implements ShaclValidator {
   validateStore(data: N3Store, shapesGraph: Quad[], options: RunOptions = {}): ValidationReport {
     const engine = this.compiled(shapesGraph);
     guard(engine, options);
-    return runCompiledOn(engine, data);
+    return runCompiledOn(engine, data, options.preferredLanguage);
   }
 
   /**
@@ -110,7 +111,7 @@ export class RdfShaclValidator implements ShaclValidator {
       }
     }
     try {
-      return toValidationReport(run.getReport(), engine.shapesStore, data);
+      return toValidationReport(run.getReport(), engine.shapesStore, data, options.preferredLanguage);
     } finally {
       release(engine.validator);
     }
@@ -150,6 +151,8 @@ interface CompiledShapes {
 
 /** How to run a validation. */
 export interface RunOptions {
+  /** Preferred language for labels quoted in generated findings. Defaults to English. */
+  preferredLanguage?: string;
   /**
    * Whether to stop checking a node against a shape after 50 checks in one
    * run — rdf-validate-shacl's guard against a shape nested in itself. When no
@@ -270,10 +273,10 @@ function compileShapes(shapesGraph: Quad[]): CompiledShapes {
   return { validator, shapesStore, nodeChecks };
 }
 
-function runCompiledOn(engine: CompiledShapes, dataStore: N3Store): ValidationReport {
+function runCompiledOn(engine: CompiledShapes, dataStore: N3Store, preferredLanguage?: string): ValidationReport {
   const report = engine.validator.validate(dataStore);
   try {
-    return toValidationReport(report, engine.shapesStore, dataStore);
+    return toValidationReport(report, engine.shapesStore, dataStore, preferredLanguage);
   } finally {
     release(engine.validator);
   }
@@ -335,6 +338,7 @@ function toValidationReport(
   report: ReturnType<SHACLValidator['validate']>,
   shapesStore: N3Store,
   dataStore: N3Store,
+  preferredLanguage?: string,
 ): ValidationReport {
   const results: ValidationResult[] = report.results.map((r) => {
     const severityIri = r.severity?.value ?? `${SH}Violation`;
@@ -356,6 +360,7 @@ function toValidationReport(
       sourceComponent,
       path,
       value,
+      preferredLanguage,
     });
 
     const mapped: ValidationResult = {
@@ -449,6 +454,7 @@ function resolveMessage(ctx: {
   sourceComponent: string;
   path: string;
   value: string;
+  preferredLanguage?: string;
 }): string {
   if (hasAuthoredMessage(ctx.shapesStore, ctx.shapeTerm)) {
     const authored = firstMessage(ctx.result);
@@ -465,6 +471,7 @@ function resolveMessage(ctx: {
     ctx.path,
     ctx.value,
     ctx.dataStore,
+    ctx.preferredLanguage,
   );
 }
 
@@ -529,11 +536,15 @@ function shortenIri(iri: string): string {
  * Look up a display label for a node in the data graph.
  * Prefers skos:prefLabel, then rdfs:label, then the IRI local name.
  */
-function labelFor(dataStore: N3Store, iri: string): string {
+function labelFor(dataStore: N3Store, iri: string, preferredLanguage?: string): string {
   if (!iri) return 'node';
   for (const predicate of [SKOS_PREF_LABEL, RDFS_LABEL]) {
-    const quads = dataStore.getQuads(namedNode(iri), namedNode(predicate), null, null);
-    if (quads.length > 0 && quads[0].object.value) return quads[0].object.value;
+    // Stores can enumerate the same RDF terms in different orders after an interchange.
+    const labels = dataStore.getObjects(namedNode(iri), namedNode(predicate), null)
+      .filter(term => term.termType === 'Literal')
+      .sort((a, b) => a.language.localeCompare(b.language, 'en') || a.value.localeCompare(b.value, 'en'));
+    const label = selectLocalizedLiteral(labels, preferredLanguage);
+    if (label) return label.value;
   }
   return shortenIri(iri);
 }
@@ -552,8 +563,9 @@ export function buildReadableMessage(
   path: string,
   value: string,
   dataStore: N3Store,
+  preferredLanguage?: string,
 ): string {
-  const elementLabel = labelFor(dataStore, focusNode);
+  const elementLabel = labelFor(dataStore, focusNode, preferredLanguage);
   const component = shortenIri(sourceComponent);
   const shapeName = shortenIri(sourceShape);
   const pathName = shortenIri(path);

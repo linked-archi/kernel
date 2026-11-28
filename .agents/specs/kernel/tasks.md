@@ -4,9 +4,71 @@
 
 ---
 
+## K02b local 0.1.5 release — 2026-11-27
+
+- [x] Freeze the explicit 79-entry export map, including its asset wildcard, from the reviewed
+  `0.1.5-k02b.3` candidate. Audit literal imports across application source, tests and build scripts.
+  All 36 workspace package paths and 89 named imports, and all 65 la-gram paths and 307 named
+  imports, resolve to the expected files and symbols. The modeller's application-only inventory
+  lists 60 module paths.
+- [x] Set the package and lockfile to `0.1.5`. Two runs of `npm pack --ignore-scripts` produce the
+  same 362-file archive on Node 26.13.1 and npm 11.20.0. SHA-256
+  `56820a90bb081232e7bb59ea289f8c44096749642fadaea2ea6dda9917c3789c`.
+  The release README and package version account for all changes from the candidate. All 275
+  assets and fixtures, and all TypeScript files, compare byte for byte.
+- [x] Typecheck and 871 tests across 55 files pass. Clean locked installs in the workspace
+  (`b4a43af`) and la-gram (`8a8a2ad`) use that archive and resolve one n3 `2.13.12` and one
+  Oxigraph `0.5.11` each. Both consumer unit suites run the packaged conformance runner.
+- [x] The two production browser builds pass 42 interoperability checks across the bundled 4.0
+  snapshot, declared 3.2 and the Studio extension. Workspace typecheck, build, 94 unit tests, 20
+  strict-CSP host checks and the dev demo pass. la-gram typecheck, web/Electron/CLI builds, 2,141
+  unit and timing tests, 102 browser tests including both Electron checks, strict docs and the
+  installed la-gram-git checks of two RDF models pass.
+- [ ] Confirm the publication registry with the owner, then publish and qualify the approved
+  package in both consumers. Broader Studio API and Kotlin qualification follow separately.
+
+## Stage A pre-release recheck (2026-11-27)
+
+- [x] Typecheck and all 871 tests across 55 files pass on the `0.1.5-k02b.3` candidate source.
+- [x] `npm pack --ignore-scripts` reproduces the existing consumer archive byte for byte with SHA-256
+  `849484b31ef75d36c9e9b6fc6b42ceae8bfbe6dce6309a069caa1fdf62996cfa`.
+- [x] Prepare the local `0.1.5` archive after the owner's go-ahead. See the release evidence above.
+
+## K02b local Stage A candidate — 2026-11-27
+
+- [x] Take the asset cache version, software agent and checkpoint database name from the caller. la-gram
+  passes its established values through the migration task. The package has no la-gram build globals.
+- [x] Use the requested RDF label language for generated validation messages with stable ordering of fallback
+  labels. Test regional language selection and reversed RDF statement order. The Studio browser case compares
+  the English finding in both apps on a bilingual model (KReq 6.1, *shacl-validator.test.ts*).
+- [x] Typecheck and 871 kernel tests passed. Pack `0.1.5-k02b.3` with Node 26.13.1 and npm 11.20.0. The
+  reproducible 362-file archive has SHA-256 `849484b31ef75d36c9e9b6fc6b42ceae8bfbe6dce6309a069caa1fdf62996cfa`.
+  All 275 asset and fixture files match `0.1.5-k02b.2` byte for byte. The subsequent meta commits have their
+  own asset-refresh scope.
+- [x] Clean locked installs use one n3 `2.13.12` and one Oxigraph `0.5.11` per application. Both consumers
+  use the same archive and pass the packaged shop conformance check. The workspace and isolated la-gram
+  browser builds compare all 272 bundled asset files and exercise the default, 3.2 and Studio variant.
+- [x] Qualify the final local version. The registry release is tracked under K02b local 0.1.5.
+
+## K02b pending-write performance candidate — 2026-11-27
+
+- [x] Finish a large checked pending write with one native insertion. Retain the JavaScript graph and its
+  language fallback order. Verify removed statements stay removed, nested RDF survives, and materializing the
+  batch emits no edit event. Keep the quad path for blank nodes and after a partial native load failure
+  (KD-8, KReq 1.5, 5.1, *rdf-store.test.ts*).
+- [x] Kernel typecheck and 870 tests pass. Pack `0.1.5-k02b.2` from `a9f0b38` plus the working store change
+  in an isolated source tree. The 364-entry archive reproduces byte for byte. SHA-256
+  `648b6539767017d31061adff7c2f2fdbfca19aa9b840fc8476a76dac8838984d`. The store module and package version
+  account for the difference from `0.1.5-k02b.1`.
+- [x] The workspace and isolated la-gram `9542540` install this exact archive. The 34 browser interoperability
+  checks pass, including ArchiMate 3.2, drawing order, the Studio extension and RDF 1.2 terms. In the isolated
+  modeller, typecheck, web and Electron builds, 97 browser checks, two Electron smoke tests, and the
+  la-gram-git build and checks of example models pass.
+- [x] Align both consumer pins in the successor `0.1.5-k02b.3` candidate through the migration task.
+
 ## Drawing order — 2026-11-26
 
-For la-gram's release after 0.4.0 (la-gram's `.agents/tasks/drawing-order/`).
+For la-gram 0.4.0, which ships the K02b kernel (la-gram's `.agents/tasks/drawing-order/`).
 
 - [x] Sync core-vis 0.10 and core-vis-shapes 0.6.0 from meta: `arch-vis:zOrder`, an integer on a node. The asset check
   found only those two files differ; the catalogue is unchanged (KReq 3.3).
@@ -17,7 +79,13 @@ For la-gram's release after 0.4.0 (la-gram's `.agents/tasks/drawing-order/`).
   backward — exported from `modelManager` (KReq 4.7) — *drawing-order.test*, with property tests that a step changes
   places only with the node it passes and that front and back keep each group's order
 - [x] Typecheck and the unit tests: 52 files, 863 tests
-- [ ] Package it with the next kernel version, and install it in la-gram and the workspace
+- [x] Packaged as `0.1.5-k02b.1` from `a9f0b38` (2026-11-26), as `0.1.5-k02b.0` was: an isolated source tree,
+  `npm version 0.1.5-k02b.1 --no-git-tag-version --ignore-scripts`, `npm pack --ignore-scripts` (Node 26.13.1, npm
+  11.20.0). 364 files, SHA-256 `f37701a717664d8f8ac82796c2755158ea462d6c71dca0d82144078a64783474`; repacked, the
+  same bytes. Against `k02b.0` only the two core-vis files, `drawing-order.ts`, the four changed modules and the
+  version differ; the package map is unchanged (consumers import `reorder` through `./model-manager`). Pinned in
+  la-gram and the workspace; the workspace's typecheck, 76 tests, build, 15 host checks and 23 interoperability checks
+  (against la-gram's build with drawing order) pass
 
 ## K02b shared package candidate — 2026-11-26
 
@@ -45,12 +113,11 @@ For la-gram's release after 0.4.0 (la-gram's `.agents/tasks/drawing-order/`).
   ArchiMate 3.2 and the Studio extension. The 3.2 check compares both built ontology files to the installed
   kernel asset. la-gram `c0d399f` passed 2,069 tests and all 97 browser checks, including two Electron checks.
   The workspace passed 76 tests and 15 strict-CSP host checks.
-- [ ] Review the candidate and choose the publication registry. Publish the approved version and run both
-  consumers on the published artifact. Kotlin validator parity and wider Studio engine checks follow.
+- [x] Promote the candidate through the local 0.1.5 release checks above.
 
-The local workspace already supplies its asset base, validation worker, software identity and storage scope.
-la-gram's compatibility defaults still provide the asset cache version, provenance identity and the same
-channel-scoped IndexedDB history. Move those values to its call sites before removing the fallback names.
+The local workspace supplies its asset base, validation worker, software identity and storage scope.
+With `0.1.5-k02b.3`, la-gram also supplies its existing asset cache version, provenance identity and
+channel-scoped IndexedDB history at its call sites.
 
 ## Nested SHACL forms and owned resources — 2026-11-26
 
@@ -66,7 +133,7 @@ channel-scoped IndexedDB history. Move those values to its call sites before rem
   passed. The browser-only build skipped two Electron smoke tests.
 - [x] The workspace interoperability suite generated a pinned ArchiMate 4.0 extension through Studio and
   both browsers passed the edited RDF handoff on the draft archive (2026-11-26).
-- [ ] Freeze and publish the shared API through K02b. Qualify the final release candidate in both apps.
+- [x] Freeze the shared API and qualify the local `0.1.5` release in both apps. Publication is tracked above.
 
 ## SHACL presentation in the draft 0.1.4 package — 2026-11-25
 
@@ -187,23 +254,24 @@ K02 API publication, or the PD-17 two-tool gate.
 
 - [x] Support a caller-supplied browser asset base, validation worker, provenance agent and IndexedDB name.
   Qualify these seams with the local workspace and the embedded strict-CSP host (K02a).
-- [ ] Move la-gram's legacy asset version, software agent and storage-scope values to explicit caller settings
-  before removing the build flags. Existing apps use the fallback names for provenance and draft history.
+- [x] Move la-gram's asset version, software agent and storage-scope values to explicit caller settings.
+  Preserve its archive asset URLs, version IRIs and release/channel history names.
 - [x] Audit the 14 retained la-gram files. Each depends on the application, canvas or CLI and continues
   to check the packed kernel. The underlying merge and diff fixtures run in the kernel.
 - [x] Supply the shared canonical model test and explicit API export map to both apps in the K02b candidate
   (KReq 1.4, KD-5). The candidate's test covers current workspace and modeller I/O.
-- [ ] Review the stable version and registry. Qualify the approved release artifact in both apps.
+- [x] Qualify the stable local archive in both apps. Registry qualification is tracked in the release checks.
 - [ ] Extend shared conformance to the Kotlin validator and qualify further Studio engine calls after K02b.
 
 ## Known limitations
 
 - **Qualification:** current consumer evidence is recorded above; historical K01 entries are retained below.
-- **Legacy defaults:** provenance and checkpoint names can now come from the caller; build flag names and defaults
-  still preserve la-gram compatibility until K02.
 - **No compiled build:** consumers need a TypeScript-aware bundler or runner (KD-2).
 
 ## Change log
+
+- **2026-11-27. Kernel 0.1.5 local release.** Freeze the verified package exports and conformance entry
+  point. Both editors pass on a reproducible archive with the candidate's code, assets and fixtures.
 
 - **2026-11-26. A node's drawing order (core-vis 0.10; linked-archi-meta's DD-45).**
   - **Assets:** `core-vis-onto.ttl` and `core-vis-shapes.ttl`, refreshed from meta: `arch-vis:zOrder`, an integer on a

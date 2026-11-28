@@ -494,6 +494,21 @@ describe('buildReadableMessage', () => {
   const focus = `${EX}a`;
   const shape = `${EX}BillingShape`;
 
+  it('quotes the preferred authored label regardless of RDF statement order', () => {
+    const statements = parseTtl(`
+      @prefix ex: <${EX}> .
+      @prefix skos: <${SKOS}> .
+      ex:a skos:prefLabel "Facturation"@fr, "Billing"@en, "Rechnung"@de .
+    `);
+    for (const quads of [statements, [...statements].reverse()]) {
+      const store = new N3Store(quads as never[]);
+      const message = (language?: string) => buildReadableMessage(focus, shape,
+        `${SH}MinCountConstraintComponent`, `${EX}name`, '', store, language);
+      expect(message()).toContain('"Billing"');
+      expect(message('fr-BE')).toContain('"Facturation"');
+    }
+  });
+
   it('synthesises a MinCount message naming the node, property and shape', () => {
     const msg = buildReadableMessage(
       focus,

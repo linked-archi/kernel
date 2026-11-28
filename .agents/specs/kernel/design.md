@@ -28,8 +28,6 @@ flowchart LR
 |---|---|
 | `src/rdf-engine/`, `src/metamodel-manager/`, `src/model-manager/`, with their tests | all, except 14 tests |
 | `src/import-export/model-io.ts` and its test | `model-merge.ts` reads model files through it, and the kernel's API serializes models |
-| `src/types/build-flags.d.ts` | declares the build-time globals the modules read |
-| `src/storage-scope.ts` (from 2026-11-23) | names the checkpoints' IndexedDB database by la-gram's release channel; `version-history.ts` imports it. K02 makes the name the caller's |
 | `src/__tests__/fixtures/merge/`, `diff/`; `src/__tests__/sync-assets.test.ts` | fixtures of the merge, diff and missing-reference tests; the asset sync's test |
 | `scripts/sync-assets.mjs`, `scripts/bench-model.mjs` | the asset refresh; the generated models of the timing tests |
 | `assets/` | the bundled metamodels, 271 files |
@@ -101,7 +99,7 @@ rewritten on the kernel's API.
 | A compiled build beside the source (KD-2) | K02, if a consumer needs one |
 | How the validation worker is created, so each bundler can build it: Vite needs `{ type: 'module' }` for a worker with ES imports | K02, with W02's first run |
 | The browser asset base as a setting (KD-3) | K02 |
-| Explicit la-gram configuration for build identity, asset version and existing history database | la-gram migration follow-up. Retain compatibility defaults until the callers supply the equivalent values |
+| Explicit consumer configuration for software identity, asset version and history database | K02b. la-gram supplies the same asset digest, version IRI and channel-scoped IndexedDB name at its call sites |
 
 ## KD-6 Neutral operations, consumer-owned sessions (2026-11-24)
 
@@ -123,3 +121,12 @@ keeps named and anonymous references distinct. The validator remains responsible
 quoted RDF references make the part read-only. Its own verified children's ownership backlinks still allow edits
 to the part. Unlink preserves shared data, branches and statements outside the field and class descriptors.
 Exclusive leaves can be removed through the same quad collection used for undo.
+
+## KD-8 Finish pending model writes in one native insertion (2026-11-27, KReq 1.5, 5.1)
+
+The observable store keeps checked default-graph statements in its JavaScript graph during large writes.
+When a caller requests synchronous completion, the store uses the native N-Triples loader for a large pending
+batch, intersected with the statements still present in the model. The JavaScript graph keeps its original
+order for the shared language and type fallback. Materializing the same statements in Oxigraph emits no edit
+event. Batches that contain identity-sensitive terms such as blank nodes take the existing quad path.
+A native load error replays the batch through that path, including after a partial insert.

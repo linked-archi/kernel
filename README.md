@@ -46,10 +46,14 @@ import { modelManager, rdfEngine } from '@linked-archi/kernel';
 import { diffModels } from '@linked-archi/kernel/model-manager/model-diff.js';
 ```
 
-Until K02 publishes a version, a consumer installs the tarball `npm pack` makes here:
+la-gram and the workspace share the `0.1.5` package. K02b freezes the explicit exports in `package.json`
+against la-gram's kernel-migration import inventory and the workspace's inventory, fact-sheet and
+model-session calls. The package includes the shared
+open/save/validation runner at `@linked-archi/kernel/conformance` and its fixtures. Before registry
+publication, both consumers install the same tarball from `npm pack`:
 
 ```json
-"@linked-archi/kernel": "file:vendor/linked-archi-kernel-0.1.4.tgz"
+"@linked-archi/kernel": "file:vendor/linked-archi-kernel-0.1.5.tgz"
 ```
 
 **Do not link the folder** (`file:../linked-archi-kernel`). The link brings this repository's own `node_modules/`,

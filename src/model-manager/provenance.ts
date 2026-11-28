@@ -1,8 +1,7 @@
-/// <reference path="../types/build-flags.d.ts" />
 /**
  * The provenance of edits (meta's DD-27, *What a modeller records of its edits*; Req 9.16): who changed a
- * concept, when, and with which la-gram — recorded as the concept is edited, inside the edit, so that what
- * la-gram saves is what it shows and undo takes a stamp back with its change.
+ * concept, when, and with which application. Stamps are written inside the edit, so undo takes them back
+ * with the change.
  *
  * - **On the concept** (the model, an element, a relationship, a view): `dcterms:created` when it is made,
  *   `dcterms:modified` at every change to it. A change to a shape, a style, a route or a name is a change to
@@ -51,11 +50,6 @@ export const LA_GRAM_HOME = 'https://app.linked.archi/la-gram/';
 /** la-gram at `version`, as the agent of its edits: that version's page; a development build's own. */
 export function modellerIri(version: string): string {
   return version ? `${LA_GRAM_HOME}v${version}` : `${LA_GRAM_HOME}development`;
-}
-
-/** The version this build says it is; none under Vitest, which defines no build. */
-export function buildVersion(): string {
-  return typeof __LA_GRAM_BUILD__ === 'object' && __LA_GRAM_BUILD__ ? __LA_GRAM_BUILD__.version : '';
 }
 
 export const PROVENANCE_TERMS = {
@@ -117,16 +111,16 @@ export function editorKey(editor: Editor | undefined): string | undefined {
 }
 
 export interface EditProvenanceOptions {
-  /** Actual calling application (KReq 8.3); absent retains the legacy la-gram identity. */
-  software?: { iri: string; name: string; version?: string };
+  /** Actual calling application (KReq 8.3). */
+  software: { iri: string; name: string; version?: string };
+  /** An application can retire its unreferenced agents for earlier versions under this IRI prefix. */
+  softwareIriPrefix?: string;
   /** The open model's IRI. */
   modelIri(): string | undefined;
   /** The open model's namespace, which activities and users are named in. */
   namespace(): string | undefined;
-  /** Who is editing now; nobody known, only la-gram is recorded. */
+  /** Who is editing now. When unknown, record the application agent. */
   editor(): Editor | undefined;
-  /** la-gram's version; the build's by default. */
-  version?: string;
   /** The clock (tests). */
   now?(): Date;
   /** A random id (tests). */
@@ -150,7 +144,6 @@ export function provenanceSubjects(quads: Iterable<Quad>): Set<string> {
 /** Records the provenance of local edits as they are made (see the module's comment). */
 export class EditProvenance {
   private activity: string | undefined;
-  private readonly version: string;
   private readonly now: () => Date;
   private readonly uuid: () => string;
 
@@ -158,14 +151,13 @@ export class EditProvenance {
     private readonly store: RdfStore,
     private readonly options: EditProvenanceOptions,
   ) {
-    this.version = options.software?.version ?? options.version ?? buildVersion();
     this.now = options.now ?? (() => new Date());
     this.uuid = options.uuid ?? uuid;
   }
 
-  /** la-gram's IRI as this build records it. */
+  /** The application's IRI as this build records it. */
   get agent(): string {
-    return this.options.software?.iri ?? modellerIri(this.version);
+    return this.options.software.iri;
   }
 
   /** The editing activity edits go into now, if one has started. */
@@ -246,11 +238,12 @@ export class EditProvenance {
       t(activity, P.wasAssociatedWith, nn(this.agent)),
     ];
     if (!this.has(nn(this.agent), IRI.rdfType)) {
+      const { name, version } = this.options.software;
       add.push(
         t(this.agent, IRI.rdfType, nn(P.softwareAgent)),
         t(this.agent, IRI.rdfType, nn(P.softwareApplication)),
-        t(this.agent, P.name, literal(this.options.software?.name ?? 'la-gram') as unknown as Term),
-        ...(this.version ? [t(this.agent, P.softwareVersion, literal(this.version) as unknown as Term)] : []),
+        t(this.agent, P.name, literal(name) as unknown as Term),
+        ...(version ? [t(this.agent, P.softwareVersion, literal(version) as unknown as Term)] : []),
       );
     }
     const editor = this.options.editor();
@@ -278,7 +271,8 @@ export class EditProvenance {
    * the la-gram versions no activity names. A converter's run and agent are not la-gram's to remove.
    */
   private dropUnnamed(activities: Set<string>, namespace: string): void {
-    const own = (iri: string) => iri.startsWith(`${namespace}provenance/`) || (this.options.software ? iri === this.agent : iri.startsWith(LA_GRAM_HOME));
+    const prefix = this.options.softwareIriPrefix;
+    const own = (iri: string) => iri.startsWith(`${namespace}provenance/`) || iri === this.agent || (!!prefix && iri.startsWith(prefix));
     const agents = new Set<string>();
     const remove: Quad[] = [];
     for (const activity of activities) {

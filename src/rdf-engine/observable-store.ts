@@ -36,8 +36,8 @@
  * not stamped.
  */
 
-import { DataFactory, Store as N3Store } from 'n3';
-import type { NamedNode, Quad } from '@rdfjs/types';
+import { DataFactory, Store as N3Store, Writer } from 'n3';
+import type { NamedNode, Quad, Term } from '@rdfjs/types';
 import type { RdfStore, SparqlResult } from './interfaces.js';
 
 /** Quads an operation added and removed, in the default graph. */
@@ -69,6 +69,16 @@ const SCRATCH = DataFactory.namedNode('urn:la-gram:pattern');
 
 function now(): number {
   return typeof performance !== 'undefined' ? performance.now() : Date.now();
+}
+
+/** Native document loading can reassign blank node labels. Keep those terms on the quad path. */
+function canLoadAsTriples(term: Term): boolean {
+  if (term.termType === 'BlankNode') return false;
+  if (term.termType === 'Literal') return !term.direction;
+  if (term.termType === 'Quad') {
+    return term.graph.termType === 'DefaultGraph' && canLoadAsTriples(term.subject) && canLoadAsTriples(term.object);
+  }
+  return term.termType === 'NamedNode';
 }
 
 /** Whether a quad is in the default graph (the model). */
@@ -405,7 +415,7 @@ export class ObservableRdfStore implements RdfStore {
       clearTimeout(this.backlogTimer);
       this.backlogTimer = null;
     }
-    this.give(Infinity);
+    if (!this.giveAsTriples()) this.give(Infinity);
   }
 
   // ── Internals ──────────────────────────────────────────────────────────
@@ -461,6 +471,22 @@ export class ObservableRdfStore implements RdfStore {
       this.backlog = [];
       this.given = 0;
     }
+  }
+
+  /** Finish a large checked write in one native insertion, keeping the model copy and its order. */
+  private giveAsTriples(): boolean {
+    if (!this.inner.load || this.backlog.length - this.given < IN_BACKGROUND_FROM) return false;
+    const quads = this.backlog.slice(this.given).filter(quad => this.model.has(quad as never));
+    if (quads.some(({ subject, object }) => !canLoadAsTriples(subject) || !canLoadAsTriples(object))) return false;
+    try {
+      const writer = new Writer({ format: 'N-Triples' });
+      this.inner.load(writer.quadsToString(quads as never), { format: 'application/n-triples' });
+    } catch {
+      // Replay through giveStep on a native-load failure. Inserting an already loaded statement is safe.
+      return false;
+    }
+    this.dropBacklog();
+    return true;
   }
 
   /**

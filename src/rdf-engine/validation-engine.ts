@@ -47,6 +47,8 @@ const QUALIFIED_RELATIONSHIP = NAMESPACES.arch + 'QualifiedRelationship';
 
 /** What validation needs of the loaded metamodels. */
 export interface EngineSetup {
+  /** Preferred language for labels quoted in generated SHACL findings. */
+  preferredLanguage?: string;
   /** The whole shapes graph; the engine splits off what the tables check. */
   shapes: EncodedQuad[];
   /** Every `rdfs:subClassOf` axiom. */
@@ -145,6 +147,7 @@ export class ValidationEngine {
   /** How many of the model's quads refer to each outside resource with types. */
   private readonly references = new Map<string, number>();
   private readonly validator = new RdfShaclValidator();
+  private preferredLanguage?: string;
   private hierarchy: Quad[] = [];
   private split: TableShapes = noTableShapes([]);
   private tables: TablePermissions = NO_TABLE_PERMISSIONS;
@@ -180,6 +183,7 @@ export class ValidationEngine {
 
   /** Take what validation needs of the metamodels; splits the shapes. */
   setup(setup: EngineSetup): void {
+    this.preferredLanguage = setup.preferredLanguage;
     for (const q of [...this.extras.values()]) this.removeExtra(q);
     this.references.clear();
     this.hierarchy = decodeQuads(setup.hierarchy).map(inDefaultGraph);
@@ -270,7 +274,7 @@ export class ValidationEngine {
 
   private validateWhole(): PlainReport['timing'] {
     const t0 = now();
-    const options = { recursionGuard: this.reach.recursive };
+    const options = { recursionGuard: this.reach.recursive, preferredLanguage: this.preferredLanguage };
     const shacl = this.split.kept.length > 0 ? this.validator.validateStore(this.data, this.split.kept, options).results : [];
     const t1 = now();
     const byTables = checkRelationshipsByTables(this.data as unknown as Iterable<Quad>, this.split, this.tables, this.closure);
@@ -288,7 +292,7 @@ export class ValidationEngine {
     const findings = this.findings as NonNullable<ValidationEngine['findings']>;
     const focus = [...nodes.values()];
     const t0 = now();
-    const options = { recursionGuard: this.reach.recursive };
+    const options = { recursionGuard: this.reach.recursive, preferredLanguage: this.preferredLanguage };
     const shacl = this.split.kept.length > 0 ? this.validator.validateNodes(this.data, this.split.kept, focus, options).results : [];
     const t1 = now();
     const byTables = checkRelationshipsByTables(this.triplesOf(focus), this.split, this.tables, this.closure);

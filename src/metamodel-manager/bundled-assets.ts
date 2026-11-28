@@ -1,4 +1,3 @@
-/// <reference path="../types/build-flags.d.ts" />
 /**
  * Registry of the metamodel assets bundled with the application.
  *
@@ -527,9 +526,6 @@ async function nodeAssetRoot(readFile: ReadFileUtf8): Promise<string> {
   return discoveredAssetRoot;
 }
 
-/** The build's digest of the bundled assets (`webpack.config.js`); none under Vitest. Shown in About. */
-export const ASSETS_VERSION = typeof __LA_GRAM_ASSETS_VERSION__ === 'string' ? __LA_GRAM_ASSETS_VERSION__ : '';
-
 /**
  * URL a bundled asset is served from in the browser.
  *
@@ -546,7 +542,7 @@ export interface BundledAssetOptions {
 }
 
 export function assetUrl(assetPath: string, options: BundledAssetOptions = {}): string {
-  const version = options.version ?? ASSETS_VERSION;
+  const version = options.version;
   const relative = `${ASSET_ROOT}/${assetPath}${version ? `?v=${encodeURIComponent(version)}` : ''}`;
   const baseUri = options.baseUrl ?? (typeof document !== 'undefined' ? document.baseURI : undefined);
   return baseUri ? new URL(relative, baseUri).href : relative;
