@@ -29,9 +29,15 @@
  * A property whose domain is some other class is not offered — it does not
  * apply — nor is one its vocabulary deprecates (`owl:deprecated true`, as
  * ArchiMate's `accessType`, replaced by the kinds of access); both can still be
- * typed. Anything can be typed: a plain name becomes a
- * property in the model's namespace (`owner` → `m:owner`), a CURIE with a known
- * prefix is expanded, and a full IRI is taken as it is ({@link resolve}).
+ * typed. Anything can be typed: a CURIE with a known prefix is expanded, a full
+ * IRI is taken as it is, and anything else is the name of a custom property, as
+ * typed ({@link resolve}).
+ *
+ * A custom property is a name and a value no vocabulary declares, a
+ * `schema:PropertyValue` pair as the converters write one (`custom-properties.ts`,
+ * KD-12). The model's are offered by name under *Used in this model*: `iri` is
+ * `schema:additionalProperty` and `customName` the name, counted and with values
+ * as any other. The pairs' own `schema:name` and `schema:value` are not offered.
  *
  * Each suggestion also says how the model and the metamodel stand on it (KD-9):
  * `usage`, how many of the model's concepts of the concept's type have it (the
@@ -51,6 +57,7 @@ import type { PrefixMap, RdfStore } from '../rdf-engine/interfaces.js';
 import { NAMESPACES } from '../rdf-engine/namespaces.js';
 import type { TypeClosure } from './model-queries.js';
 import { modelQuads } from './model-queries.js';
+import { CUSTOM_PROPERTY, PAIR_NAME, PAIR_VALUE } from './custom-properties.js';
 import { IRI, T, humanize, localName, nn, sentenceCase } from './vocabulary.js';
 
 /** Where a suggestion is listed. */
@@ -80,6 +87,8 @@ export interface PropertySuggestion {
   values?: ProposedValue[];
   /** A SHACL shape for the concept's type asks for at least one value (`sh:minCount` 1 or more). */
   required?: true;
+  /** A custom property (KD-12): its name, as written. `iri` is then `schema:additionalProperty`. */
+  customName?: string;
 }
 
 /** How many concepts of a type have a property (see {@link PropertySuggestion.usage}). */
@@ -110,6 +119,8 @@ export interface ResolvedProperty {
   iri: string;
   curie: string;
   label: string;
+  /** A custom property's name, as typed (KD-12); `iri` is then `schema:additionalProperty`. */
+  customName?: string;
 }
 
 /**
@@ -292,8 +303,24 @@ export class PropertyCatalog {
     const models = new Set(
       quads.filter((q) => q.predicate.value === IRI.rdfType && q.object.value === IRI.Model).map((q) => q.subject.value),
     );
+    // Custom properties (KD-12): each pair's concepts — not the model resource's — its name and its values.
+    const pairs = new Set<string>();
+    const pairOwners = new Map<string, string[]>();
+    const pairNames = new Map<string, string>();
+    const pairValues = new Map<string, Term[]>();
     for (const q of quads) {
-      if (models.has(q.subject.value)) continue;
+      if (q.predicate.value !== CUSTOM_PROPERTY || q.object.termType !== 'NamedNode') continue;
+      pairs.add(q.object.value);
+      if (!models.has(q.subject.value)) pairOwners.set(q.object.value, [...(pairOwners.get(q.object.value) ?? []), q.subject.value]);
+    }
+    for (const q of quads) {
+      if (!pairOwners.has(q.subject.value)) continue;
+      if (q.predicate.value === PAIR_NAME && !pairNames.has(q.subject.value)) pairNames.set(q.subject.value, q.object.value);
+      if (q.predicate.value === PAIR_VALUE) pairValues.set(q.subject.value, [...(pairValues.get(q.subject.value) ?? []), q.object]);
+    }
+    for (const q of quads) {
+      // A pair's own statements are what its custom property says, not properties to offer.
+      if (models.has(q.subject.value) || pairs.has(q.subject.value)) continue;
       const p = q.predicate.value;
       if (q.object.termType === 'Literal' || p.startsWith(namespace)) offer(p, 'model');
       if (peers.has(q.subject.value)) {
@@ -314,20 +341,45 @@ export class PropertyCatalog {
 
     for (const iri of DOCUMENTATION_PROPERTIES) offer(iri, 'documentation');
 
+    // Custom properties by name: offered when any concept has one, counted and with values over the type's.
+    const customHolders = new Map<string, Set<string>>();
+    const customValues = new Map<string, Map<string, { value: Omit<ProposedValue, 'count'>; subjects: Set<string> }>>();
+    for (const [pair, owners] of pairOwners) {
+      const name = pairNames.get(pair);
+      if (!name) continue;
+      if (!customHolders.has(name)) customHolders.set(name, new Set());
+      for (const owner of owners) {
+        if (!peers.has(owner)) continue;
+        customHolders.get(name)!.add(owner);
+        for (const term of pairValues.get(pair) ?? []) {
+          const value = proposedValue(term);
+          if (!value) continue;
+          const key = `${value.isIri ? '<' : '"'}${value.datatype ?? ''}@${value.language ?? ''} ${value.value}`;
+          const byValue = customValues.get(name) ?? new Map();
+          customValues.set(name, byValue);
+          const known = byValue.get(key);
+          if (known) known.subjects.add(owner);
+          else byValue.set(key, { value, subjects: new Set([owner]) });
+        }
+      }
+    }
+
     const heading: Record<PropertyGroup, string> = {
       type: `For ${typeLabel}`,
       model: 'Used in this model',
       documentation: 'Documentation',
       more: 'More',
     };
-    return [...groupOf]
-      .map(([iri, group]): PropertySuggestion => {
+    const mostUsed = (byValue: Map<string, { value: Omit<ProposedValue, 'count'>; subjects: Set<string> }> | undefined) =>
+      [...(byValue?.values() ?? [])]
+        .map(({ value, subjects }): ProposedValue => ({ ...value, count: subjects.size }))
+        .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
+        .slice(0, MAX_PROPOSED_VALUES);
+    const customCurie = curieOf(CUSTOM_PROPERTY, prefixes);
+    return [
+      ...[...groupOf].map(([iri, group]): PropertySuggestion => {
         const description = this.descriptionOf(iri);
         const count = holders.get(iri)?.size ?? 0;
-        const values = [...(valuesOf.get(iri)?.values() ?? [])]
-          .map(({ value, subjects }): ProposedValue => ({ ...value, count: subjects.size }))
-          .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
-          .slice(0, MAX_PROPOSED_VALUES);
         return {
           iri,
           label: this.labelOf(iri),
@@ -335,11 +387,21 @@ export class PropertyCatalog {
           group,
           groupLabel: heading[group],
           ...(description ? { description } : {}),
-          ...(count > 0 ? { usage: { count, of: peers.size }, values } : {}),
+          ...(count > 0 ? { usage: { count, of: peers.size }, values: mostUsed(valuesOf.get(iri)) } : {}),
           ...(required.has(iri) ? { required: true as const } : {}),
         };
-      })
-      .sort(
+      }),
+      ...[...customHolders].map(([name, subjects]): PropertySuggestion => ({
+        iri: CUSTOM_PROPERTY,
+        customName: name,
+        label: name,
+        curie: customCurie,
+        group: 'model',
+        groupLabel: heading.model,
+        description: 'A custom property: a name and a value that no vocabulary declares.',
+        ...(subjects.size > 0 ? { usage: { count: subjects.size, of: peers.size }, values: mostUsed(customValues.get(name)) } : {}),
+      })),
+    ].sort(
         (a, b) =>
           GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) ||
           namespaceShown(a).localeCompare(namespaceShown(b)) ||
@@ -350,22 +412,19 @@ export class PropertyCatalog {
 
   /**
    * A property from typed text: a CURIE with a known prefix (`dcterms:source`,
-   * `m:owner`), an absolute IRI, or a plain name, which becomes a property in
-   * the model's namespace (`cost center` → `m:costCenter`). `undefined` when
-   * the text is none of these.
+   * `m:owner`) or an absolute IRI; anything else is the name of a custom
+   * property, as typed (`Cost center` — KD-12). `undefined` for nothing typed.
    */
   resolve(text: string): ResolvedProperty | undefined {
     const input = text.trim();
-    const plainName = /^[A-Za-z][\w -]*$/.test(input);
-    if (!input || (!plainName && /[\s<>"{}|\\^`]/.test(input))) return undefined;
+    if (!input) return undefined;
     const prefixes = this.context.prefixes();
     let iri: string | undefined;
     const curie = /^([A-Za-z][\w.-]*)?:([\w.-]*)$/.exec(input);
     if (curie && (curie[1] ?? '') in prefixes && curie[2]) iri = prefixes[curie[1] ?? ''] + curie[2];
     else if (/^[A-Za-z][A-Za-z0-9+.-]*:\/\/\S+$/.test(input) || /^urn:\S+:\S+$/i.test(input)) iri = input;
-    else if (plainName) iri = this.context.modelNamespace() + camelCase(input);
-    if (!iri) return undefined;
-    return { iri, curie: curieOf(iri, prefixes), label: this.labelOf(iri) };
+    if (iri) return { iri, curie: curieOf(iri, prefixes), label: this.labelOf(iri) };
+    return { iri: CUSTOM_PROPERTY, curie: curieOf(CUSTOM_PROPERTY, prefixes), label: input, customName: input };
   }
 
   /**
@@ -432,12 +491,6 @@ function proposedValue(term: Term): Omit<ProposedValue, 'count'> | undefined {
 function namespaceShown(s: PropertySuggestion): string {
   if (s.curie !== s.iri) return s.curie.slice(0, s.curie.indexOf(':') + 1);
   return s.iri.slice(0, Math.max(s.iri.lastIndexOf('#'), s.iri.lastIndexOf('/')) + 1);
-}
-
-/** `cost center` → `costCenter`; a single word is kept as typed. */
-function camelCase(words: string): string {
-  const parts = words.trim().split(/\s+/);
-  return parts[0] + parts.slice(1).map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join('');
 }
 
 /** The IRI as `prefix:local` when a prefix covers it with a local name Turtle can write. */

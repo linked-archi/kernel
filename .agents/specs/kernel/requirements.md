@@ -65,10 +65,19 @@ that I can open and edit it in either tool and lose nothing.
    the concept's type have the property, counted once per concept, the concept itself included, as a count of the
    type's concepts. Each lists the values those concepts have, each as it is written (text with its language or
    datatype, or an IRI) and with how many have it: the most used first, then by value, at most 50. Each says whether
-   a SHACL shape for the type asks for a value (`sh:minCount` 1 or more) (KD-9). Within a group, properties are
-   sorted by namespace, as the prefix they are shown with, then by name (KD-10).
+   a SHACL shape for the type asks for a value (`sh:minCount` 1 or more) (KD-9). The model's custom properties
+   (KReq 4.10) are offered by name in the same way, counted and with their values; a pair's own `schema:name` and
+   `schema:value` are not offered. Within a group, properties are sorted by namespace, as the prefix they are shown
+   with, then by name (KD-10). Typed text that is no CURIE with a known prefix and no absolute IRI is the name of a
+   custom property, as typed.
 9. A property's datatype, for a value no SHACL shape constrains, is the XSD datatype its vocabulary declares as its
    `rdfs:range`. There is none when the range is text in general (`rdfs:Literal`), a class, or not declared (KD-11).
+10. A custom property — a name and a value no vocabulary declares — is kept as the Linked.Archi converters keep one:
+    a `schema:PropertyValue` the concept has through `schema:additionalProperty`, with `schema:name` and
+    `schema:value` as plain text, named `{concept}/property/{digest}` exactly as the converters' `PartIri` names it.
+    The same name and value on the same concept give the same IRI, whichever tool wrote them. Custom properties are
+    read, added, edited (the pair keeps its IRI) and removed (with a `collect…` twin). A pair goes with its concept
+    when the concept is deleted, unless something else links to it (KD-12).
 
 ### Requirement 5: Change, diff and merge
 

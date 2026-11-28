@@ -43,6 +43,7 @@
     "./model-manager/cascade.js": "./src/model-manager/cascade.ts",
     "./model-manager/clipboard.js": "./src/model-manager/clipboard.ts",
     "./model-manager/context-names.js": "./src/model-manager/context-names.ts",
+    "./model-manager/custom-properties.js": "./src/model-manager/custom-properties.ts",
     "./model-manager/derivations.js": "./src/model-manager/derivations.ts",
     "./model-manager/direct-permissions.js": "./src/model-manager/direct-permissions.ts",
     "./model-manager/element-manager.js": "./src/model-manager/element-manager.ts",

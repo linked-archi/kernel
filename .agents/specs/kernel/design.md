@@ -183,3 +183,33 @@ consumer uses it for a value it adds or edits when no SHACL shape gives `sh:data
   one, and the range is the fallback.
 - **Only XSD.** `rdfs:Literal` says text of any kind, and a class says a link (`takesLinks`). `rdf:langString`
   takes a language, which the consumer adds as it does for text.
+
+## KD-12 Custom properties are the converters' `schema:PropertyValue` pairs (2026-11-28, KReq 4.10)
+
+`custom-properties.ts` reads and writes a property no vocabulary declares as the converters write one: the concept
+`schema:additionalProperty` a pair, the pair `a schema:PropertyValue` with `schema:name` and `schema:value`, both
+plain literals. `customPropertyIri` is the converters' `PartIri.propertyValue`: `partIri(owner, 'property',
+keyDigest(encode(owner, 'property', propertyID, name, value, description)))`, each part written as its length, `:`,
+itself and `;`, an absent one as `-;`. `customPropertyQuads` gives the quads to add: none when the concept has that
+pair; a UUID-named pair (`{owner}/property/{uuid}`) when the converters' IRI already names another pair, an edited
+one. `setCustomPropertyValue` replaces a pair's value and keeps its IRI. `collectCustomProperty` is the removal's
+twin: the link, and the pair's own quads unless something else links to it. `cascade.ts` takes a concept's
+unshared pairs with it. In `PropertyCatalog`, a typed name that is no CURIE with a known prefix and no absolute IRI
+resolves to a custom property (`customName`), and the model's pairs are suggestions by name: `iri` is
+`schema:additionalProperty`, `customName` the name, with `usage` and `values` over the type's concepts as KD-9
+counts any property. The package exports the module, so its export map has 80 entries.
+
+Decision confirmed on 2026-11-28. A name typed becomes a custom property, no longer a property in the model's
+namespace (`owner` → `m:owner`); a value is plain text.
+
+- **Why the converters' form.** A model converted from Archi or Structurizr keeps its free-text properties as
+  pairs. Were la-gram to mint `m:owner` for the same property, one model would hold "Owner" two ways. The
+  converters' IRI means a pair added in a tool and the same pair converted later are one resource.
+- **Why not a predicate.** A name as typed — "Cost center (EUR)" — is kept as it is, not made into an IRI's local
+  name, and no undeclared predicate enters the model's namespace. The cost, as the converters say, is that a pair
+  is not queried as a predicate. A property in the model's namespace stays available, typed with its prefix
+  (`m:owner`), and those already in a model are offered as before.
+- **Plain text.** The converters write the value as a plain literal. An address typed stays text: a link to
+  another resource is a property of its own.
+- **An edit keeps the IRI.** A part is never renamed (la-gram's conventions), so after an edit the IRI no longer
+  says what the pair says. Only a new pair the digest would give the same IRI needs another name.

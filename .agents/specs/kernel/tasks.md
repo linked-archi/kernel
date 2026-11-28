@@ -4,6 +4,31 @@
 
 ---
 
+## Custom properties — 2026-11-28
+
+For la-gram's custom properties (see `plan.md`, *Custom properties*).
+
+- [x] `custom-properties.ts`: `customPropertyIri`, the converters' `PartIri.propertyValue` (their output's digests
+  for the payment platform's merchant reproduced); `customPropertiesOf`, `customPropertyQuads` (none when the concept
+  has the pair, a UUID-named one when the converters' IRI names an edited pair), `addCustomProperty`,
+  `setCustomPropertyValue`, `collectCustomProperty` and `removeCustomProperty` (KReq 4.10, KD-12,
+  *custom-properties.test.ts*).
+- [x] `cascade.ts`: a concept's unshared pairs go with it (*custom-properties.test.ts*).
+- [x] `PropertyCatalog`: the model's custom properties offered by name with `usage` and `values`; a pair's own
+  statements not offered; a name typed that is no CURIE with a known prefix and no absolute IRI resolved to a custom
+  property (KReq 4.8, KD-12, *custom-properties.test.ts*).
+- [x] Exported as `./model-manager/custom-properties.js`: the export map has 80 entries.
+- [x] Typecheck and 885 tests across 57 files pass.
+- [x] Repack `0.1.5` again, still unpublished (decision confirmed on 2026-11-28). `npm pack --ignore-scripts` (Node
+  26.13.1, npm 11.20.0) twice gives the same 363-file archive, SHA-256
+  `8123ea74f1a54e36f2bdea2e3aa81d210fef1e875c92d1c877c90ba229cc9053`. Against the second repack of the day,
+  `package.json`, `cascade.ts` and `property-catalog.ts` differ and `custom-properties.ts` is new.
+- [x] Installed in la-gram, the workspace and metamodel-studio, each lockfile changing only the archive's integrity.
+  The workspace's typecheck and 101 tests pass. The studio's 48 Node tests, 13 Python tests and 31 kernel checks
+  pass, and its fixtures match the assets.
+- [x] la-gram: custom properties listed, edited, removed, added from the picker and the fold (la-gram's Req 3.28,
+  DD-55); its unit and browser suites pass.
+
 ## Values, range datatypes and the picker's order — 2026-11-28
 
 For la-gram's values proposed, its several values and *Is abstract* as a boolean (see `plan.md`, *Values, range
@@ -54,8 +79,9 @@ For la-gram's *Suggested for ‹type›* fold in the Properties tab (see `plan.m
   lists 60 module paths.
 - [x] Set the package and lockfile to `0.1.5`. Two runs of `npm pack --ignore-scripts` produce the
   same 362-file archive on Node 26.13.1 and npm 11.20.0. SHA-256
-  `56820a90bb081232e7bb59ea289f8c44096749642fadaea2ea6dda9917c3789c`. Repacked twice on 2026-11-28: with the
-  property use counts, then with the values, range datatypes and order, as the two sections above record.
+  `56820a90bb081232e7bb59ea289f8c44096749642fadaea2ea6dda9917c3789c`. Repacked three times on 2026-11-28: with the
+  property use counts, with the values, range datatypes and order, and with custom properties, as the three
+  sections above record. The export map has 80 entries since the third.
   The release README and package version account for all changes from the candidate. All 275
   assets and fixtures, and all TypeScript files, compare byte for byte.
 - [x] Typecheck and 871 tests across 55 files pass. Clean locked installs in the workspace
@@ -311,6 +337,18 @@ K02 API publication, or the PD-17 two-tool gate.
 - **No compiled build:** consumers need a TypeScript-aware bundler or runner (KD-2).
 
 ## Change log
+
+- **2026-11-28. Custom properties, as the converters keep them (KReq 4.10, KD-12).**
+  - **`custom-properties.ts`**, new and exported: a concept's `schema:PropertyValue` pairs read, added — named
+    `{concept}/property/{digest}` as the converters' `PartIri` names them — edited, keeping the IRI, and removed
+    with a `collect…` twin. **`cascade.ts`:** a concept's unshared pairs go with it.
+  - **`property-catalog.ts`:** the model's custom properties are offered by name, counted and with values; a name
+    typed that is no CURIE with a known prefix and no IRI is a custom property, no longer a property in the model's
+    namespace.
+  - **Why:** the converters keep a property no vocabulary declares as a pair; la-gram minted `m:owner` for the same
+    property, so one model held it two ways, and showed a converted pair as a link named by a digest.
+    *custom-properties.test.ts*
+  - **la-gram, the workspace and metamodel-studio** have it in `0.1.5`, repacked again.
 
 - **2026-11-28. Values proposed, a property's range datatype, and the order by namespace (KReq 4.8–4.9, KD-9 to
   KD-11).**

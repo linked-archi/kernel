@@ -64,3 +64,15 @@ all three are the kernel's (KReq 4.8–4.9, KD-9 to KD-11), on the same unpublis
 | **1. Kernel** | `PropertySuggestion.values`, `PropertyCatalog.datatypeOf`, the order by namespace | Typecheck and the unit tests pass, with *property-usage.test.ts* |
 | **2. Archive** | `0.1.5` repacked again and installed in la-gram, the workspace and metamodel-studio | The consumers' suites pass on it |
 | **3. la-gram** | Proposed values, range datatypes, the fold's details on demand, a property's values as a group | la-gram's unit and browser suites pass |
+
+### Custom properties (2026-11-28)
+
+A property no vocabulary declares is kept as the converters keep one, a `schema:PropertyValue` pair; a name typed in
+la-gram's picker becomes one, and the model's are suggested by name. Decision confirmed on 2026-11-28: a name typed
+is a custom property, its value plain text, and the kernel stays `0.1.5` (KReq 4.10, KD-12).
+
+| Step | Work | Done when |
+|---|---|---|
+| **1. Kernel** | `custom-properties.ts`, exported; the catalog's custom suggestions and `resolve`; a concept's pairs in its cascade | Typecheck and the unit tests pass, with *custom-properties.test.ts* |
+| **2. Archive** | `0.1.5` repacked again and installed in la-gram, the workspace and metamodel-studio | The consumers' suites pass on it |
+| **3. la-gram** | A pair as a property: listed by name, edited, removed, added from the picker and the fold | la-gram's unit and browser suites pass |
