@@ -271,6 +271,10 @@ describe('PropertyCatalog and custom properties', () => {
     expect(actor.find((s) => s.customName === 'Owner')?.values).toEqual([{ value: 'Team Z', count: 1 }]);
     expect(actor.find((s) => s.customName === 'Tier')?.usage).toBeUndefined();
     expect(suggestions.some((s) => s.iri === PAIR_NAME || s.iri === PAIR_VALUE)).toBe(false);
+    // The link to a pair is no property of its own: schema:additionalProperty only by a custom property's name.
+    expect(suggestions.filter((s) => s.iri === CUSTOM_PROPERTY).every((s) => s.customName !== undefined)).toBe(true);
+    // A custom property is the model's own, suggested by type, not as from outside.
+    expect(custom.some((s) => s.outside)).toBe(false);
   });
 
   it('takes anything typed that is no CURIE with a known prefix and no IRI as a custom property’s name, as typed', () => {

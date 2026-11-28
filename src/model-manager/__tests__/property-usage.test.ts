@@ -35,6 +35,7 @@ const DATA = `
   ex:lifecycle a owl:DatatypeProperty ; rdfs:domain ex:Component .
   ex:runsOn a owl:ObjectProperty ; rdfs:domain ex:Component ; rdfs:range ex:Component .
   o:alpha a owl:DatatypeProperty ; rdfs:domain ex:Component .
+  ex:Serving arch:unqualifiedForm ex:serves .
   ex:zeta a owl:DatatypeProperty ; rdfs:domain ex:Component ; rdfs:label "A name before all others"@en .
   <https://example.org/unprefixed#beta> a owl:DatatypeProperty ; rdfs:domain ex:Component ; rdfs:label "Beta"@en .
   ex:ComponentShape a sh:NodeShape ; sh:targetClass ex:Component ;
@@ -48,6 +49,9 @@ m:c1 a ex:Component ; m:owner "Team A" ; m:cost "10" ; ex:lifecycle "live" ; sko
 m:c2 a ex:Component ; m:owner "Team B" ; m:owner "Team C" ; ex:version "2"^^xsd:integer ; skos:note "Legacy"@en, "Alt"@de .
 m:c3 a ex:Component ; m:owner "Team A" ; ex:runsOn m:c3 .
 m:c4 a ex:Component .
+m:c1 <https://schema.org/about> <https://example.org/topics/payments> ; ex:serves m:c2 .
+<https://example.org/tool> a <${NAMESPACES.prov}SoftwareAgent> ; <https://schema.org/name> "la-gram" ; <https://schema.org/softwareVersion> "1.0" .
+m:edit-1 a <${NAMESPACES.prov}Activity> ; <https://example.org/ext#note> "an edit" .
 m:a1 a ex:Actor ; m:cost "90" ; m:team "Payments" .
 `;
 
@@ -78,6 +82,36 @@ describe('PropertyCatalog.suggest — usage and required (KD-9)', () => {
     // Used in the model, but only on an Actor: offered, with no usage.
     expect(find(suggestions, `${M}team`)).toMatchObject({ group: 'model' });
     expect(find(suggestions, `${M}team`)?.usage).toBeUndefined();
+  });
+
+  it('offers a link by a property no loaded vocabulary declares, as the model uses it; not a link drawn', () => {
+    const suggestions = catalog.suggest(`${M}c4`);
+    // schema:about, typed as an IRI with an address as its value on one component.
+    expect(find(suggestions, 'https://schema.org/about')).toMatchObject({
+      group: 'model',
+      usage: { count: 1, of: 4 },
+      values: [{ value: 'https://example.org/topics/payments', isIri: true, count: 1 }],
+    });
+    // On an Actor too, which no actor has: offered, with no usage.
+    expect(find(catalog.suggest(`${M}a1`), 'https://schema.org/about')).toMatchObject({ group: 'model' });
+    expect(find(catalog.suggest(`${M}a1`), 'https://schema.org/about')?.usage).toBeUndefined();
+    // A relationship's direct statement is drawn on the canvas, not added here.
+    expect(find(suggestions, `${EX}serves`)).toBeUndefined();
+    // A provenance record's statements — the tool's version, an edit's note — are no concept's.
+    for (const iri of ['https://schema.org/name', 'https://schema.org/softwareVersion', 'https://example.org/ext#note']) {
+      expect(find(suggestions, iri), iri).toBeUndefined();
+    }
+    // From outside the loaded vocabularies, so for any type; the model's own, a documentation property and a
+    // vocabulary's are not.
+    expect(find(suggestions, 'https://schema.org/about')?.outside).toBe(true);
+    expect(find(catalog.suggest(`${M}a1`), 'https://schema.org/about')?.outside).toBe(true);
+    for (const iri of [`${M}owner`, `${M}team`, `${NAMESPACES.skos}note`, `${EX}version`, `${EX}lifecycle`]) {
+      expect(find(suggestions, iri)?.outside, iri).toBeUndefined();
+    }
+    // Its value is a link, as the model has it; one no vocabulary declares, whose values are text, is text.
+    expect(catalog.takesLinks('https://schema.org/about')).toBe(true);
+    expect(catalog.takesLinks(`${M}owner`)).toBe(false);
+    expect(catalog.takesLinks('https://schema.org/neverUsed')).toBe(false);
   });
 
   it('counts by the concept’s own type', () => {
@@ -127,7 +161,7 @@ describe('PropertyCatalog.suggest — usage and required (KD-9)', () => {
       'o:alpha',
       'https://example.org/unprefixed#beta',
     ]);
-    expect(of('model')).toEqual(['m:cost', 'm:owner', 'm:team', 'skos:note']);
+    expect(of('model')).toEqual(['m:cost', 'm:owner', 'm:team', 'skos:note', 'https://schema.org/about']);
     expect(catalog.curie(`${EX}runsOn`)).toBe('ex:runsOn');
     expect(catalog.curie('https://example.org/unprefixed#beta')).toBe('https://example.org/unprefixed#beta');
   });

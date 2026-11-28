@@ -89,6 +89,12 @@ export interface PropertySuggestion {
   required?: true;
   /** A custom property (KD-12): its name, as written. `iri` is then `schema:additionalProperty`. */
   customName?: string;
+  /**
+   * Offered because the model uses it, from a vocabulary that is not loaded (KD-13): no loaded vocabulary declares it,
+   * it is not in the model's namespace, and it is no documentation property. Without a declared domain it may apply to
+   * any concept, so a consumer may suggest it for every type, not only where others of the type have it.
+   */
+  outside?: true;
 }
 
 /** How many concepts of a type have a property (see {@link PropertySuggestion.usage}). */
@@ -296,12 +302,29 @@ export class PropertyCatalog {
     // And their values, by property, each with the concepts that have it.
     const valuesOf = new Map<string, Map<string, { value: Omit<ProposedValue, 'count'>; subjects: Set<string> }>>();
 
-    // Used in this model: literal-valued properties, and anything in the model's
-    // namespace — on its concepts, not on the model resource (the tool's metadata).
+    // Used in this model: literal-valued properties, anything in the model's
+    // namespace, and a link by a property no loaded vocabulary declares — on its
+    // concepts, not on the model resource (the tool's metadata).
     const namespace = this.context.modelNamespace();
+    const undeclared = new Map<string, boolean>();
+    const external = (p: string) => {
+      let is = undeclared.get(p);
+      if (is === undefined) {
+        is = isExternalLink(store, p, drawn);
+        undeclared.set(p, is);
+      }
+      return is;
+    };
     const quads = modelQuads(store);
     const models = new Set(
       quads.filter((q) => q.predicate.value === IRI.rdfType && q.object.value === IRI.Model).map((q) => q.subject.value),
+    );
+    // Provenance records — the edits, the tool and the user (`prov:Activity`, `prov:SoftwareAgent`, `prov:Person`) —
+    // are no concepts: their statements (the tool's `schema:softwareVersion`) are not properties to offer.
+    const records = new Set(
+      quads
+        .filter((q) => q.predicate.value === IRI.rdfType && q.object.value.startsWith(NAMESPACES.prov))
+        .map((q) => q.subject.value),
     );
     // Custom properties (KD-12): each pair's concepts — not the model resource's — its name and its values.
     const pairs = new Set<string>();
@@ -320,9 +343,9 @@ export class PropertyCatalog {
     }
     for (const q of quads) {
       // A pair's own statements are what its custom property says, not properties to offer.
-      if (models.has(q.subject.value) || pairs.has(q.subject.value)) continue;
+      if (models.has(q.subject.value) || pairs.has(q.subject.value) || records.has(q.subject.value)) continue;
       const p = q.predicate.value;
-      if (q.object.termType === 'Literal' || p.startsWith(namespace)) offer(p, 'model');
+      if (q.object.termType === 'Literal' || p.startsWith(namespace) || (q.object.termType === 'NamedNode' && external(p))) offer(p, 'model');
       if (peers.has(q.subject.value)) {
         const subjects = holders.get(p);
         if (subjects) subjects.add(q.subject.value);
@@ -376,6 +399,9 @@ export class PropertyCatalog {
         .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
         .slice(0, MAX_PROPOSED_VALUES);
     const customCurie = curieOf(CUSTOM_PROPERTY, prefixes);
+    const documentation = new Set([...DOCUMENTATION_PROPERTIES, ...LINKING_PROPERTIES]);
+    const outside = (iri: string, group: PropertyGroup) =>
+      group === 'model' && !iri.startsWith(namespace) && !documentation.has(iri) && isExternalLink(store, iri, drawn);
     return [
       ...[...groupOf].map(([iri, group]): PropertySuggestion => {
         const description = this.descriptionOf(iri);
@@ -389,6 +415,7 @@ export class PropertyCatalog {
           ...(description ? { description } : {}),
           ...(count > 0 ? { usage: { count, of: peers.size }, values: mostUsed(valuesOf.get(iri)) } : {}),
           ...(required.has(iri) ? { required: true as const } : {}),
+          ...(outside(iri, group) ? { outside: true as const } : {}),
         };
       }),
       ...[...customHolders].map(([name, subjects]): PropertySuggestion => ({
@@ -430,6 +457,11 @@ export class PropertyCatalog {
     if (LINKING_PROPERTIES.has(iri)) return true;
     const subject = nn(iri);
     if (this.store.getQuads(subject, T.rdfType, nn(NAMESPACES.owl + 'ObjectProperty')).length > 0) return true;
+    // A property no loaded vocabulary declares is a link where the model links by it (`schema:about`, an address).
+    if (iri !== CUSTOM_PROPERTY && !declared(this.store, iri)) {
+      const values = this.store.getQuads(null, subject, null).filter((q) => q.graph.termType === 'DefaultGraph');
+      return values.length > 0 && values.every((q) => q.object.termType === 'NamedNode');
+    }
     return this.store
       .getQuads(subject, nn(NAMESPACES.rdfs + 'range'))
       .some((q) => q.object.termType === 'NamedNode' && !LITERAL_RANGES.has(q.object.value) && !q.object.value.startsWith(NAMESPACES.xsd));
@@ -473,6 +505,22 @@ export class PropertyCatalog {
 }
 
 /** Whether a property may be offered at all. */
+/**
+ * Whether `p` is a property from outside the loaded vocabularies — `schema:about`, typed as an IRI — which the model's
+ * use of it offers again, with a link as its value as with text (KD-13). A loaded vocabulary's link is offered by its
+ * domain instead; one a relationship class draws is drawn on the canvas, and a custom property's link to its pair, or
+ * RDF's own (a list's cells), is no property to add.
+ */
+function isExternalLink(store: RdfStore, p: string, drawn: ReadonlySet<string>): boolean {
+  if (p === CUSTOM_PROPERTY || p.startsWith(NAMESPACES.rdf) || drawn.has(p)) return false;
+  return !declared(store, p);
+}
+
+/** Whether a loaded vocabulary — a named graph — says anything of `p`. */
+function declared(store: RdfStore, p: string): boolean {
+  return store.getQuads(nn(p), null, null).some((q) => q.graph.termType !== 'DefaultGraph');
+}
+
 function offerable(iri: string): boolean {
   return !NOT_OFFERED.has(iri) && !NOT_OFFERED_NAMESPACES.some((ns) => iri.startsWith(ns));
 }

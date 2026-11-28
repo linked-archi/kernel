@@ -4,6 +4,35 @@
 
 ---
 
+## A property from outside, for every type — 2026-11-28
+
+- [x] `PropertySuggestion.outside`: a property the model uses from a vocabulary that is not loaded (KReq 4.8, KD-13,
+  *property-usage.test.ts*, *custom-properties.test.ts*).
+- [x] Provenance records skipped: their statements were offered as the model's properties (a test that fails
+  without the fix, *property-usage.test.ts*).
+- [x] Typecheck and 894 tests across 57 files pass.
+- [x] Repack `0.1.5` again, still unpublished: SHA-256 `1ad54496a69a4539452e77c9d5a2ea1645366aca674c43b9a37905b990e67cfd`, 363 files, the same twice
+  (`e35c1042…` before it). Against that archive only `src/model-manager/property-catalog.ts` differs.
+- [x] Installed in la-gram, the workspace and metamodel-studio, each lockfile changing only the archive's integrity.
+  The workspace's typecheck and its tests pass. The studio's 48 Node tests, 13 Python tests and 32 kernel checks
+  pass, the new one a form's field `https://schema.org/about` offered for its type (its SReq 9.6).
+- [x] la-gram: *Suggested for ‹type›* lists them for every type, behind a switch (la-gram's Req 3.24); its unit and
+  browser suites pass.
+
+## A link by a property from outside — 2026-11-28
+
+- [x] `suggest` offers a link by a property no loaded vocabulary declares under `model` (`isExternalLink`,
+  `declared`): not a drawn relationship form, a pair's link or RDF's own; `takesLinks` is true for one whose values in
+  the model are links (KReq 4.8, KD-13, *property-usage.test.ts*, *custom-properties.test.ts*).
+- [x] Typecheck and 894 tests across 57 files pass.
+- [x] Repack `0.1.5` again, still unpublished: SHA-256 `e35c1042284d994a6db95ce09e195d0e0be135a09ffd2c2b45b74bd68a3aa5da`, 363 files, the same
+  twice (`1f25f02a…` before it). Against that archive only `src/model-manager/property-catalog.ts` differs.
+- [x] Installed in la-gram, the workspace and metamodel-studio, each lockfile changing only the archive's integrity.
+  The workspace's typecheck and 101 tests pass. The studio's 48 Node tests, 13 Python tests and 31 kernel checks
+  pass.
+- [x] la-gram: `schema:about` typed on one concept is offered on the next, its value a link (la-gram's Req 3.6,
+  3.24); its unit and browser suites pass.
+
 ## The order by prefixed name — 2026-11-28
 
 - [x] `compareProperties`: by CURIE as text, those no prefix covers after them by IRI, then by label, then by IRI;
@@ -117,9 +146,10 @@ For la-gram's *Suggested for ‹type›* fold in the Properties tab (see `plan.m
   lists 60 module paths.
 - [x] Set the package and lockfile to `0.1.5`. Two runs of `npm pack --ignore-scripts` produce the
   same 362-file archive on Node 26.13.1 and npm 11.20.0. SHA-256
-  `56820a90bb081232e7bb59ea289f8c44096749642fadaea2ea6dda9917c3789c`. Repacked six times on 2026-11-28: with the
+  `56820a90bb081232e7bb59ea289f8c44096749642fadaea2ea6dda9917c3789c`. Repacked eight times on 2026-11-28: with the
   property use counts, with the values, range datatypes and order, with custom properties, twice with their
-  rename, and with the order by prefixed name, as the sections above record. The export map has 80 entries since the third.
+  rename, with the order by prefixed name, and twice with properties from outside, as the sections above
+  record. The export map has 80 entries since the third.
   The release README and package version account for all changes from the candidate. All 275
   assets and fixtures, and all TypeScript files, compare byte for byte.
 - [x] Typecheck and 871 tests across 55 files pass. Clean locked installs in the workspace
@@ -375,6 +405,19 @@ K02 API publication, or the PD-17 two-tool gate.
 - **No compiled build:** consumers need a TypeScript-aware bundler or runner (KD-2).
 
 ## Change log
+
+- **2026-11-28. Properties from outside marked, and provenance records left out (KReq 4.8, KD-13).**
+  - **`property-catalog.ts`:** `PropertySuggestion.outside` for a property the model uses from a vocabulary that is
+    not loaded, so la-gram suggests it for every type. Subjects with a `prov:` type are skipped: the tool's
+    `schema:softwareVersion` was offered as a property. *property-usage.test.ts, custom-properties.test.ts*
+  - **la-gram, the workspace and metamodel-studio** have it in `0.1.5`, repacked again.
+
+- **2026-11-28. A link by a property from outside offered as the model uses it (KReq 4.8, KD-13).**
+  - **`property-catalog.ts`:** a property no loaded vocabulary declares, whose value is an IRI, is offered under
+    *used in this model*, and `takesLinks` is true for it when its values are links. It was offered only with a text
+    value, so `schema:about` with an address had to be typed again on each concept.
+    *property-usage.test.ts, custom-properties.test.ts*
+  - **la-gram, the workspace and metamodel-studio** have it in `0.1.5`, repacked again.
 
 - **2026-11-28. Suggestions sorted by prefixed name (KReq 4.8, KD-10).**
   - **`property-catalog.ts`:** `compareProperties` sorts by CURIE as text, then by name; `suggest` uses it in each

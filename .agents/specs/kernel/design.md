@@ -233,3 +233,27 @@ namespace (`owner` → `m:owner`); a value is plain text.
 
   Decision confirmed on 2026-11-28: the rename across the model is a choice la-gram offers beside the name; renaming
   on one concept stays the default.
+
+## KD-13 A property from outside is offered as the model uses it, and marked so (2026-11-28, KReq 4.8)
+
+`suggest` offers a property under `model` when a concept's statement by it has a text value, when it is in the
+model's namespace, or — new — when its value is an IRI and `isExternalLink` holds: no named graph says anything of
+it (`declared`), it is no relationship form drawn on the canvas (`drawn`), no custom property's link to its pair, and
+not in RDF's namespace (list cells). `takesLinks` is true for an undeclared property whose values in the model's
+default graph are all IRIs. Decision confirmed on 2026-11-28.
+
+- **Why.** A property from a vocabulary that is not loaded, typed as its IRI with an address as its value, was never
+  offered again: a link was offered only by a loaded vocabulary's domain, so the next concept had the IRI typed
+  again. Its use in the model is all la-gram knows of it, as for a text one.
+- **Why only undeclared.** A loaded vocabulary's link is offered by its domain, and one whose domain is another class
+  does not apply (the module doc). Offering every link the model uses would bring back relationship forms, qualified
+  predicates and core's structure.
+- **A link takes links.** Its value on the next concept is picked as a link — what others of the type link to first —
+  not typed as text that a host has to recognise as an address.
+- **Marked `outside`, for every type.** A suggestion under `model` whose property is from a vocabulary that is not
+  loaded — undeclared, not in the model's namespace, no documentation or linking property, no pair link, not RDF's
+  — carries `outside: true`. It has no declared domain, so a consumer may suggest it for every type; la-gram does,
+  behind a switch (its Req 3.24). A metamodel that wants it for some types only names it in a shape for them, and
+  it is then the type's (`sh:path` to any IRI is offered by the shape). Decision confirmed on 2026-11-28.
+- **Provenance records are not concepts.** `suggest` skips subjects with a `prov:` type, as it skips the model
+  resource and pairs: the tool's `schema:name` and `schema:softwareVersion` were offered under *used in this model*.

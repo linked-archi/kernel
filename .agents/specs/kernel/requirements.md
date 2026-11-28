@@ -69,8 +69,14 @@ that I can open and edit it in either tool and lose nothing.
    (KReq 4.10) are offered by name in the same way, counted and with their values; a pair's own `schema:name` and
    `schema:value` are not offered. Within a group, properties are sorted by the prefixed name they are shown with, as
    text, those no prefix covers after them by IRI, then by name (KD-10); a consumer's list of a concept's properties
-   can be sorted the same way (`compareProperties`, `PropertyCatalog.curie`). Typed text that is no CURIE with a known prefix and no absolute IRI is the name of a
-   custom property, as typed.
+   can be sorted the same way (`compareProperties`, `PropertyCatalog.curie`). Typed text that is no CURIE with a
+   known prefix and no absolute IRI is the name of a custom property, as typed. A property the model uses is offered
+   under *used in this model* when its value is text, when it is in the model's namespace, or when it links to a
+   resource and no loaded vocabulary declares it (`schema:about` with an address); such a property takes links when
+   its values in the model are links. A property the model uses from a vocabulary that is not loaded — not in the
+   model's namespace, no documentation property — is marked as such (`outside`), so that a consumer may suggest it
+   for every type. A provenance record's statements (`prov:` types: the edits, the tool, the user) are no concept's
+   and are not offered (KD-13).
 9. A property's datatype, for a value no SHACL shape constrains, is the XSD datatype its vocabulary declares as its
    `rdfs:range`. There is none when the range is text in general (`rdfs:Literal`), a class, or not declared (KD-11).
 10. A custom property — a name and a value no vocabulary declares — is kept as the Linked.Archi converters keep one:
