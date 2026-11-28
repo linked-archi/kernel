@@ -44,8 +44,8 @@
  * concept itself among them); `values`, what they have, the most used first, so
  * that what a team fills in on every Application Component can be picked on the
  * next one; and `required`, a SHACL shape for the type asks for at least one
- * value (`sh:minCount`). Within a group, suggestions are sorted by namespace — the
- * prefix they are shown with — then by name (KD-10).
+ * value (`sh:minCount`). Within a group, suggestions are sorted by the prefixed name
+ * they are shown with, then by name ({@link compareProperties}, KD-10).
  *
  * A value typed for a property no shape constrains takes the datatype its
  * vocabulary declares as its range ({@link PropertyCatalog.datatypeOf}): core's
@@ -401,13 +401,7 @@ export class PropertyCatalog {
         description: 'A custom property: a name and a value that no vocabulary declares.',
         ...(subjects.size > 0 ? { usage: { count: subjects.size, of: peers.size }, values: mostUsed(customValues.get(name)) } : {}),
       })),
-    ].sort(
-        (a, b) =>
-          GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) ||
-          namespaceShown(a).localeCompare(namespaceShown(b)) ||
-          a.label.localeCompare(b.label) ||
-          a.iri.localeCompare(b.iri),
-      );
+    ].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) || compareProperties(a, b));
   }
 
   /**
@@ -451,6 +445,11 @@ export class PropertyCatalog {
       .find((q) => q.object.termType === 'NamedNode' && q.object.value.startsWith(NAMESPACES.xsd))?.object.value;
   }
 
+  /** A property's IRI as it is shown: `prefix:local` when one of the prefixes covers it, else whole ({@link curieOf}). */
+  curie(iri: string): string {
+    return curieOf(iri, this.context.prefixes());
+  }
+
   /** The vocabulary's label for a property, else its local name in words. */
   labelOf(iri: string): string {
     const subject = nn(iri);
@@ -487,10 +486,21 @@ function proposedValue(term: Term): Omit<ProposedValue, 'count'> | undefined {
   return { value: term.value, ...(datatype ? { datatype } : {}), ...(language ? { language } : {}) };
 }
 
-/** What a suggestion is sorted by first in its group: its prefix (`m:`), or the namespace of an IRI shown whole. */
-function namespaceShown(s: PropertySuggestion): string {
-  if (s.curie !== s.iri) return s.curie.slice(0, s.curie.indexOf(':') + 1);
-  return s.iri.slice(0, Math.max(s.iri.lastIndexOf('#'), s.iri.lastIndexOf('/')) + 1);
+/** A property as it is shown: its IRI, that IRI prefixed when a prefix covers it (`curie`), and its name. */
+export interface ShownProperty {
+  iri: string;
+  curie: string;
+  label: string;
+}
+
+/**
+ * The order of properties by what identifies them as shown (KD-10): by prefixed name, as text (`ad:hasDecisionGoal`
+ * before `ad:justification`, whatever their names), those no prefix covers after them by their IRI; then by name —
+ * the custom properties, which all are `schema:additionalProperty`, by theirs; then by IRI.
+ */
+export function compareProperties(a: ShownProperty, b: ShownProperty): number {
+  const whole = (p: ShownProperty) => (p.curie === p.iri ? 1 : 0);
+  return whole(a) - whole(b) || a.curie.localeCompare(b.curie) || a.label.localeCompare(b.label) || a.iri.localeCompare(b.iri);
 }
 
 /** The IRI as `prefix:local` when a prefix covers it with a local name Turtle can write. */

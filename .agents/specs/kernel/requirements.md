@@ -67,8 +67,9 @@ that I can open and edit it in either tool and lose nothing.
    datatype, or an IRI) and with how many have it: the most used first, then by value, at most 50. Each says whether
    a SHACL shape for the type asks for a value (`sh:minCount` 1 or more) (KD-9). The model's custom properties
    (KReq 4.10) are offered by name in the same way, counted and with their values; a pair's own `schema:name` and
-   `schema:value` are not offered. Within a group, properties are sorted by namespace, as the prefix they are shown
-   with, then by name (KD-10). Typed text that is no CURIE with a known prefix and no absolute IRI is the name of a
+   `schema:value` are not offered. Within a group, properties are sorted by the prefixed name they are shown with, as
+   text, those no prefix covers after them by IRI, then by name (KD-10); a consumer's list of a concept's properties
+   can be sorted the same way (`compareProperties`, `PropertyCatalog.curie`). Typed text that is no CURIE with a known prefix and no absolute IRI is the name of a
    custom property, as typed.
 9. A property's datatype, for a value no SHACL shape constrains, is the XSD datatype its vocabulary declares as its
    `rdfs:range`. There is none when the range is text in general (`rdfs:Literal`), a class, or not declared (KD-11).

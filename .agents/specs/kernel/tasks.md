@@ -4,6 +4,20 @@
 
 ---
 
+## The order by prefixed name — 2026-11-28
+
+- [x] `compareProperties`: by CURIE as text, those no prefix covers after them by IRI, then by label, then by IRI;
+  `suggest` sorts each group with it, and `PropertyCatalog.curie` gives the CURIE shown, for la-gram's list of a
+  concept's properties (KReq 4.8, KD-10, *property-usage.test.ts*: a label that sorts before its CURIE's place).
+- [x] Typecheck and 893 tests across 57 files pass.
+- [x] Repack `0.1.5` again, still unpublished: SHA-256 `1f25f02a1537d48be1012bae44d08a13d19f8d617d1ec13faa45c1da3a03249c`, 363 files, the same
+  twice (`c5c63bbc…` before it). Against that archive only `src/model-manager/property-catalog.ts` differs.
+- [x] Installed in la-gram, the workspace and metamodel-studio, each lockfile changing only the archive's integrity.
+  The workspace's typecheck and 101 tests pass. The studio's 48 Node tests, 13 Python tests and 31 kernel checks
+  pass.
+- [x] la-gram: *Add a property…* and the Properties tab's list in this order (la-gram's Req 3.6, 3.24); its unit and
+  browser suites pass.
+
 ## Renaming a custom property — 2026-11-28
 
 For la-gram's rename of a custom property (see `plan.md`, *Renaming a custom property*).
@@ -103,9 +117,9 @@ For la-gram's *Suggested for ‹type›* fold in the Properties tab (see `plan.m
   lists 60 module paths.
 - [x] Set the package and lockfile to `0.1.5`. Two runs of `npm pack --ignore-scripts` produce the
   same 362-file archive on Node 26.13.1 and npm 11.20.0. SHA-256
-  `56820a90bb081232e7bb59ea289f8c44096749642fadaea2ea6dda9917c3789c`. Repacked five times on 2026-11-28: with the
-  property use counts, with the values, range datatypes and order, with custom properties, and twice with their
-  rename, as the sections above record. The export map has 80 entries since the third.
+  `56820a90bb081232e7bb59ea289f8c44096749642fadaea2ea6dda9917c3789c`. Repacked six times on 2026-11-28: with the
+  property use counts, with the values, range datatypes and order, with custom properties, twice with their
+  rename, and with the order by prefixed name, as the sections above record. The export map has 80 entries since the third.
   The release README and package version account for all changes from the candidate. All 275
   assets and fixtures, and all TypeScript files, compare byte for byte.
 - [x] Typecheck and 871 tests across 55 files pass. Clean locked installs in the workspace
@@ -361,6 +375,14 @@ K02 API publication, or the PD-17 two-tool gate.
 - **No compiled build:** consumers need a TypeScript-aware bundler or runner (KD-2).
 
 ## Change log
+
+- **2026-11-28. Suggestions sorted by prefixed name (KReq 4.8, KD-10).**
+  - **`property-catalog.ts`:** `compareProperties` sorts by CURIE as text, then by name; `suggest` uses it in each
+    group, and `PropertyCatalog.curie` gives a property's CURIE. It sorted by prefix and then by name, so CURIEs
+    were out of order where a label differs from its local name.
+  - **Why:** la-gram's picker shows each entry's CURIE, and its list of a concept's properties takes the same order.
+    *property-usage.test.ts*
+  - **la-gram, the workspace and metamodel-studio** have it in `0.1.5`, repacked again.
 
 - **2026-11-28. Renaming a custom property, on a concept or across the model (KReq 4.11, KD-12).**
   - **`custom-properties.ts`:** `customPropertyRename` gives the quads a rename removes and adds, and

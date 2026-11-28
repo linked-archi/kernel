@@ -159,15 +159,19 @@ within a group is KD-10's.
   property whose values all differ, such as a cost or an identifier, proposes values that do not help, and the
   limit keeps them few.
 
-## KD-10 Suggestions are sorted by namespace, then by name (2026-11-28, KReq 4.8)
+## KD-10 Suggestions are sorted by prefixed name, then by name (2026-11-28, KReq 4.8)
 
-Within a group, `suggest` sorts by the namespace as the suggestion's CURIE shows it (its prefix: `dcterms:`,
-`m:`), or, for an IRI no prefix covers, the IRI up to its local name; then by label; then by IRI. Decision
-confirmed on 2026-11-28; it replaces KD-9's first order (required, then most used).
+Within a group, `suggest` sorts with `compareProperties`: by the suggestion's CURIE as text (`ad:hasDecisionGoal`
+before `ad:justification`), those whose IRI no prefix covers after them, by that IRI; then by label; then by IRI.
+`PropertyCatalog.curie` gives the CURIE a property is shown with, so a consumer sorts its list of a concept's
+properties the same way. Decision confirmed on 2026-11-28; it replaces KD-9's first order (required, then most
+used), and then an order by prefix and label.
 
-- **Why.** The add-property picker is read by eye, and each entry shows its prefixed name. Sorted by namespace,
-  a vocabulary's properties stay together, alphabetical by what one reads. Counts change as the model is edited,
-  so the order by them moved entries about from one concept to the next.
+- **Why.** The add-property picker is read by eye, and each entry shows its prefixed name. Sorted by it, a
+  vocabulary's properties stay together, alphabetical by what one reads. Sorted by prefix and then by label, the
+  prefixed names were out of order wherever a label differs from its local name (*has decision goal* is
+  `ad:hasDecisionGoal`; a model's properties are often named apart from their IRIs). Counts change as the model
+  is edited, so the order by them moved entries about from one concept to the next.
 - **What the type uses most is still first where it is suggested.** la-gram's *Suggested for ‹type›* fold sorts
   its own rows by required, then the type's, then the count (la-gram's DD-50). The picker shows the count beside
   an entry.

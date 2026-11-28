@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OxigraphRdfStore } from '../../rdf-engine/rdf-store.js';
 import { NAMESPACES } from '../../rdf-engine/namespaces.js';
 import { typeClosure } from '../model-queries.js';
-import { PropertyCatalog, type PropertySuggestion } from '../property-catalog.js';
+import { PropertyCatalog, compareProperties, type PropertySuggestion } from '../property-catalog.js';
 
 /**
  * What the property catalog says of each suggestion beyond its group (KD-9): how many of the model's concepts of
@@ -35,6 +35,8 @@ const DATA = `
   ex:lifecycle a owl:DatatypeProperty ; rdfs:domain ex:Component .
   ex:runsOn a owl:ObjectProperty ; rdfs:domain ex:Component ; rdfs:range ex:Component .
   o:alpha a owl:DatatypeProperty ; rdfs:domain ex:Component .
+  ex:zeta a owl:DatatypeProperty ; rdfs:domain ex:Component ; rdfs:label "A name before all others"@en .
+  <https://example.org/unprefixed#beta> a owl:DatatypeProperty ; rdfs:domain ex:Component ; rdfs:label "Beta"@en .
   ex:ComponentShape a sh:NodeShape ; sh:targetClass ex:Component ;
     sh:property ex:criticalityShape, ex:lifecycleShape .
   ex:criticalityShape sh:path ex:criticality ; sh:minCount 1 .
@@ -112,12 +114,46 @@ describe('PropertyCatalog.suggest — usage and required (KD-9)', () => {
     expect(find(suggestions, `${M}team`)?.values).toBeUndefined();
   });
 
-  it('lists a group by namespace, as its prefix shows it, then by name', () => {
+  it('lists a group by prefixed name, as shown, whatever the names; an IRI no prefix covers after them', () => {
     const suggestions = catalog.suggest(`${M}c4`);
     const of = (group: string) => suggestions.filter((s) => s.group === group).map((s) => s.curie);
-    // ex: before o:, whatever the names; the required and the most used are not put first.
-    expect(of('type')).toEqual(['ex:criticality', 'ex:lifecycle', 'ex:runsOn', 'ex:version', 'o:alpha']);
+    // ex:zeta is named "A name before all others"; the required and the most used are not put first.
+    expect(of('type')).toEqual([
+      'ex:criticality',
+      'ex:lifecycle',
+      'ex:runsOn',
+      'ex:version',
+      'ex:zeta',
+      'o:alpha',
+      'https://example.org/unprefixed#beta',
+    ]);
     expect(of('model')).toEqual(['m:cost', 'm:owner', 'm:team', 'skos:note']);
+    expect(catalog.curie(`${EX}runsOn`)).toBe('ex:runsOn');
+    expect(catalog.curie('https://example.org/unprefixed#beta')).toBe('https://example.org/unprefixed#beta');
+  });
+
+  it('orders by prefixed name, then by name, then by IRI: compareProperties', () => {
+    const p = (curie: string, label: string, iri = curie) => ({ iri, curie, label });
+    const sorted = [
+      p('https://x.org/a', 'A'),
+      p('schema:additionalProperty', 'Owner', 'https://schema.org/additionalProperty'),
+      p('schema:additionalProperty', 'Cost', 'https://schema.org/additionalProperty'),
+      p('dc:title', 'Title', 'http://purl.org/dc/elements/1.1/title'),
+      p('dcterms:created', 'Created', 'http://purl.org/dc/terms/created'),
+      p('ad:justification', 'Justification', 'https://meta.linked.archi/arch-decision#justification'),
+      p('ad:hasDecisionGoal', 'Zz goal', 'https://meta.linked.archi/arch-decision#hasDecisionGoal'),
+    ]
+      .sort(compareProperties)
+      .map((x) => `${x.curie} ${x.label}`);
+    expect(sorted).toEqual([
+      'ad:hasDecisionGoal Zz goal',
+      'ad:justification Justification',
+      'dc:title Title',
+      'dcterms:created Created',
+      'schema:additionalProperty Cost',
+      'schema:additionalProperty Owner',
+      'https://x.org/a A',
+    ]);
   });
 });
 
