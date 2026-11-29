@@ -4,6 +4,37 @@
 
 ---
 
+## The principle shapes: single points of failure in technology, and the shop's deployment — 2026-11-29
+
+For linked-archi-meta's principle shapes, 4.0 and 3.2. In both a single point of failure is a service one node,
+device or system software provides, no longer a service one application component realizes; the shapes that clashed
+with it or repeated another are removed, and the rest are corrected (meta's history notes list each). The shop the
+interoperability fixture is built from had no technology, so under the new rule it raised no finding at all, and the
+consumers' conformance check would have compared two empty lists.
+
+- [x] Bundled assets from linked-archi-meta's working tree: ArchiMate 4.0's and 3.2's principle shapes.
+  `npm run sync-assets -- --meta`: 2 updated, 270 unchanged; `catalog.ttl` kept.
+- [x] `fixtures/interoperability/shop-seed.ttl`, still la-gram's documentation model byte for byte, gains a Shop
+  server, in no view, that realizes both components and is the only provider of a Hosting service, which serves
+  them. `archimate4-demo.trig` is the seed opened, given the Payments → Gift wrapping realization and its editorial
+  note, and saved, as the workspace's editor test makes it; that procedure rebuilt today's fixture byte for byte
+  from today's seed before it built the new one. Its note names the Shop server.
+- [x] `expected-findings.json`: still three, all Info — Payments and Web shop each deployed on only one node
+  (`CriticalNodeSingleDeploymentShape`), and Hosting provided by one technology element
+  (`SinglePointOfFailureShape`). No other finding: the derived realizations from the node raise none.
+- [x] Typecheck and 918 tests across 58 files pass, `conformance.test.ts` among them.
+- [x] Repack `0.1.5` again, still unpublished: SHA-256 `2073e162ed8ddcda7e10ba1de5cef6f76da428b027b31e231b2a4a39ff2feba3`,
+  the same twice (`7a095263…` before it). Against that archive the two principle shapes and the three fixture files
+  differ.
+- [x] ArchiMate 3.2's single point of failure moves to technology too (a business, application or technology
+  service); the 3.2 principle shapes synced again, 1 updated, 271 unchanged; 918 tests pass. Repacked:
+  SHA-256 `2001d3a84a808e18bc0b2a4296e055f3aa40de297b86ea702c7a7364a558a9cd`, the same twice; against `2073e162…`
+  only `archimate3.2-principle-shapes.ttl` differs.
+- [x] Installed in la-gram and Metamodel Studio, each lockfile changing only the archive's integrity.
+- [ ] The workspace installs the archive and follows the fixture: `verify-host.mjs` waits for the old
+  single-point-of-failure messages, `editor-session.test.ts` sets the old editorial note, and its mock data is
+  built from `expected-findings.json`. Handed to the workspace's maintainer on 2026-11-29.
+
 ## Realization first from internal active structure to a service; interface flow questions — 2026-11-29
 
 For linked-archi-meta's ArchiMate taxonomies: from an application component to a service la-gram proposed

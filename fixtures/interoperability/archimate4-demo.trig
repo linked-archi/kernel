@@ -11,7 +11,7 @@
 
 mg:model {
 m:model a arch:Model;
-    skos:editorialNote "Canonical interoperability fixture: Payments also realizes Gift wrapping; the three single-provider service findings are informational."@en;
+    skos:editorialNote "Canonical interoperability fixture: Payments also realizes Gift wrapping; the Shop server, the only host of both components and the only provider of Hosting, gives the three informational findings."@en;
     skos:prefLabel "Acme online shop"@en;
     arch:modelConformsToMetamodel am4mm:ArchiMate4
 }
@@ -52,6 +52,21 @@ m:gift-wrapping-serves-customer a am4:Serving;
     arch:inView m:view-service-realization;
     arch:source m:gift-wrapping;
     arch:target m:customer.
+m:hosting a am4:Service;
+    skos:prefLabel "Hosting"@en;
+    am4:qualifiedServing m:hosting-serves-payments, m:hosting-serves-web-shop;
+    am4:serves m:payments, m:web-shop;
+    arch:inModel m:model.
+m:hosting-serves-payments a am4:Serving;
+    rdf:reifies <<(m:hosting am4:serves m:payments)>>;
+    arch:inModel m:model;
+    arch:source m:hosting;
+    arch:target m:payments.
+m:hosting-serves-web-shop a am4:Serving;
+    rdf:reifies <<(m:hosting am4:serves m:web-shop)>>;
+    arch:inModel m:model;
+    arch:source m:hosting;
+    arch:target m:web-shop.
 m:online-ordering a am4:Service;
     skos:prefLabel "Online ordering"@en;
     am4:qualifiedServing m:online-ordering-serves-place-order;
@@ -85,6 +100,26 @@ m:place-order a am4:Process;
     skos:prefLabel "Place order"@en;
     arch:inModel m:model;
     arch:inView m:view-service-realization.
+m:shop-server a am4:Node;
+    skos:prefLabel "Shop server"@en;
+    am4:qualifiedRealization m:shop-server-realizes-hosting, m:shop-server-realizes-payments, m:shop-server-realizes-web-shop;
+    am4:realizes m:hosting, m:payments, m:web-shop;
+    arch:inModel m:model.
+m:shop-server-realizes-hosting a am4:Realization;
+    rdf:reifies <<(m:shop-server am4:realizes m:hosting)>>;
+    arch:inModel m:model;
+    arch:source m:shop-server;
+    arch:target m:hosting.
+m:shop-server-realizes-payments a am4:Realization;
+    rdf:reifies <<(m:shop-server am4:realizes m:payments)>>;
+    arch:inModel m:model;
+    arch:source m:shop-server;
+    arch:target m:payments.
+m:shop-server-realizes-web-shop a am4:Realization;
+    rdf:reifies <<(m:shop-server am4:realizes m:web-shop)>>;
+    arch:inModel m:model;
+    arch:source m:shop-server;
+    arch:target m:web-shop.
 m:shop-team a am4:BusinessActor;
     skos:prefLabel "Shop team"@en;
     am4:associatedWith m:payments, m:web-shop;
