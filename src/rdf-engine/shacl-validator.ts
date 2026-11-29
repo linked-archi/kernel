@@ -375,6 +375,12 @@ function toValidationReport(
     }
     const within = r.sourceShape?.termType === 'BlankNode' ? enclosingShape(shapesStore, r.sourceShape) : undefined;
     if (within) mapped.withinShape = namedNode(within);
+    // The value it is about, copied out of the library's terms: an IRI or a literal (a blank node names nothing).
+    if (r.value?.termType === 'NamedNode') mapped.value = namedNode(r.value.value);
+    else if (r.value?.termType === 'Literal') {
+      const literal = r.value as Term & { language?: string; datatype?: NamedNode };
+      mapped.value = DataFactory.literal(literal.value, literal.language || (literal.datatype ? namedNode(literal.datatype.value) : undefined));
+    }
     return mapped;
   });
 

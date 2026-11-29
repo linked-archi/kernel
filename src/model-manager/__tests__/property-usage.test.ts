@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OxigraphRdfStore } from '../../rdf-engine/rdf-store.js';
 import { NAMESPACES } from '../../rdf-engine/namespaces.js';
 import { typeClosure } from '../model-queries.js';
-import { PropertyCatalog, compareProperties, type PropertySuggestion } from '../property-catalog.js';
+import { IDENTIFYING_VALUES, PropertyCatalog, compareProperties, type PropertySuggestion } from '../property-catalog.js';
 
 /**
  * What the property catalog says of each suggestion beyond its group (KD-9): how many of the model's concepts of
@@ -206,5 +206,93 @@ describe('PropertyCatalog.datatypeOf', () => {
     expect(catalog.datatypeOf(`${EX}criticality`)).toBeUndefined();
     expect(catalog.datatypeOf(`${EX}runsOn`)).toBeUndefined();
     expect(catalog.datatypeOf(`${EX}lifecycle`)).toBeUndefined();
+  });
+});
+
+describe('PropertyCatalog.suggest — counted over the concept’s kind (KD-14)', () => {
+  const KIND = `
+@prefix ex: <${EX}> .
+@prefix m: <${M}> .
+@prefix arch: <${NAMESPACES.arch}> .
+@prefix rdfs: <${NAMESPACES.rdfs}> .
+
+<https://example.org/lang> {
+  ex:Grouping rdfs:subClassOf arch:Element ; arch:isAbstractClass true .
+  ex:Component rdfs:subClassOf ex:Grouping .
+  ex:Microservice rdfs:subClassOf ex:Component .
+  ex:Device rdfs:subClassOf ex:Grouping .
+}
+
+m:c1 a ex:Component ; m:owner "Team A" .
+m:c2 a ex:Component .
+m:s1 a ex:Microservice ; m:owner "Team A" ; m:replicas "3" .
+m:d1 a ex:Device ; m:owner "Ops" .
+`;
+  let kindStore: OxigraphRdfStore;
+  let kindCatalog: PropertyCatalog;
+  beforeAll(async () => {
+    kindStore = await OxigraphRdfStore.create();
+    kindStore.addQuads(new Parser({ format: 'TriG' }).parse(KIND) as unknown as Quad[]);
+    const closure = typeClosure(kindStore);
+    kindCatalog = new PropertyCatalog(kindStore, { closure: () => closure, prefixes: () => ({ ex: EX, m: M }), modelNamespace: () => M });
+  });
+  afterAll(() => kindStore.dispose());
+
+  it('counts a subtype’s concepts as the type’s: a Microservice is a Component', () => {
+    const suggestions = kindCatalog.suggest(`${M}c2`);
+    expect(find(suggestions, `${M}owner`)).toMatchObject({ usage: { count: 2, of: 3 }, values: [{ value: 'Team A', count: 2 }] });
+    expect(find(suggestions, `${M}owner`)?.usage?.over).toBeUndefined();
+    expect(find(suggestions, `${M}replicas`)?.usage).toEqual({ count: 1, of: 3 });
+  });
+
+  it('counts a subtype’s concept among its parent type’s, which it names; not an abstract grouping’s', () => {
+    // The Device is under the same grouping, which no concept can be of: not counted.
+    expect(find(kindCatalog.suggest(`${M}s1`), `${M}owner`)).toMatchObject({
+      usage: { count: 2, of: 3, over: 'Component' },
+      values: [{ value: 'Team A', count: 2 }],
+    });
+    expect(find(kindCatalog.suggest(`${M}d1`), `${M}owner`)?.usage).toEqual({ count: 1, of: 1 });
+  });
+});
+
+describe('PropertyCatalog.suggest — values that identify their concepts are not proposed (KD-16)', () => {
+  const EACH = `
+@prefix ex: <${EX}> .
+@prefix m: <${M}> .
+@prefix arch: <${NAMESPACES.arch}> .
+@prefix rdfs: <${NAMESPACES.rdfs}> .
+@prefix schema: <${NAMESPACES.schema}> .
+
+<https://example.org/lang> { ex:Component rdfs:subClassOf arch:Element . }
+
+m:c1 a ex:Component ; m:cost "100" ; m:code "A" ; m:team "Team A" ; schema:additionalProperty m:p1 .
+m:c2 a ex:Component ; m:cost "200" ; m:code "B" ; m:team "Team A" ; schema:additionalProperty m:p2 .
+m:c3 a ex:Component ; m:cost "300" ; m:code "C" ; m:team "Team B" ; schema:additionalProperty m:p3 .
+m:c4 a ex:Component ; m:cost "400" ; m:code "D" ; m:team "Team C" ; schema:additionalProperty m:p4 .
+m:c5 a ex:Component ; m:cost "500" ; m:team "Team D" ; schema:additionalProperty m:p5 .
+m:c6 a ex:Component .
+m:p1 a schema:PropertyValue ; schema:name "Budget" ; schema:value "1" .
+m:p2 a schema:PropertyValue ; schema:name "Budget" ; schema:value "2" .
+m:p3 a schema:PropertyValue ; schema:name "Budget" ; schema:value "3" .
+m:p4 a schema:PropertyValue ; schema:name "Budget" ; schema:value "4" .
+m:p5 a schema:PropertyValue ; schema:name "Budget" ; schema:value "5" .
+`;
+  let eachStore: OxigraphRdfStore;
+  let eachCatalog: PropertyCatalog;
+  beforeAll(async () => {
+    eachStore = await OxigraphRdfStore.create();
+    eachStore.addQuads(new Parser({ format: 'TriG' }).parse(EACH) as unknown as Quad[]);
+    const closure = typeClosure(eachStore);
+    eachCatalog = new PropertyCatalog(eachStore, { closure: () => closure, prefixes: () => ({ ex: EX, m: M }), modelNamespace: () => M });
+  });
+  afterAll(() => eachStore.dispose());
+
+  it(`proposes none when ${IDENTIFYING_VALUES} or more concepts each have a value of their own; still counts them`, () => {
+    const suggestions = eachCatalog.suggest(`${M}c6`);
+    expect(find(suggestions, `${M}cost`)).toMatchObject({ usage: { count: 5, of: 6 }, values: [] });
+    expect(suggestions.find((s) => s.customName === 'Budget')).toMatchObject({ usage: { count: 5, of: 6 }, values: [] });
+    // Fewer: each proposed. Two sharing one: every one proposed, the shared first.
+    expect(find(suggestions, `${M}code`)?.values?.map((v) => v.value)).toEqual(['A', 'B', 'C', 'D']);
+    expect(find(suggestions, `${M}team`)?.values?.map((v) => v.value)).toEqual(['Team A', 'Team B', 'Team C', 'Team D']);
   });
 });

@@ -16,6 +16,10 @@
  * and an absent one as `-;`. So a pair added for a name and a value is the resource a converter writes for them on
  * the same concept. An edited value, or a new name, keeps the pair's IRI, as a part is never renamed. A new pair whose
  * IRI an edited one already holds is named by a UUID instead.
+ *
+ * A custom property can be made a property of its own — `dcterms:creator`, or `m:costCenter` — and a property's values
+ * custom properties again, on one concept or across the model (KReq 4.12, KD-15): {@link customPropertyConversion},
+ * {@link customPropertyFromProperty}.
  */
 
 import { DataFactory } from 'n3';
@@ -199,6 +203,280 @@ export function renameCustomPropertyInModel(store: RdfStore, name: string, to: s
 function apply(store: RdfStore, { removed, added }: CustomPropertyRename): void {
   if (removed.length > 0) store.removeQuads(removed);
   if (added.length > 0) store.addQuads(added);
+}
+
+/**
+ * What a property takes, for a custom property's values written as its own (KReq 4.12, KD-15): as a consumer reads it
+ * from the property's shape for the concept's type, else from its vocabulary.
+ */
+export interface ConversionTarget {
+  /** Its values are resources: a value that is an absolute IRI (`https://…`, `urn:…`) is written as one. */
+  links?: boolean;
+  /** Its datatype (`xsd:decimal`): a value is written of it when it is one of the datatype's ({@link fitsDatatype}). */
+  datatype?: string;
+  /** The values it takes one of (`sh:in`): a value is the one it is, or names — by value or label, in any case. */
+  choices?: ReadonlyArray<{ value: string; label?: string; isIri?: boolean }>;
+  /** The language text with none is written in (documentation text in English); none, plain text. */
+  language?: string;
+}
+
+/** A conversion of a custom property ({@link customPropertyConversion}): the change, and the values it leaves. */
+export interface CustomPropertyConversion extends CustomPropertyRename {
+  /**
+   * The values that stay custom properties, as the property does not take them — `abc` for a number, a value not in its
+   * list, a pair without a value — each by its concept and its pair.
+   */
+  kept: Array<{ owner: string; pair: string; value: string }>;
+}
+
+/**
+ * The change that makes `owner`'s custom property `name` — each of its pairs by that name — the property `predicate`
+ * (KReq 4.12, KD-15): each value written as `predicate`'s, as `target` says it takes one, and the pair taken away —
+ * unless something else links to it, when only the concept's link goes. A value it does not take stays a custom
+ * property (`kept`). A value the concept has by `predicate` already is not added twice. Nothing for
+ * `schema:additionalProperty` or RDF's own.
+ */
+export function customPropertyConversion(
+  store: RdfStore,
+  owner: string,
+  name: string,
+  predicate: string,
+  target: ConversionTarget = {},
+): CustomPropertyConversion {
+  return conversionChange(store, [owner], name, predicate, target);
+}
+
+/** The same across the model: on everything that has the custom property `name` ({@link customPropertyOwners}). */
+export function customPropertyConversionInModel(
+  store: RdfStore,
+  name: string,
+  predicate: string,
+  target: ConversionTarget = {},
+): CustomPropertyConversion {
+  return conversionChange(store, customPropertyOwners(store, name), name, predicate, target);
+}
+
+/** Make `owner`'s custom property `name` the property `predicate` ({@link customPropertyConversion}); the values kept. */
+export function convertCustomProperty(
+  store: RdfStore,
+  owner: string,
+  name: string,
+  predicate: string,
+  target: ConversionTarget = {},
+): CustomPropertyConversion['kept'] {
+  const change = customPropertyConversion(store, owner, name, predicate, target);
+  apply(store, change);
+  return change.kept;
+}
+
+/** Make the custom property `name` the property `predicate` across the model ({@link customPropertyConversionInModel}). */
+export function convertCustomPropertyInModel(
+  store: RdfStore,
+  name: string,
+  predicate: string,
+  target: ConversionTarget = {},
+): CustomPropertyConversion['kept'] {
+  const change = customPropertyConversionInModel(store, name, predicate, target);
+  apply(store, change);
+  return change.kept;
+}
+
+/**
+ * Everything in the model with a value of `predicate`: its elements, relationships and views, and the model itself,
+ * sorted by IRI — not a custom property's pair, a provenance record (`prov:` types) or a part of a diagram
+ * (`arch-vis:` types), whose statements are no concept's properties.
+ */
+export function propertyOwners(store: RdfStore, predicate: string): string[] {
+  const owners = new Set<string>();
+  for (const q of store.getQuads(null, nn(predicate), null, MODEL_GRAPH)) {
+    if (q.subject.termType === 'NamedNode' && isConcept(store, q.subject.value)) owners.add(q.subject.value);
+  }
+  return [...owners].sort();
+}
+
+/**
+ * The change that makes `owner`'s values of `predicate` its custom property `name` (KReq 4.12, KD-15): each value a pair,
+ * named as {@link customPropertyQuads} names one, the value as written — text with its language or datatype, and a
+ * link its address, as text — and the statement taken away. A value the concept has by that name already is not had
+ * twice. Nothing when `name`, trimmed, is empty, or for `schema:additionalProperty` or RDF's own.
+ */
+export function customPropertyFromProperty(store: RdfStore, owner: string, predicate: string, name: string): CustomPropertyRename {
+  return fromPropertyChange(store, [owner], predicate, name);
+}
+
+/** The same across the model: on everything that has a value of `predicate` ({@link propertyOwners}). */
+export function customPropertyFromPropertyInModel(store: RdfStore, predicate: string, name: string): CustomPropertyRename {
+  return fromPropertyChange(store, propertyOwners(store, predicate), predicate, name);
+}
+
+/** Make `owner`'s values of `predicate` its custom property `name` ({@link customPropertyFromProperty}). */
+export function makeCustomProperty(store: RdfStore, owner: string, predicate: string, name: string): void {
+  apply(store, customPropertyFromProperty(store, owner, predicate, name));
+}
+
+/** Make the values of `predicate` the custom property `name` across the model ({@link customPropertyFromPropertyInModel}). */
+export function makeCustomPropertyInModel(store: RdfStore, predicate: string, name: string): void {
+  apply(store, customPropertyFromPropertyInModel(store, predicate, name));
+}
+
+/** Whether a property can be converted to or from: not the custom properties' own link, nor RDF's (`rdf:type`). */
+function convertible(predicate: string): boolean {
+  return Boolean(predicate) && predicate !== CUSTOM_PROPERTY && !predicate.startsWith(NAMESPACES.rdf);
+}
+
+/** Whether `iri` is a concept of the model — typed, and no pair, provenance record or diagram part. */
+function isConcept(store: RdfStore, iri: string): boolean {
+  const types = modelObjects(store, iri, T.rdfType.value);
+  const notConcepts = [NAMESPACES.prov, NAMESPACES['arch-vis']];
+  return types.length > 0 && !types.some((t) => t.value === PROPERTY_VALUE || notConcepts.some((ns) => t.value.startsWith(ns)));
+}
+
+/** What a value says, as a pair has it: its text, its language, its datatype unless a plain string. */
+function saysOf(value: string, language?: string, datatype?: string): string {
+  return JSON.stringify([value, language ?? '', datatype && datatype !== XSD_STRING ? datatype : '']);
+}
+
+/** Whether two terms are the same: kind, text, language and datatype. */
+function sameTerm(a: Term, b: Term): boolean {
+  const lit = (t: Term) => (t.termType === 'Literal' ? `${(t as { language?: string }).language ?? ''}^${(t as { datatype?: { value: string } }).datatype?.value ?? ''}` : '');
+  return a.termType === b.termType && a.value === b.value && lit(a) === lit(b);
+}
+
+const RDF_LANG_STRING = NAMESPACES.rdf + 'langString';
+/** An absolute IRI as typed: a scheme and `//`, or a URN. */
+const ABSOLUTE_IRI = /^(?:[A-Za-z][A-Za-z0-9+.-]*:\/\/\S+|urn:\S+:\S+)$/i;
+
+/** A custom property's value as the property `target` describes takes it; `undefined`, one it does not take. */
+function convertedTerm(p: CustomProperty, target: ConversionTarget): Term | undefined {
+  const text = p.value;
+  if (text === '') return undefined;
+  const typed = (value: string, datatype?: string) =>
+    (datatype ? DataFactory.literal(value, DataFactory.namedNode(datatype)) : DataFactory.literal(value)) as unknown as Term;
+  const datatype = target.datatype && target.datatype !== XSD_STRING && target.datatype !== RDF_LANG_STRING ? target.datatype : undefined;
+  if (target.choices) {
+    const wanted = text.trim().toLowerCase();
+    const choice = target.choices.find((c) => c.value.toLowerCase() === wanted || c.label?.trim().toLowerCase() === wanted);
+    if (!choice) return undefined;
+    return choice.isIri ? nn(choice.value) : typed(choice.value, datatype);
+  }
+  if (target.links && !p.language && !p.datatype && ABSOLUTE_IRI.test(text.trim())) return nn(text.trim());
+  if (datatype) return fitsDatatype(text.trim(), datatype) ? typed(text.trim(), datatype) : undefined;
+  // Text: in its own language, else of its own datatype, else in the language given — text in a language needs one.
+  const language = p.language ?? (p.datatype ? undefined : target.language || undefined);
+  if (language) return DataFactory.literal(text, language) as unknown as Term;
+  if (target.datatype === RDF_LANG_STRING) return undefined;
+  return typed(text, p.datatype);
+}
+
+/** The conversion of `name` on `owners` to `predicate`, each pair once ({@link customPropertyConversion}). */
+function conversionChange(
+  store: RdfStore,
+  owners: readonly string[],
+  name: string,
+  predicate: string,
+  target: ConversionTarget,
+): CustomPropertyConversion {
+  const change: CustomPropertyConversion = { removed: [], added: [], kept: [] };
+  if (!convertible(predicate)) return change;
+  const converted = new Set(owners);
+  const gone = new Set<string>();
+  const added: Array<{ owner: string; term: Term }> = [];
+  for (const owner of owners) {
+    const has = store.getQuads(nn(owner), nn(predicate), null, MODEL_GRAPH).map((q) => q.object);
+    for (const p of customPropertiesOf(store, owner).filter((p) => p.name === name)) {
+      const term = convertedTerm(p, target);
+      if (!term) {
+        change.kept.push({ owner, pair: p.iri, value: p.value });
+        continue;
+      }
+      const pair = nn(p.iri);
+      change.removed.push(...store.getQuads(nn(owner), nn(CUSTOM_PROPERTY), pair, MODEL_GRAPH));
+      if (!has.some((o) => sameTerm(o, term)) && !added.some((a) => a.owner === owner && sameTerm(a.term, term))) {
+        added.push({ owner, term });
+        change.added.push(triple(nn(owner), nn(predicate), term));
+      }
+      // The pair goes once — unless something besides the concepts converted links to it.
+      const elsewhere = store.getQuads(null, null, pair, MODEL_GRAPH).some((q) => !converted.has(q.subject.value));
+      if (!elsewhere && !gone.has(p.iri)) {
+        gone.add(p.iri);
+        change.removed.push(...store.getQuads(pair, null, null, MODEL_GRAPH));
+      }
+    }
+  }
+  return change;
+}
+
+/** The custom property `name` made of `predicate`'s values on `owners` ({@link customPropertyFromProperty}). */
+function fromPropertyChange(store: RdfStore, owners: readonly string[], predicate: string, name: string): CustomPropertyRename {
+  const target = name.trim();
+  const change: CustomPropertyRename = { removed: [], added: [] };
+  if (!target || !convertible(predicate)) return change;
+  const minted = new Set<string>();
+  for (const owner of owners) {
+    const held = new Set(customPropertiesOf(store, owner).filter((p) => p.name === target).map((p) => saysOf(p.value, p.language, p.datatype)));
+    for (const q of store.getQuads(nn(owner), nn(predicate), null, MODEL_GRAPH)) {
+      if (q.object.termType !== 'NamedNode' && q.object.termType !== 'Literal') continue;
+      change.removed.push(q);
+      // A link's address, as text; a literal as written.
+      const value = q.object.termType === 'NamedNode' ? (DataFactory.literal(q.object.value) as unknown as Term) : q.object;
+      const language = (value as { language?: string }).language || undefined;
+      const datatype = language ? undefined : (value as { datatype?: { value: string } }).datatype?.value;
+      const says = saysOf(value.value, language, datatype);
+      if (held.has(says)) continue;
+      held.add(says);
+      let iri = customPropertyIri(owner, target, value.value);
+      if (minted.has(iri) || store.getQuads(nn(iri), null, null, MODEL_GRAPH).length > 0) iri = partIri(owner, 'property', uuid());
+      minted.add(iri);
+      const pair = nn(iri);
+      change.added.push(
+        triple(nn(owner), nn(CUSTOM_PROPERTY), pair),
+        triple(pair, T.rdfType, nn(PROPERTY_VALUE)),
+        triple(pair, nn(PAIR_NAME), DataFactory.literal(target) as unknown as Term),
+        triple(pair, nn(PAIR_VALUE), value),
+      );
+    }
+  }
+  return change;
+}
+
+const INTEGER = /^[+-]?\d+$/;
+const ZONE = '(?:Z|[+-]\\d{2}:\\d{2})?';
+/** The lexical forms of the XSD datatypes la-gram's fields write, and those like them. */
+const LEXICAL: Record<string, RegExp> = {
+  integer: INTEGER,
+  long: INTEGER,
+  int: INTEGER,
+  short: INTEGER,
+  byte: INTEGER,
+  nonNegativeInteger: /^\+?\d+$|^-0+$/,
+  unsignedLong: /^\+?\d+$/,
+  unsignedInt: /^\+?\d+$/,
+  unsignedShort: /^\+?\d+$/,
+  unsignedByte: /^\+?\d+$/,
+  positiveInteger: /^\+?0*[1-9]\d*$/,
+  nonPositiveInteger: /^-\d+$|^[+-]?0+$/,
+  negativeInteger: /^-0*[1-9]\d*$/,
+  decimal: /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/,
+  double: /^(?:[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[+-]?INF|NaN)$/,
+  float: /^(?:[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[+-]?INF|NaN)$/,
+  boolean: /^(?:true|false|1|0)$/,
+  date: new RegExp(`^-?\\d{4,}-\\d{2}-\\d{2}${ZONE}$`),
+  dateTime: new RegExp(`^-?\\d{4,}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?${ZONE}$`),
+  time: new RegExp(`^\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?${ZONE}$`),
+  gYear: new RegExp(`^-?\\d{4,}${ZONE}$`),
+  gYearMonth: new RegExp(`^-?\\d{4,}-\\d{2}${ZONE}$`),
+  anyURI: /^\S*$/,
+};
+
+/**
+ * Whether `text` is written as a value of the XSD `datatype` is (`300` an `xsd:decimal`, `2026-11-29` an `xsd:date`):
+ * by its lexical form, not its range — `300` is taken as an `xsd:byte` too. A datatype other than these is taken as
+ * fitting, to be judged by validation.
+ */
+export function fitsDatatype(text: string, datatype: string): boolean {
+  if (!datatype.startsWith(NAMESPACES.xsd)) return true;
+  const form = LEXICAL[datatype.slice(NAMESPACES.xsd.length)];
+  return form ? form.test(text) : true;
 }
 
 /**

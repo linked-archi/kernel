@@ -5,7 +5,7 @@
  * triple store with SPARQL, and SHACL validation.
  */
 
-import type { Quad, NamedNode } from '@rdfjs/types';
+import type { Quad, NamedNode, Term } from '@rdfjs/types';
 
 // ---------------------------------------------------------------------------
 // TTL Parser
@@ -120,6 +120,11 @@ export interface ValidationResult {
    * written in: what a finding can point to.
    */
   withinShape?: NamedNode;
+  /**
+   * The value the result is about (`sh:value`), when the report names one — an IRI or a literal: which of a property's
+   * values a finding is about, a custom property's pair among them (KD-17).
+   */
+  value?: Term;
 }
 
 /** Full SHACL validation report. */

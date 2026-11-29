@@ -4,6 +4,43 @@
 
 ---
 
+## A custom property made a property, and back; identifying values; a finding's value — 2026-11-29
+
+- [x] `customPropertyConversion`, `customPropertyConversionInModel` and their `convert…`: a custom property's values
+  written as a property's, as `ConversionTarget` says it takes them; a value it does not take kept (KReq 4.12, KD-15,
+  *custom-properties.test.ts*).
+- [x] `customPropertyFromProperty`, `customPropertyFromPropertyInModel`, their `make…` and `propertyOwners`: a
+  property's values made pairs, as written; and back as they were (KReq 4.12, KD-15, *custom-properties.test.ts*).
+- [x] `fitsDatatype`: a value's lexical form for the XSD datatypes la-gram's fields write (*custom-properties.test.ts*).
+- [x] `PropertyCatalog.resolveProperty`: a property typed for a conversion, a plain name in the model's namespace (KD-15,
+  *custom-properties.test.ts*).
+- [x] `IDENTIFYING_VALUES`: no values proposed when five or more concepts each have their own (KReq 4.8, KD-16,
+  *property-usage.test.ts*).
+- [x] `ValidationResult.value` from `sh:value` and a SPARQL constraint's `$value`, through the worker's plain report
+  (KReq 6.3, KD-17, *shacl-validator.test.ts*).
+- [x] Typecheck and 909 tests across 57 files pass.
+- [x] Repack `0.1.5` again, still unpublished: SHA-256 `c4e21b8ecb3cf97b7cf020155cd842c60412bfbb593acc56a87e9104554192a8`,
+  363 files, the same twice (`c6e09a82…` before it). Against that archive `custom-properties.ts`,
+  `property-catalog.ts`, `interfaces.ts`, `shacl-validator.ts`, `sparql-constraints.ts` and `validation-engine.ts` differ.
+- [x] Installed in la-gram, the workspace and metamodel-studio, each lockfile changing only the archive's integrity.
+  The workspace's typecheck and 102 tests pass; the studio's 48 Node tests, 13 Python tests and 32 kernel checks pass.
+- [x] la-gram: converting a property both ways, a custom property's findings under its value, a suggestion's language
+  (la-gram's Req 3.32, 3.33, 3.35); its unit and browser suites pass.
+
+## Counted over the concept's kind — 2026-11-28
+
+- [x] `suggest` counts over the concept's kind — its types, the placeable types above them, and their subtypes — and
+  names it in `usage.over` when broader (KReq 4.8, KD-14, *property-usage.test.ts*: a subtype's concepts counted as the
+  type's; a subtype's concept among its parent's, named; an abstract grouping's sibling not counted).
+- [x] Typecheck and 896 tests across 57 files pass.
+- [x] Repack `0.1.5` again, still unpublished: SHA-256 `c6e09a82f69c20a1d9c1896f63607a033d2818a67691fd7f0d8456bb377e068b`,
+  363 files, the same twice (`b0f125f6…` before it). Against that archive `src/model-manager/property-catalog.ts`
+  differs, and the core-vis markers `filled-diamond.svg` and `hollow-diamond.svg`, as committed in `3b71ed5`.
+- [x] Installed in la-gram, the workspace and metamodel-studio, each lockfile changing only the archive's integrity.
+  The workspace's typecheck and its tests pass; the studio's Node, Python and kernel checks pass.
+- [x] la-gram: *Suggested for ‹type›* counted over the kind, and the type counted over named (la-gram's Req 3.24);
+  its unit and browser suites pass.
+
 ## Values from the model for a property from outside — 2026-11-28
 
 - [x] `PropertySuggestion.valuesInModel`: an `outside` suggestion no concept of the type has proposes the model's
@@ -160,10 +197,11 @@ For la-gram's *Suggested for ‹type›* fold in the Properties tab (see `plan.m
   lists 60 module paths.
 - [x] Set the package and lockfile to `0.1.5`. Two runs of `npm pack --ignore-scripts` produce the
   same 362-file archive on Node 26.13.1 and npm 11.20.0. SHA-256
-  `56820a90bb081232e7bb59ea289f8c44096749642fadaea2ea6dda9917c3789c`. Repacked nine times on 2026-11-28: with the
+  `56820a90bb081232e7bb59ea289f8c44096749642fadaea2ea6dda9917c3789c`. Repacked ten times on 2026-11-28: with the
   property use counts, with the values, range datatypes and order, with custom properties, twice with their
-  rename, with the order by prefixed name, and three times with properties from outside, as the sections above
-  record. The export map has 80 entries since the third.
+  rename, with the order by prefixed name, three times with properties from outside, and with the count over
+  the concept's kind; again on 2026-11-29, with conversion between custom and vocabulary properties, as the
+  sections above record. The export map has 80 entries since the third.
   The release README and package version account for all changes from the candidate. All 275
   assets and fixtures, and all TypeScript files, compare byte for byte.
 - [x] Typecheck and 871 tests across 55 files pass. Clean locked installs in the workspace
@@ -419,6 +457,23 @@ K02 API publication, or the PD-17 two-tool gate.
 - **No compiled build:** consumers need a TypeScript-aware bundler or runner (KD-2).
 
 ## Change log
+
+- **2026-11-29. A custom property made a property, and back (KReq 4.12, KD-15); identifying values (KReq 4.8, KD-16); a
+  finding's value (KReq 6.3, KD-17).**
+  - **`custom-properties.ts`:** conversion both ways, on a concept or across the model, as inverse-diffable changes;
+    a value the property does not take stays a pair. `fitsDatatype`, `propertyOwners`. *custom-properties.test.ts*
+  - **`property-catalog.ts`:** `resolveProperty`, a plain name a property in the model's namespace; no values
+    proposed when each of five or more concepts has its own. *custom-properties.test.ts, property-usage.test.ts*
+  - **`interfaces.ts`, `shacl-validator.ts`, `sparql-constraints.ts`, `validation-engine.ts`:** `ValidationResult.value`,
+    the value a finding is about, so that la-gram places a finding about a custom property under it.
+    *shacl-validator.test.ts*
+  - **la-gram, the workspace and metamodel-studio** have it in `0.1.5`, repacked again.
+
+- **2026-11-28. Counted over the concept's kind (KReq 4.8, KD-14).**
+  - **`property-catalog.ts`:** a concept's peers are the concepts of its kind — its types and the placeable types
+    above them, subtypes included — not of its asserted types alone; `PropertyUsage.over` names the type counted over
+    when broader. *property-usage.test.ts*
+  - **la-gram, the workspace and metamodel-studio** have it in `0.1.5`, repacked again.
 
 - **2026-11-28. Values from the model for a property from outside (KReq 4.8, KD-13).**
   - **`property-catalog.ts`:** an `outside` suggestion no concept of the type has carries the model's values, with

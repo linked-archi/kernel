@@ -62,9 +62,13 @@ that I can open and edit it in either tool and lose nothing.
    forward or backward, changes only the order between the nodes moved and those beside them: a step passes the next
    node a node overlaps, and no other two nodes that overlap change places.
 8. The properties offered for adding to a concept (la-gram's Req 3.6) each say how many of the model's concepts of
-   the concept's type have the property, counted once per concept, the concept itself included, as a count of the
+   the concept's kind have the property — its type and its subtypes, and a parent type a concept can be of, not an
+   abstract grouping (`arch:isAbstractClass`) nor core's; named (`usage.over`) when broader than its own type
+   (KD-14) — counted once per concept, the concept itself included, as a count of the
    type's concepts. Each lists the values those concepts have, each as it is written (text with its language or
-   datatype, or an IRI) and with how many have it: the most used first, then by value, at most 50. Each says whether
+   datatype, or an IRI) and with how many have it: the most used first, then by value, at most 50 — none when five
+   or more concepts have it and no two the same value, each a concept's own, as a cost or an identifier is
+   (KD-16). Each says whether
    a SHACL shape for the type asks for a value (`sh:minCount` 1 or more) (KD-9). The model's custom properties
    (KReq 4.10) are offered by name in the same way, counted and with their values; a pair's own `schema:name` and
    `schema:value` are not offered. Within a group, properties are sorted by the prefixed name they are shown with, as
@@ -93,6 +97,15 @@ that I can open and edit it in either tool and lose nothing.
     is removed, so the concept has it once. An empty name, or the same name, changes nothing. A custom property is
     renamed across the model in the same way on everything in the model that has it — elements, relationships, views
     and the model itself — a pair several of them share renamed once (KD-12).
+12. A concept's custom property is made a property — one a vocabulary declares, or a new one in the model's
+    namespace, typed as a name (`Cost center` → `m:costCenter`) — on the concept, or across the model on everything
+    that has it: each value written as the property takes one (a link, where it takes links and the value is an
+    address; a value of its datatype; one of its values, by value or label; text in a language given) and the pair
+    taken away, unless something else links to it. A value the property does not take — not of its datatype, not
+    one of its values — stays a custom property, and the change says which. A property's values are made a custom
+    property in the same way, on the concept or across the model: each value a pair named as KReq 4.10 names it,
+    text as written and a link its address. In neither direction is a value had twice, and each is one
+    inverse-diffable change (KD-15).
 
 ### Requirement 5: Change, diff and merge
 
@@ -110,6 +123,8 @@ that I can open and edit it in either tool and lose nothing.
 1. SHACL validation runs against the loaded metamodels' shapes and the core shapes, including SPARQL-based
    constraints.
 2. Where workers exist, validation runs in one, so editing never waits for it.
+3. A finding names the value it is about when the report does (`sh:value`): an IRI — a custom property's pair — or
+   a literal, as written, through the worker's report too (KD-17).
 
 ### Requirement 7: Files
 

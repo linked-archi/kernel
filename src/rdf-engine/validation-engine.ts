@@ -25,7 +25,7 @@
  * constraints, and only where Oxigraph is ready (its WebAssembly loaded in the
  * worker): about 0.7 KB a quad (78 MB at 100 000 triples, measured in Node).
  */
-import { DataFactory, Store as N3Store, termToId } from 'n3';
+import { DataFactory, Store as N3Store, termFromId, termToId } from 'n3';
 import * as oxigraph from 'oxigraph';
 import type { Quad, Term } from '@rdfjs/types';
 import { RdfShaclValidator } from './shacl-validator.js';
@@ -76,6 +76,8 @@ export interface PlainResult {
   sourceConstraintComponent?: string;
   /** The named shape an inline source shape is written in. */
   withinShape?: string;
+  /** The value it is about (`sh:value`), as its n3 id: the IRI, or `"text"@en`. */
+  value?: string;
 }
 
 /** A report as plain data. */
@@ -558,6 +560,7 @@ function plain(r: ValidationResult): PlainResult {
     severity: r.severity,
     ...(r.sourceConstraintComponent ? { sourceConstraintComponent: r.sourceConstraintComponent.value } : {}),
     ...(r.withinShape ? { withinShape: r.withinShape.value } : {}),
+    ...(r.value ? { value: termToId(r.value as never) } : {}),
   };
 }
 
@@ -577,6 +580,7 @@ export function fromPlainReport(report: Pick<PlainReport, 'conforms' | 'results'
       severity: r.severity,
       ...(r.sourceConstraintComponent ? { sourceConstraintComponent: namedNode(r.sourceConstraintComponent) as ValidationResult['focusNode'] } : {}),
       ...(r.withinShape ? { withinShape: namedNode(r.withinShape) as ValidationResult['focusNode'] } : {}),
+      ...(r.value ? { value: termFromId(r.value, DataFactory as never) as unknown as Term } : {}),
     })),
   };
 }

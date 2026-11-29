@@ -201,6 +201,8 @@ export class SparqlRunner {
         const focusNode = row.get('this');
         if (!focusNode || (focusNode.termType !== 'NamedNode' && focusNode.termType !== 'BlankNode')) continue;
         const path = row.get('path')?.value ?? constraint.path ?? '';
+        // `$value`, when the query selects one: what the finding is about (KD-17).
+        const value = row.get('value');
         results.push({
           focusNode: focusNode as ValidationResult['focusNode'],
           resultPath: { termType: 'NamedNode', value: path } as ValidationResult['resultPath'],
@@ -208,6 +210,7 @@ export class SparqlRunner {
           message: messageOf(constraint.message, row, this.nameOf) || `Violates ${constraint.shape}`,
           severity: constraint.severity,
           sourceConstraintComponent: { termType: 'NamedNode', value: SPARQL_COMPONENT } as ValidationResult['focusNode'],
+          ...(value && (value.termType === 'NamedNode' || value.termType === 'Literal') ? { value } : {}),
         });
       }
     }

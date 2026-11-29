@@ -10,6 +10,7 @@ import {
   enclosingShape,
 } from '../shacl-validator.js';
 import { N3TtlParser } from '../ttl-parser.js';
+import { fromPlainReport } from '../validation-engine.js';
 
 const { namedNode, literal, quad } = DataFactory;
 
@@ -442,6 +443,46 @@ describe('RdfShaclValidator — owl:imports', () => {
 // ---------------------------------------------------------------------------
 // Message synthesis
 // ---------------------------------------------------------------------------
+
+describe('the value a result is about (KD-17)', () => {
+  const validator = new RdfShaclValidator();
+
+  it('is given as the report names it: an IRI — a custom property’s pair — or a literal; none for a count', () => {
+    const shapes = parseTtl(`
+      @prefix sh: <${SH}> .
+      @prefix ex: <${EX}> .
+      @prefix schema: <https://schema.org/> .
+      ex:ThingShape a sh:NodeShape ;
+        sh:targetClass ex:Thing ;
+        sh:property [ sh:path schema:additionalProperty ; sh:class schema:PropertyValue ] ;
+        sh:property [ sh:path ex:age ; sh:datatype <${XSD}integer> ] ;
+        sh:property [ sh:path ex:name ; sh:minCount 1 ] .
+    `);
+    const data = parseTtl(`
+      @prefix ex: <${EX}> .
+      @prefix schema: <https://schema.org/> .
+      ex:t a ex:Thing ; schema:additionalProperty ex:t-pair ; ex:age "old"@en .
+    `);
+    const results = validator.validate(data, shapes).results;
+    const of = (path: string) => results.find((r) => r.resultPath.value === path);
+    expect(of('https://schema.org/additionalProperty')?.value).toMatchObject({ termType: 'NamedNode', value: `${EX}t-pair` });
+    expect(of(`${EX}age`)?.value).toMatchObject({ termType: 'Literal', value: 'old', language: 'en' });
+    expect(of(`${EX}name`)?.value).toBeUndefined();
+  });
+
+  it('comes back from a worker’s plain report as it went: an IRI, or a literal with its language', () => {
+    const plain = { focusNode: `${EX}t`, resultPath: `${EX}age`, sourceShape: `${EX}ThingShape`, message: 'm', severity: 'Violation' as const };
+    const report = fromPlainReport(
+      { conforms: false, results: [{ ...plain, value: `${EX}t-pair` }, { ...plain, value: '"old"@en' }, plain] },
+      (iri) => namedNode(iri),
+    );
+    expect(report.results.map((r) => r.value && [r.value.termType, r.value.value, (r.value as { language?: string }).language])).toEqual([
+      ['NamedNode', `${EX}t-pair`, undefined],
+      ['Literal', 'old', 'en'],
+      undefined,
+    ]);
+  });
+});
 
 describe('the named shape an inline shape is written in', () => {
   const validator = new RdfShaclValidator();

@@ -260,3 +260,67 @@ default graph are all IRIs. Decision confirmed on 2026-11-28.
   model, with `valuesInModel: true`: suggested for every type, it would otherwise propose nothing where it is new.
 - **Provenance records are not concepts.** `suggest` skips subjects with a `prov:` type, as it skips the model
   resource and pairs: the tool's `schema:name` and `schema:softwareVersion` were offered under *used in this model*.
+
+## KD-14 Counted over the concept's kind (2026-11-28, KReq 4.8)
+
+`suggest` counts a property's use, and gathers its values, over the concept's kind: the types it is asserted to have
+and those above them that a concept can be of — not marked `arch:isAbstractClass true`, not in core's, OWL's or RDFS's
+namespace — and every concept whose type is one of those or below one. A Microservice under Application Component is
+counted among the Application Components, and an Application Component's count includes the Microservices.
+`usage.over` names the broadest type of the kind when it is not the concept's own, so that a consumer says what was
+counted. Decision confirmed on 2026-11-28; it replaces counting the concept's asserted types alone.
+
+- **Why.** A subtype's concepts are concepts of the type (RDFS), and an extension's subtype — Cloud Platform's
+  Microservice — carries its parent's properties: counted apart, a new subtype proposed nothing its parent's concepts
+  had, and the parent's counts missed the subtype's.
+- **Why not the abstract groupings.** ArchiMate's *Application Domain Element* groups every application type:
+  counted over it, an Application Component's counts would mix in its interfaces' and data objects'. A metamodel marks
+  such a class `arch:isAbstractClass`; one it does not mark widens the counts.
+
+## KD-15 A custom property is made a property, and back, as one change (2026-11-29, KReq 4.12)
+
+`custom-properties.ts` converts both ways, over a set of concepts as a rename does (KD-12): one concept, or every one
+that has the property. `customPropertyConversion` and `customPropertyConversionInModel` make the pairs by a name values
+of a predicate, returning `{ removed, added, kept }`. `customPropertyFromProperty` and
+`customPropertyFromPropertyInModel` make a predicate's values pairs, returning `{ removed, added }`. `convert…` and
+`make…` apply them. `propertyOwners` finds what has a predicate's values: anything typed in the default graph but a
+pair, a provenance record or a diagram part, so the tool's own statements are never converted.
+`PropertyCatalog.resolveProperty` reads the property typed for a conversion. Decision confirmed on 2026-11-29.
+
+- **Why.** A pair is not queried as a predicate (KD-12); a team that settles on `dcterms:creator` for its *Owner*, or
+  wants `m:costCenter` in its queries, would otherwise retype every value. The reverse undoes a choice made later, or
+  makes a property from a vocabulary that is not loaded a custom one.
+- **What the property takes is the caller's to say** (`ConversionTarget`): links, a datatype, a list of values, the
+  language for text. A consumer reads them where it reads them for a value typed — the shape for the concept's type,
+  else the vocabulary — so a conversion writes what its add row would write. Across the model, the one concept's
+  answer is used for every one.
+- **A value not taken stays.** A value that is not of the datatype (`fitsDatatype`, by lexical form: `about 400` is no
+  `xsd:decimal`) or not in the list stays a pair, and `kept` names it, rather than being written as something
+  validation would reject or dropped. A pair without a value stays too.
+- **Nothing lost going back.** Made a pair, a value keeps its language or datatype and a link becomes its address as
+  text, so converting back with the same target gives the statements that were there. A pair is named as
+  `customPropertyQuads` names one, a UUID where that IRI is taken.
+- **A typed name is a property in the model's namespace** (`Cost center` → `m:costCenter`, `SLA tier` → `m:SLATier`):
+  the words run together, the first lower-cased unless an acronym, as published vocabularies name properties. Only
+  where a property is asked for: anywhere else a name typed is still a custom property (KD-12). A name that is no
+  local name (`Cost (EUR)`) resolves to nothing; its IRI is typed instead.
+
+## KD-16 Values that each identify one concept are not proposed (2026-11-29, KReq 4.8)
+
+`suggest` proposes no values for a property when five or more concepts have it (`IDENTIFYING_VALUES`) and no two of
+them the same value: `values` is empty while `usage` still counts them. Decision confirmed on 2026-11-29.
+
+- **Why.** A cost, an identifier or an address is each concept's own: proposing the others' values for the next
+  concept offers fifty that do not apply.
+- **Why five.** Below it, a few values cost little to list, and two or three different owners are worth picking from.
+  One value two concepts share proposes them all.
+
+## KD-17 A finding names its value (2026-11-29, KReq 6.3)
+
+`ValidationResult.value` is the report's `sh:value` — an IRI or a literal, copied out of the SHACL library's terms, a
+blank node left out — and a SPARQL-based constraint's `$value` when its query selects one. The worker's plain report
+carries it as its n3 id (`PlainResult.value`), and `fromPlainReport` gives the term back. Decision confirmed on
+2026-11-29.
+
+- **Why.** A finding about `schema:additionalProperty` is about one of a concept's pairs, and a consumer can place it
+  under that custom property only by its value. The same holds for any property with several values.

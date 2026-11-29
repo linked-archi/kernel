@@ -105,6 +105,11 @@ export interface PropertySuggestion {
 export interface PropertyUsage {
   count: number;
   of: number;
+  /**
+   * The type counted over, by name, when it is not the concept's own (KD-14): a Microservice — a kind of Application
+   * Component — is counted among the Application Components.
+   */
+  over?: string;
 }
 
 /** A value the model's concepts of a type have for a property (see {@link PropertySuggestion.values}). */
@@ -123,6 +128,13 @@ export interface ProposedValue {
 
 /** The most values a suggestion proposes: a property whose values are all different proposes few that help. */
 export const MAX_PROPOSED_VALUES = 50;
+
+/**
+ * From how many concepts on, values no two of them share are not proposed (KD-16): each says what one concept is — a
+ * cost, an identifier, an address — and helps no one pick the next. Below it, a few values are proposed whatever they
+ * are.
+ */
+export const IDENTIFYING_VALUES = 5;
 
 /** What {@link PropertyCatalog.resolve} makes of typed text. */
 export interface ResolvedProperty {
@@ -293,15 +305,20 @@ export class PropertyCatalog {
       }
     }
 
-    // The model's concepts of the same type, this one included: what they have is counted (KD-9).
+    // The model's concepts of its kind, this one included: what they have is counted (KD-9, KD-14). Its kind is its
+    // type and the types above it a concept can be of — not an abstract grouping (`arch:isAbstractClass`) nor core's —
+    // and a concept of any of those, subtypes included, is of its kind.
+    const kind = new Set(types.flatMap((t) => closure(t).filter((c) => c === t || this.placeable(c))));
     const peers = new Set(
-      types.flatMap((t) =>
-        store
-          .getQuads(null, T.rdfType, nn(t))
-          .filter((q) => q.graph.termType === 'DefaultGraph')
-          .map((q) => q.subject.value),
-      ),
+      store
+        .getQuads(null, T.rdfType, null)
+        .filter((q) => q.graph.termType === 'DefaultGraph' && q.object.termType === 'NamedNode')
+        .filter((q) => closure(q.object.value).some((c) => kind.has(c)))
+        .map((q) => q.subject.value),
     );
+    // Named, when it is not the concept's own type: the broadest of its kind.
+    const broadest = [...kind].find((k) => ![...kind].some((other) => other !== k && closure(k).includes(other)));
+    const over = broadest && !types.includes(broadest) ? this.labelOf(broadest) : undefined;
     const holders = new Map<string, Set<string>>();
     // And their values, by property, each with the concepts that have it.
     const valuesOf = new Map<string, Map<string, { value: Omit<ProposedValue, 'count'>; subjects: Set<string> }>>();
@@ -397,11 +414,15 @@ export class PropertyCatalog {
       documentation: 'Documentation',
       more: 'More',
     };
-    const mostUsed = (byValue: Map<string, { value: Omit<ProposedValue, 'count'>; subjects: Set<string> }> | undefined) =>
-      [...(byValue?.values() ?? [])]
+    const mostUsed = (byValue: Map<string, { value: Omit<ProposedValue, 'count'>; subjects: Set<string> }> | undefined) => {
+      const found = [...(byValue?.values() ?? [])];
+      // Each its own concept's, and enough of them to say so: none proposed (KD-16).
+      if (found.length >= IDENTIFYING_VALUES && found.every(({ subjects }) => subjects.size === 1)) return [];
+      return found
         .map(({ value, subjects }): ProposedValue => ({ ...value, count: subjects.size }))
         .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
         .slice(0, MAX_PROPOSED_VALUES);
+    };
     const customCurie = curieOf(CUSTOM_PROPERTY, prefixes);
     const documentation = new Set([...DOCUMENTATION_PROPERTIES, ...LINKING_PROPERTIES]);
     const outside = (iri: string, group: PropertyGroup) =>
@@ -434,7 +455,7 @@ export class PropertyCatalog {
           groupLabel: heading[group],
           ...(description ? { description } : {}),
           ...(count > 0
-            ? { usage: { count, of: peers.size }, values: mostUsed(valuesOf.get(iri)) }
+            ? { usage: { count, of: peers.size, ...(over ? { over } : {}) }, values: mostUsed(valuesOf.get(iri)) }
             : inModel.length > 0
               ? { values: inModel, valuesInModel: true as const }
               : {}),
@@ -450,7 +471,9 @@ export class PropertyCatalog {
         group: 'model',
         groupLabel: heading.model,
         description: 'A custom property: a name and a value that no vocabulary declares.',
-        ...(subjects.size > 0 ? { usage: { count: subjects.size, of: peers.size }, values: mostUsed(customValues.get(name)) } : {}),
+        ...(subjects.size > 0
+          ? { usage: { count: subjects.size, of: peers.size, ...(over ? { over } : {}) }, values: mostUsed(customValues.get(name)) }
+          : {}),
       })),
     ].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) || compareProperties(a, b));
   }
@@ -470,6 +493,21 @@ export class PropertyCatalog {
     else if (/^[A-Za-z][A-Za-z0-9+.-]*:\/\/\S+$/.test(input) || /^urn:\S+:\S+$/i.test(input)) iri = input;
     if (iri) return { iri, curie: curieOf(iri, prefixes), label: this.labelOf(iri) };
     return { iri: CUSTOM_PROPERTY, curie: curieOf(CUSTOM_PROPERTY, prefixes), label: input, customName: input };
+  }
+
+  /**
+   * A property from typed text, for a custom property made one (KReq 4.12, KD-15): a CURIE with a known prefix or an
+   * absolute IRI, as {@link resolve} reads them; a plain name — letters, digits, `_`, `-` and spaces, from a letter — a
+   * property in the model's namespace, its words run together (`Cost center` → `m:costCenter`). `undefined` for
+   * anything else (`Cost (EUR)`), and for nothing typed.
+   */
+  resolveProperty(text: string): ResolvedProperty | undefined {
+    const resolved = this.resolve(text);
+    if (!resolved || resolved.customName === undefined) return resolved;
+    const input = text.trim();
+    if (!/^[A-Za-z][\w -]*$/.test(input)) return undefined;
+    const iri = this.context.modelNamespace() + camelCase(input);
+    return { iri, curie: curieOf(iri, this.context.prefixes()), label: this.labelOf(iri) };
   }
 
   /**
@@ -506,6 +544,15 @@ export class PropertyCatalog {
     return curieOf(iri, this.context.prefixes());
   }
 
+  /**
+   * Whether a concept can be of `type` itself, so that it is a kind to count by (KD-14): not an abstract grouping
+   * (`arch:isAbstractClass true`: ArchiMate's Application Domain Element), and not core's, OWL's or RDFS's.
+   */
+  private placeable(type: string): boolean {
+    if ([NAMESPACES.arch, NAMESPACES.owl, NAMESPACES.rdfs].some((ns) => type.startsWith(ns))) return false;
+    return !this.store.getQuads(nn(type), nn(NAMESPACES.arch + 'isAbstractClass')).some((q) => q.object.value === 'true');
+  }
+
   /** The vocabulary's label for a property, else its local name in words. */
   labelOf(iri: string): string {
     const subject = nn(iri);
@@ -528,7 +575,6 @@ export class PropertyCatalog {
   }
 }
 
-/** Whether a property may be offered at all. */
 /**
  * Whether `p` is a property from outside the loaded vocabularies — `schema:about`, typed as an IRI — which the model's
  * use of it offers again, with a link as its value as with text (KD-13). A loaded vocabulary's link is offered by its
@@ -545,6 +591,7 @@ function declared(store: RdfStore, p: string): boolean {
   return store.getQuads(nn(p), null, null).some((q) => q.graph.termType !== 'DefaultGraph');
 }
 
+/** Whether a property may be offered at all. */
 function offerable(iri: string): boolean {
   return !NOT_OFFERED.has(iri) && !NOT_OFFERED_NAMESPACES.some((ns) => iri.startsWith(ns));
 }
@@ -561,6 +608,16 @@ function proposedValue(term: Term): Omit<ProposedValue, 'count'> | undefined {
   const language = term.language || undefined;
   const datatype = !language && term.datatype.value !== NAMESPACES.xsd + 'string' ? term.datatype.value : undefined;
   return { value: term.value, ...(datatype ? { datatype } : {}), ...(language ? { language } : {}) };
+}
+
+/**
+ * `Cost center` → `costCenter`: the words run together, each after the first from a capital, the first from a small
+ * letter unless it is an acronym (`SLA tier` → `SLATier`).
+ */
+function camelCase(words: string): string {
+  const [first = '', ...rest] = words.trim().split(/\s+/);
+  const head = /^[A-Z]{2}/.test(first) ? first : first.charAt(0).toLowerCase() + first.slice(1);
+  return head + rest.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join('');
 }
 
 /** A property as it is shown: its IRI, that IRI prefixed when a prefix covers it (`curie`), and its name. */

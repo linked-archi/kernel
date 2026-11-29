@@ -16,6 +16,14 @@ import {
   customPropertyOwners,
   customPropertyRename,
   customPropertyRenameInModel,
+  convertCustomProperty,
+  customPropertyConversion,
+  customPropertyConversionInModel,
+  customPropertyFromProperty,
+  customPropertyFromPropertyInModel,
+  fitsDatatype,
+  makeCustomProperty,
+  propertyOwners,
   removeCustomProperty,
   renameCustomProperty,
   renameCustomPropertyInModel,
@@ -290,5 +298,175 @@ describe('PropertyCatalog and custom properties', () => {
     expect(catalog.resolve('m:owner')).toMatchObject({ iri: `${M}owner` });
     expect(catalog.resolve('https://example.org/p')?.customName).toBeUndefined();
     expect(catalog.resolve('   ')).toBeUndefined();
+  });
+});
+
+describe('a custom property made a property, and back (KReq 4.12, KD-15)', () => {
+  const DC = NAMESPACES.dcterms;
+  const XSD = NAMESPACES.xsd;
+  const objects = (subject: string, predicate: string) =>
+    store
+      .getQuads(nn(subject), nn(predicate), null)
+      .filter((q) => q.graph.termType === 'DefaultGraph')
+      .map((q) => {
+        const o = q.object as { termType: string; value: string; language?: string; datatype?: { value: string } };
+        if (o.termType === 'NamedNode') return `<${o.value}>`;
+        return o.language ? `${o.value}@${o.language}` : o.datatype && o.datatype.value !== `${XSD}string` ? `${o.value}^^${o.datatype.value}` : o.value;
+      })
+      .sort();
+  const snapshot = () =>
+    store
+      .getQuads(null, null, null)
+      .filter((q) => q.graph.termType === 'DefaultGraph')
+      .map((q) => `${q.subject.value} ${q.predicate.value} ${q.object.termType}:${q.object.value}@${(q.object as { language?: string }).language ?? ''}`)
+      .sort();
+
+  it('writes each value of the name as the property’s, in the language given, and takes the pair away', () => {
+    convertCustomProperty(store, `${M}c1`, 'Owner', `${DC}creator`, { language: 'en' });
+    expect(objects(`${M}c1`, `${DC}creator`)).toEqual(['Team A@en']);
+    expect(quadsOf(`${M}c1-owner`)).toHaveLength(0);
+    expect(customPropertiesOf(store, `${M}c1`).map((p) => p.name)).toEqual(['Tier']);
+    // Another concept's, of the same name: as it was.
+    expect(customPropertiesOf(store, `${M}c2`).map((p) => p.name)).toEqual(['Owner']);
+  });
+
+  it('across the model on everything that has it, a shared pair once; a pair something else links to stays', () => {
+    store.addQuads(new Parser().parse(`<${M}c3> <${CUSTOM_PROPERTY}> <${M}c1-owner> . <${M}c9> <${NAMESPACES.prov}wasDerivedFrom> <${M}a1-owner> .`) as unknown as Quad[]);
+    const change = customPropertyConversionInModel(store, 'Owner', `${M}owner`);
+    store.removeQuads(change.removed);
+    store.addQuads(change.added);
+    expect(change.kept).toEqual([]);
+    for (const [owner, value] of [['c1', 'Team A'], ['c2', 'Team A'], ['c3', 'Team A'], ['a1', 'Team Z']]) {
+      expect(objects(`${M}${owner}`, `${M}owner`)).toEqual([value]);
+      expect(customPropertiesOf(store, `${M}${owner}`).some((p) => p.name === 'Owner')).toBe(false);
+    }
+    expect(quadsOf(`${M}c1-owner`)).toHaveLength(0);
+    // Linked to from elsewhere: only the concept's link went.
+    expect(quadsOf(`${M}a1-owner`).length).toBeGreaterThan(0);
+    expect(customPropertyOwners(store, 'Owner')).toEqual([]);
+  });
+
+  it('writes a value of the datatype it takes, and keeps a value that is not one as a custom property', () => {
+    addCustomProperty(store, `${M}c2`, 'Cost', ' 300 ');
+    addCustomProperty(store, `${M}c3`, 'Cost', 'about 400');
+    const change = customPropertyConversionInModel(store, 'Cost', `${EX}cost`, { datatype: `${XSD}decimal` });
+    store.removeQuads(change.removed);
+    store.addQuads(change.added);
+    expect(objects(`${M}c2`, `${EX}cost`)).toEqual([`300^^${XSD}decimal`]);
+    expect(change.kept).toEqual([{ owner: `${M}c3`, pair: customPropertyIri(`${M}c3`, 'Cost', 'about 400'), value: 'about 400' }]);
+    expect(customPropertiesOf(store, `${M}c3`).map((p) => p.value)).toEqual(['about 400']);
+    // A value in a language, of a datatype: the datatype's.
+    convertCustomProperty(store, `${M}c1`, 'Tier', `${EX}tier`, { datatype: `${XSD}integer` });
+    expect(objects(`${M}c1`, `${EX}tier`)).toEqual([`1^^${XSD}integer`]);
+  });
+
+  it('writes an address as a link where the property takes links, text as text; a choice as the one it names', () => {
+    addCustomProperty(store, `${M}c3`, 'About', 'https://example.org/page');
+    addCustomProperty(store, `${M}c3`, 'About', 'The shop');
+    convertCustomProperty(store, `${M}c3`, 'About', `${NAMESPACES.schema}about`, { links: true });
+    expect(objects(`${M}c3`, `${NAMESPACES.schema}about`)).toEqual(['<https://example.org/page>', 'The shop']);
+    addCustomProperty(store, `${M}c3`, 'Lifecycle', 'production');
+    addCustomProperty(store, `${M}c2`, 'Lifecycle', 'retired');
+    const choices = [{ value: `${EX}Production`, label: 'Production', isIri: true }, { value: `${EX}Experimental`, label: 'Experimental', isIri: true }];
+    const change = customPropertyConversionInModel(store, 'Lifecycle', `${EX}lifecycle`, { choices });
+    store.removeQuads(change.removed);
+    store.addQuads(change.added);
+    expect(objects(`${M}c3`, `${EX}lifecycle`)).toEqual([`<${EX}Production>`]);
+    expect(change.kept.map((k) => k.value)).toEqual(['retired']);
+  });
+
+  it('adds no value the concept has by the property already; converts nothing to its own link or RDF’s', () => {
+    store.addQuads(new Parser().parse(`<${M}c1> <${M}owner> "Team A" .`) as unknown as Quad[]);
+    const change = customPropertyConversion(store, `${M}c1`, 'Owner', `${M}owner`);
+    expect(change.added).toEqual([]);
+    expect(change.removed.length).toBeGreaterThan(0);
+    for (const predicate of [CUSTOM_PROPERTY, `${NAMESPACES.rdf}type`, '']) {
+      expect(customPropertyConversion(store, `${M}c1`, 'Owner', predicate)).toEqual({ removed: [], added: [], kept: [] });
+    }
+  });
+
+  it('makes a property’s values custom properties: text as written, a link its address, the statement taken away', () => {
+    store.addQuads(
+      new Parser().parse(`<${M}c3> <${DC}creator> "Team B"@en, <https://example.org/people/b>, "7"^^<${XSD}integer> .`) as unknown as Quad[],
+    );
+    makeCustomProperty(store, `${M}c3`, `${DC}creator`, ' Creator ');
+    expect(objects(`${M}c3`, `${DC}creator`)).toEqual([]);
+    expect(customPropertiesOf(store, `${M}c3`)).toEqual([
+      { iri: customPropertyIri(`${M}c3`, 'Creator', '7'), name: 'Creator', value: '7', datatype: `${XSD}integer` },
+      { iri: customPropertyIri(`${M}c3`, 'Creator', 'https://example.org/people/b'), name: 'Creator', value: 'https://example.org/people/b' },
+      { iri: customPropertyIri(`${M}c3`, 'Creator', 'Team B'), name: 'Creator', value: 'Team B', language: 'en' },
+    ]);
+    // And back, as the property takes them: as they were.
+    convertCustomProperty(store, `${M}c3`, 'Creator', `${DC}creator`, { links: true });
+    expect(objects(`${M}c3`, `${DC}creator`)).toEqual([`7^^${XSD}integer`, '<https://example.org/people/b>', 'Team B@en']);
+    expect(customPropertiesOf(store, `${M}c3`)).toEqual([]);
+  });
+
+  it('makes them custom properties across the model on what has them — no pair, record or diagram part — not twice', () => {
+    store.addQuads(
+      new Parser().parse(`
+        <${M}c1> <${M}team> "Team A" . <${M}a1> <${M}team> "Team Z" . <${M}model> <${M}team> "All" .
+        <${M}rec> a <${NAMESPACES.prov}Activity> ; <${M}team> "Tool" .
+        <${M}node> a <${NAMESPACES['arch-vis']}ArchNode> ; <${M}team> "Drawn" .
+        <${M}c1-owner> <${M}team> "Pair" .
+      `) as unknown as Quad[],
+    );
+    expect(propertyOwners(store, `${M}team`)).toEqual([`${M}a1`, `${M}c1`, `${M}model`]);
+    // c1 has Owner: Team A already; made Owner, it is not had twice.
+    const change = customPropertyFromPropertyInModel(store, `${M}team`, 'Owner');
+    store.removeQuads(change.removed);
+    store.addQuads(change.added);
+    expect(customPropertiesOf(store, `${M}c1`).filter((p) => p.name === 'Owner').map((p) => p.value)).toEqual(['Team A']);
+    expect(customPropertiesOf(store, `${M}a1`).filter((p) => p.name === 'Owner').map((p) => p.value)).toEqual(['Team Z']);
+    expect(customPropertiesOf(store, `${M}model`).find((p) => p.name === 'Owner')?.value).toBe('All');
+    expect(objects(`${M}rec`, `${M}team`)).toEqual(['Tool']);
+    expect(objects(`${M}node`, `${M}team`)).toEqual(['Drawn']);
+    expect(objects(`${M}c1`, `${M}team`)).toEqual([]);
+    expect(customPropertyFromProperty(store, `${M}c1`, `${M}owner`, '  ')).toEqual({ removed: [], added: [] });
+  });
+
+  it('is a change undone as its inverse, either way: the model as it was', () => {
+    store.addQuads(new Parser().parse(`<${M}c3> <${CUSTOM_PROPERTY}> <${M}c1-owner> . <${M}c2> <${DC}creator> "Team C"@en .`) as unknown as Quad[]);
+    const before = snapshot();
+    for (const change of [
+      customPropertyConversionInModel(store, 'Owner', `${DC}creator`, { language: 'en' }),
+      customPropertyConversion(store, `${M}c3`, 'Owner', `${M}owner`),
+      customPropertyFromPropertyInModel(store, `${DC}creator`, 'Creator'),
+    ]) {
+      store.removeQuads(change.removed);
+      store.addQuads(change.added);
+      expect(snapshot()).not.toEqual(before);
+      store.removeQuads(change.added);
+      store.addQuads(change.removed);
+      expect(snapshot()).toEqual(before);
+    }
+  });
+
+  it('takes a value of a datatype by its lexical form', () => {
+    const yes: Array<[string, string]> = [
+      ['300', 'decimal'], ['-1.5', 'decimal'], ['42', 'integer'], ['+7', 'int'], ['1e3', 'double'], ['INF', 'float'],
+      ['true', 'boolean'], ['0', 'boolean'], ['2026-11-29', 'date'], ['2026-11-29T10:00:00Z', 'dateTime'], ['2026', 'gYear'],
+      ['0', 'nonNegativeInteger'], ['1', 'positiveInteger'], ['https://example.org/x', 'anyURI'],
+    ];
+    const no: Array<[string, string]> = [
+      ['about 400', 'decimal'], ['1.5', 'integer'], ['yes', 'boolean'], ['29.11.2026', 'date'], ['2026-11-29', 'dateTime'],
+      ['0', 'positiveInteger'], ['-1', 'nonNegativeInteger'], ['', 'decimal'],
+    ];
+    for (const [text, type] of yes) expect(fitsDatatype(text, `${XSD}${type}`), `${text} ${type}`).toBe(true);
+    for (const [text, type] of no) expect(fitsDatatype(text, `${XSD}${type}`), `${text} ${type}`).toBe(false);
+    // Not one of XSD's it knows: left to validation.
+    expect(fitsDatatype('anything', `${XSD}hexBinary`)).toBe(true);
+    expect(fitsDatatype('anything', `${EX}code`)).toBe(true);
+  });
+
+  it('resolves a property typed for it: a prefixed name, an IRI, or a plain name in the model’s namespace', () => {
+    expect(catalog.resolveProperty(' Cost center ')).toEqual({ iri: `${M}costCenter`, curie: 'm:costCenter', label: 'Cost center' });
+    expect(catalog.resolveProperty('SLA tier')?.iri).toBe(`${M}SLATier`);
+    expect(catalog.resolveProperty('owner')?.iri).toBe(`${M}owner`);
+    expect(catalog.resolveProperty('dcterms:source')).toMatchObject({ iri: `${NAMESPACES.dcterms}source`, curie: 'dcterms:source' });
+    expect(catalog.resolveProperty('https://example.org/p')?.iri).toBe('https://example.org/p');
+    expect(catalog.resolveProperty('Cost (EUR)')).toBeUndefined();
+    expect(catalog.resolveProperty('unknown:thing')).toBeUndefined();
+    expect(catalog.resolveProperty('  ')).toBeUndefined();
   });
 });
