@@ -81,7 +81,9 @@ that I can open and edit it in either tool and lose nothing.
    model's namespace, no documentation property — is marked as such (`outside`), so that a consumer may suggest it
    for every type; where no concept of the type has it, its values are what the model's concepts have, counted over
    the model (`valuesInModel`). A provenance record's statements (`prov:` types: the edits, the tool, the user) are no concept's
-   and are not offered (KD-13).
+   and are not offered (KD-13). An attribute — a datatype or annotation property — is offered for a type its `rdfs:domain` or its
+   `arch:domainIncludes` covers, and not for a type neither covers; and a property offered for the type with a
+   subproperty offered for it too is not, but under *used in this model* when the model uses it (KD-19).
 9. A property's datatype, for a value no SHACL shape constrains, is the XSD datatype its vocabulary declares as its
    `rdfs:range`. There is none when the range is text in general (`rdfs:Literal`), a class, or not declared (KD-11).
 10. A custom property — a name and a value no vocabulary declares — is kept as the Linked.Archi converters keep one:
@@ -106,6 +108,10 @@ that I can open and edit it in either tool and lose nothing.
     property in the same way, on the concept or across the model: each value a pair named as KReq 4.10 names it,
     text as written and a link its address. In neither direction is a value had twice, and each is one
     inverse-diffable change (KD-15).
+13. A relationship's multiplicity at each end is read under core 0.8.0's `arch:sourceMultiplicity` and
+    `arch:targetMultiplicity` and every property a loaded metamodel declares a subproperty of them, at any depth,
+    from the model alone: one value as written; a value under two names once; several at one end each once, in order,
+    separated by commas; a value that is no literal left out. Nothing is inferred into the model (KD-18).
 
 ### Requirement 5: Change, diff and merge
 

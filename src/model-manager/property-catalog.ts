@@ -26,6 +26,14 @@
  * core's are metamodel authoring and notation (`arch:templateResource`,
  * `arch:prefVisNotation`), and the rest can be typed.
  *
+ * An attribute — a datatype or annotation property — applies by `rdfs:domain`
+ * or by the classes its vocabulary says it is for (`arch:domainIncludes`):
+ * ArchiMate 4.0's `am4:sourceMultiplicity`, for its relationships. Of a property
+ * and a subproperty of it that both apply to the type, the subproperty alone is
+ * offered for it — the language's narrower term, not the core's
+ * `arch:sourceMultiplicity` — the broader one still under *Used in this model*
+ * when the model uses it (KD-19).
+ *
  * A property whose domain is some other class is not offered — it does not
  * apply — nor is one its vocabulary deprecates (`owl:deprecated true`, as
  * ArchiMate's `accessType`, replaced by the kinds of access); both can still be
@@ -275,10 +283,15 @@ export class PropertyCatalog {
       if (domains.some((d) => applicable.has(d) && !anyElement.has(d))) offer(iri, 'type');
     }
 
+    // Attributes: by domain, or by the classes a vocabulary says they are for (`arch:domainIncludes`, KD-19) — a
+    // language's own attributes say where they apply so, as ArchiMate 4.0's `am4:sourceMultiplicity` does.
     for (const kind of ['DatatypeProperty', 'AnnotationProperty']) {
       for (const q of store.getQuads(null, T.rdfType, nn(NAMESPACES.owl + kind))) {
         if (q.subject.termType !== 'NamedNode' || q.graph.termType === 'DefaultGraph') continue;
-        const domains = store.getQuads(q.subject as NamedNode, nn(NAMESPACES.rdfs + 'domain')).map((d) => d.object.value);
+        const domains = [
+          ...store.getQuads(q.subject as NamedNode, nn(NAMESPACES.rdfs + 'domain')),
+          ...store.getQuads(q.subject as NamedNode, nn(NAMESPACES.arch + 'domainIncludes')),
+        ].map((d) => d.object.value);
         if (domains.length === 0) offer(q.subject.value, 'more');
         else if (domains.some((d) => applicable.has(d))) offer(q.subject.value, 'type');
       }
@@ -327,6 +340,7 @@ export class PropertyCatalog {
     // namespace, and a link by a property no loaded vocabulary declares — on its
     // concepts, not on the model resource (the tool's metadata).
     const namespace = this.context.modelNamespace();
+    const usedInModel = new Set<string>();
     const undeclared = new Map<string, boolean>();
     const external = (p: string) => {
       let is = undeclared.get(p);
@@ -366,7 +380,10 @@ export class PropertyCatalog {
       // A pair's own statements are what its custom property says, not properties to offer.
       if (models.has(q.subject.value) || pairs.has(q.subject.value) || records.has(q.subject.value)) continue;
       const p = q.predicate.value;
-      if (q.object.termType === 'Literal' || p.startsWith(namespace) || (q.object.termType === 'NamedNode' && external(p))) offer(p, 'model');
+      if (q.object.termType === 'Literal' || p.startsWith(namespace) || (q.object.termType === 'NamedNode' && external(p))) {
+        offer(p, 'model');
+        usedInModel.add(p);
+      }
       if (peers.has(q.subject.value)) {
         const subjects = holders.get(p);
         if (subjects) subjects.add(q.subject.value);
@@ -384,6 +401,20 @@ export class PropertyCatalog {
     }
 
     for (const iri of DOCUMENTATION_PROPERTIES) offer(iri, 'documentation');
+
+    // The narrower term, for the type: a property offered for it that has a subproperty offered for it too is not —
+    // the core's `arch:sourceMultiplicity`, where ArchiMate's `am4:sourceMultiplicity` applies (KD-19). Used in the
+    // model, it is still offered there.
+    // Decided on the offers as they stand, so that a chain (core, language, a team's own) leaves only its narrowest.
+    const forType = new Set([...groupOf].filter(([, group]) => group === 'type').map(([iri]) => iri));
+    for (const iri of forType) {
+      const narrower = store
+        .getQuads(null, T.subPropertyOf, nn(iri))
+        .some((q) => q.subject.value !== iri && forType.has(q.subject.value));
+      if (!narrower) continue;
+      if (usedInModel.has(iri)) groupOf.set(iri, 'model');
+      else groupOf.delete(iri);
+    }
 
     // Custom properties by name: offered when any concept has one, counted and with values over the type's.
     const customHolders = new Map<string, Set<string>>();

@@ -87,6 +87,7 @@ export const IRI = {
   rdfRest: NAMESPACES.rdf + 'rest',
   rdfNil: NAMESPACES.rdf + 'nil',
   subClassOf: NAMESPACES.rdfs + 'subClassOf',
+  subPropertyOf: NAMESPACES.rdfs + 'subPropertyOf',
   inverseOf: NAMESPACES.owl + 'inverseOf',
   rdfsLabel: NAMESPACES.rdfs + 'label',
   prefLabel: NAMESPACES.skos + 'prefLabel',
@@ -113,6 +114,9 @@ export const IRI = {
   source: ARCH + 'source',
   target: ARCH + 'target',
   unqualifiedForm: ARCH + 'unqualifiedForm',
+  /** How many concepts may be at each end of a relationship (core 0.8.0; linked-archi-meta's DD-46). */
+  sourceMultiplicity: ARCH + 'sourceMultiplicity',
+  targetMultiplicity: ARCH + 'targetMultiplicity',
   hasQualifiedRelationship: ARCH + 'hasQualifiedRelationship',
   /** A more concrete representation of a concept — a view detailing an element — and its inverse. */
   refines: ARCH + 'refines',

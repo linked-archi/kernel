@@ -324,3 +324,35 @@ carries it as its n3 id (`PlainResult.value`), and `fromPlainReport` gives the t
 
 - **Why.** A finding about `schema:additionalProperty` is about one of a concept's pairs, and a consumer can place it
   under that custom property only by its value. The same holds for any property with several values.
+
+## KD-18 A relationship's multiplicity is read through the subproperties (2026-11-29, KReq 4.13)
+
+`multiplicityOf` reads a relationship's multiplicity under core 0.8.0's `arch:sourceMultiplicity` and
+`arch:targetMultiplicity` and every property a loaded metamodel declares a subproperty of them, at any depth
+(`multiplicityProperties`): ArchiMate 4.0's `am4:sourceMultiplicity`, UML's `uml:targetMultiplicity`. The values are
+the model's, in the default graph; the subproperties the metamodels', in their graphs. A value stated under two names
+is given once; several at one end are all given, in order, separated by commas. Decision confirmed on 2026-11-29.
+
+- **Why the subproperties.** A language whose specification defines multiplicity has its own properties
+  (linked-archi-meta's DD-46), so a consumer that read the core's alone would miss every language's. Read from the
+  metamodel, a language added later is drawn without a change here (Principle 2).
+- **Why not inferred.** A store that infers nothing (la-gram's) and one that does read the same, and the model is
+  not given the core's triples beside the language's: one multiplicity, stated once (DD-44 in meta).
+- **Why every value.** What is drawn is what the model says. Two values at an end are a finding of the core's shape,
+  and drawing both shows it where the finding is.
+
+## KD-19 An attribute is offered by `arch:domainIncludes`, and a language's narrower one in place of the core's (2026-11-29, KReq 4.8)
+
+`suggest` offers a datatype or annotation property for a type when its `rdfs:domain` or its `arch:domainIncludes`
+covers the type, and not for a type neither covers; one with neither is under *More*, as before. A property offered
+for the type that has a subproperty offered for it too is not offered for the type: the narrowest of a chain is. Used
+in the model, the broader one is still offered under *Used in this model*. Decision confirmed on 2026-11-29.
+
+- **Why `arch:domainIncludes`.** Languages say where their attributes apply with it (core's definition: guidance for
+  modelling tools), and a link was already offered by it. Of the bundled vocabularies' attributes, ArchiMate 4.0's
+  multiplicity was offered under *More* for every concept, not for the relationships it is for, and core's
+  `arch:templateResource` likewise, not for the deliverable templates and presentation formats it is for.
+- **Why the narrower one.** On an ArchiMate relationship, the core's `arch:sourceMultiplicity` and ArchiMate's
+  `am4:sourceMultiplicity` say the same thing; the language's cites its specification and is checked by its shapes.
+  Offering both asks the modeller to choose between two names for one value.
+

@@ -62,6 +62,7 @@
     "./model-manager/model-operations.js": "./src/model-manager/model-operations.ts",
     "./model-manager/model-queries.js": "./src/model-manager/model-queries.ts",
     "./model-manager/model-session.js": "./src/model-manager/model-session.ts",
+    "./model-manager/multiplicity.js": "./src/model-manager/multiplicity.ts",
     "./model-manager/nested-resources.js": "./src/model-manager/nested-resources.ts",
     "./model-manager/property-catalog.js": "./src/model-manager/property-catalog.ts",
     "./model-manager/proposal-order.js": "./src/model-manager/proposal-order.ts",

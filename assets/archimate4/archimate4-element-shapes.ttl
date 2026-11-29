@@ -26,7 +26,7 @@
     dcterms:description                '''SHACL shapes for validating ArchiMate 4.0 element instances and
 the metamodel patterns the relationship tables cannot express: element names, self-loops
 and cycles of composition and aggregation, a part in one whole only, attribute values,
-junctions joining relationships of one type, and deep specialization chains. Which element
+multiplicity on relationship ends, junctions joining relationships of one type, and deep specialization chains. Which element
 types a relationship may connect is checked by archimate4-relationship-shapes.ttl, generated
 from the specification's relationship tables (Appendix B), and is not repeated here.'''@en ;
     skos:historyNote              '''2026-11-06: removed the shapes that restated which element types a
@@ -53,7 +53,7 @@ types already.'''@en ;
                                   <https://pubs.opengroup.org/architecture/archimate4-doc/chap09.html>,
                                   <https://pubs.opengroup.org/architecture/archimate4-doc/chap10.html> ;
     dcterms:created               "2026-04-19"^^xsd:date ;
-    dcterms:modified              "2026-11-24"^^xsd:date ;
+    dcterms:modified              "2026-11-27"^^xsd:date ;
     dcterms:publisher                  "Linked.Archi"@en, <https://linked.archi> ;
     bibo:status                   "draft" ;
     owl:versionIRI                <https://meta.linked.archi/archimate4/element-shapes/4.0#> ;
@@ -70,6 +70,9 @@ types already.'''@en ;
     ] , [
         sh:prefix "rdfs" ;
         sh:namespace "http://www.w3.org/2000/01/rdf-schema#"^^xsd:anyURI ;
+    ] , [
+        sh:prefix "xsd" ;
+        sh:namespace "http://www.w3.org/2001/XMLSchema#"^^xsd:anyURI ;
     ] ;
 .
 
@@ -182,6 +185,53 @@ are exempt — they are connectors and are conventionally unnamed.'''@en ;
         sh:datatype    xsd:string ;
         sh:in          ( "+" "++" "-" "--" ) ;
         sh:message     "influenceStrength must be one of: +, ++, -, --."@en ;
+    ] ;
+.
+
+## Multiplicity on relationship ends (Section 5.6)
+:MultiplicityShape
+    a               sh:NodeShape ;
+    skos:prefLabel  "Relationship Multiplicity"@en ;
+    skos:definition '''ArchiMate narrows the core's multiplicity (core-shapes' MultiplicityShape): n is a
+positive integer, in n..m m is greater than n, and an end connected to a junction has none. The values are
+read as the core's are, under am4:sourceMultiplicity and am4:targetMultiplicity, or the core's own
+properties, or any other subproperty of them.'''@en ;
+    dcterms:source  <https://pubs.opengroup.org/architecture/archimate4-doc/chap05.html#sec-Cardinalities> ;
+    sh:targetClass  am4:Composition, am4:Aggregation, am4:Assignment, am4:Realization, am4:Serving,
+                    am4:Access, am4:Influence, am4:Association, am4:Triggering, am4:Flow, am4:Specialization ;
+    sh:sparql [
+        sh:prefixes <https://meta.linked.archi/archimate4/element-shapes#> ;
+        sh:message  "In ArchiMate a multiplicity n is a positive integer, and in n..m m is greater than n: {?value}."@en ;
+        sh:select   """
+            SELECT DISTINCT $this ?path ?value WHERE {
+                { BIND(am4:sourceMultiplicity AS ?path) } UNION { BIND(am4:targetMultiplicity AS ?path) }
+                UNION
+                { ?path rdfs:subPropertyOf* arch:sourceMultiplicity }
+                UNION
+                { ?path rdfs:subPropertyOf* arch:targetMultiplicity }
+                $this ?path ?value .
+                FILTER(REGEX(STR(?value), "^0+$")
+                       || (REGEX(STR(?value), "^[0-9]+\\\\.\\\\.[0-9]+$")
+                           && xsd:integer(STRAFTER(STR(?value), "..")) = xsd:integer(STRBEFORE(STR(?value), ".."))))
+            }
+        """ ;
+    ] , [
+        sh:prefixes <https://meta.linked.archi/archimate4/element-shapes#> ;
+        sh:message  "An end connected to a junction has no multiplicity."@en ;
+        sh:select   """
+            SELECT DISTINCT $this ?path WHERE {
+                {
+                    { BIND(am4:sourceMultiplicity AS ?path) } UNION { ?path rdfs:subPropertyOf* arch:sourceMultiplicity }
+                    $this arch:source ?junction .
+                } UNION {
+                    { BIND(am4:targetMultiplicity AS ?path) } UNION { ?path rdfs:subPropertyOf* arch:targetMultiplicity }
+                    $this arch:target ?junction .
+                }
+                $this ?path ?value .
+                ?junction a ?junctionType .
+                FILTER(?junctionType IN (am4:AndJunction, am4:OrJunction))
+            }
+        """ ;
     ] ;
 .
 

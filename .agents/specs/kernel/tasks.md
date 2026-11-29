@@ -4,6 +4,35 @@
 
 ---
 
+## A relationship's multiplicity — 2026-11-29
+
+For linked-archi-meta's core 0.8.0 (DD-46): multiplicity on a relationship's ends, which ArchiMate 4.0 and UML define
+with their own subproperties of the core's.
+
+- [x] Bundled assets from linked-archi-meta's `HEAD`, `19eed77` (exported clean, so that uncommitted work in the
+  checkout stays out): core 0.8.0, core-shapes 0.5.0 (`archsh:MultiplicityShape`), ArchiMate 4.0's ontology, taxonomy
+  and element shapes. `npm run sync-assets -- --meta`: 5 updated, 266 unchanged; `catalog.ttl` kept.
+- [x] `multiplicityOf`, `multiplicityProperties` (`model-manager/multiplicity.ts`, exported): read under the core's
+  properties and every subproperty the metamodels declare, at any depth; a value under two names once, several each
+  once, in order; a value that is no literal left out (KReq 4.13, KD-18, *multiplicity.test.ts*).
+- [x] `IRI.subPropertyOf`, `IRI.sourceMultiplicity`, `IRI.targetMultiplicity` in `vocabulary.ts`.
+- [x] `PropertyCatalog.suggest`: an attribute offered for a type by `arch:domainIncludes` as by `rdfs:domain`, and not
+  for a type neither covers; a property with a subproperty offered for the type not offered for it, but under *used in
+  this model* when the model uses it (KReq 4.8, KD-19, *multiplicity.test.ts*). Among the bundled vocabularies this
+  moves ArchiMate 4.0's multiplicity from *More* to its relationships, and core's `arch:templateResource` from *More*
+  to deliverable templates and presentation formats.
+- [x] The bundled core and ArchiMate 4.0 shapes in the validation engine: the core's notation, order and one-per-end
+  rules and ArchiMate's narrowing, under either property, each reported once, no constraint refused
+  (*multiplicity.test.ts*).
+- [x] Typecheck and 918 tests across 58 files pass.
+- [x] Repack `0.1.5` again, still unpublished: SHA-256 `486eb9092d1f910864ceec3b4144cc071f61e0e801eb41e929ffe0d42300de06`,
+  364 files, the same twice (`c4e21b8e…` before it). Against that archive the five assets, `package.json`,
+  `property-catalog.ts` and `vocabulary.ts` differ, and `multiplicity.ts` is new.
+- [x] Installed in la-gram, its lockfile changing only the archive's integrity; la-gram draws multiplicity by a
+  line's ends (la-gram's Req 4.24); its unit and browser suites pass.
+- [ ] Install in the workspace and metamodel-studio — recorded (2026-11-29), not started: both checkouts had other
+  work in progress, uncommitted.
+
 ## A custom property made a property, and back; identifying values; a finding's value — 2026-11-29
 
 - [x] `customPropertyConversion`, `customPropertyConversionInModel` and their `convert…`: a custom property's values

@@ -44,13 +44,13 @@ below: requiring skos:prefLabel on every arch:Element is not a sound cross-notat
 because routing and connector constructs are genuine elements that notations permit to be
 unnamed. Naming rules are owned by each metamodel's shapes graph.'''@en ;
     dcterms:created               "2019-03-17"^^xsd:date ;
-    dcterms:modified              "2026-11-08"^^xsd:date ;
+    dcterms:modified              "2026-11-27"^^xsd:date ;
     dcterms:publisher                  "Linked.Archi"@en,
                                   <https://linked.archi> ;
     bibo:status                   "draft" ;
-    owl:versionIRI                <https://meta.linked.archi/core-shapes/0.4.0#> ;
-    owl:versionInfo               "0.4.0"@en ;
-    owl:priorVersion              <https://meta.linked.archi/core-shapes/0.3.0#> ;
+    owl:versionIRI                <https://meta.linked.archi/core-shapes/0.5.0#> ;
+    owl:versionInfo               "0.5.0"@en ;
+    owl:priorVersion              <https://meta.linked.archi/core-shapes/0.4.0#> ;
     skos:historyNote              '''0.2.0 — added archsh:InModelShape and archsh:InViewShape for the
 membership properties introduced in core 0.4.0. Neither shape requires the property; both bound it.'''@en,
                                   '''0.3.0 (2026-11-06) — the five viewpoint conformance shapes moved here
@@ -65,7 +65,11 @@ most one name per context and language; and, a warning, a name's literal form is
 skos:altLabel, so that tools reading plain SKOS see it. Pictures likewise (arch:prefVisNotation,
 arch:altVisNotation): a picture has at most one schema:contentUrl and one context, one for a context has
 its schema:contentUrl, a canonical picture is for no single context, and an element has at most one
-picture per context.'''@en ;
+picture per context.'''@en,
+                                  '''0.5.0 (2026-11-27) — multiplicity on a relationship's ends (core 0.8.0's
+arch:sourceMultiplicity and arch:targetMultiplicity, and a language's subproperties of them): a value is
+n, *, n..m or n..*, in n..m m is not less than n, and an end has at most one. A language narrows these in
+its own shapes. See DD-46.'''@en ;
     sh:declare [
         sh:prefix    "arch" ;
         sh:namespace "https://meta.linked.archi/core#"^^xsd:anyURI ;
@@ -84,6 +88,9 @@ picture per context.'''@en ;
     ] , [
         sh:prefix    "schema" ;
         sh:namespace "http://schema.org/"^^xsd:anyURI ;
+    ] , [
+        sh:prefix    "xsd" ;
+        sh:namespace "http://www.w3.org/2001/XMLSchema#"^^xsd:anyURI ;
     ] ;
 .
 
@@ -171,6 +178,64 @@ picture per context.'''@en ;
         sh:maxCount 1 ;
         sh:class    arch:ModelConcept ;
         sh:message  "Every QualifiedRelationship must have exactly one arch:target pointing to a ModelConcept."@en ;
+    ] ;
+.
+
+#################################################################
+# QualifiedRelationship — multiplicity on each end
+#
+# The rules every language shares. The values of a language's own
+# multiplicity properties are checked too: the SPARQL reads them as
+# subproperties of the core's (rdfs:subPropertyOf*), from the metamodel
+# loaded with the model, as the core questions do (DD-44). A language
+# narrows the notation in its own shapes. What a multiplicity says about
+# data conforming to the model is not checked here (DD-46).
+#################################################################
+
+:MultiplicityShape
+    a               sh:NodeShape ;
+    skos:prefLabel  "Relationship Multiplicity"@en ;
+    skos:definition '''A relationship's multiplicity on each end is n, a non-negative integer, *, n..m with m not
+less than n, or n..*, a plain string; and an end has at most one.'''@en ;
+    sh:targetClass  arch:QualifiedRelationship ;
+    sh:sparql [
+        sh:prefixes <https://meta.linked.archi/core-shapes#> ;
+        sh:message  "A multiplicity is n, *, n..m or n..*, a plain string: {?value}."@en ;
+        sh:select   """
+            SELECT DISTINCT $this ?path ?value WHERE {
+                { ?path rdfs:subPropertyOf* arch:sourceMultiplicity }
+                UNION
+                { ?path rdfs:subPropertyOf* arch:targetMultiplicity }
+                $this ?path ?value .
+                FILTER(!(isLiteral(?value) && DATATYPE(?value) = xsd:string
+                         && REGEX(STR(?value), "^([0-9]+|\\\\*|[0-9]+\\\\.\\\\.([0-9]+|\\\\*))$")))
+            }
+        """ ;
+    ] , [
+        sh:prefixes <https://meta.linked.archi/core-shapes#> ;
+        sh:message  "In a multiplicity n..m, m is not less than n: {?value}."@en ;
+        sh:select   """
+            SELECT DISTINCT $this ?path ?value WHERE {
+                { ?path rdfs:subPropertyOf* arch:sourceMultiplicity }
+                UNION
+                { ?path rdfs:subPropertyOf* arch:targetMultiplicity }
+                $this ?path ?value .
+                FILTER(REGEX(STR(?value), "^[0-9]+\\\\.\\\\.[0-9]+$"))
+                FILTER(xsd:integer(STRAFTER(STR(?value), "..")) < xsd:integer(STRBEFORE(STR(?value), "..")))
+            }
+        """ ;
+    ] , [
+        sh:prefixes <https://meta.linked.archi/core-shapes#> ;
+        sh:message  "A relationship has at most one multiplicity on each end."@en ;
+        sh:select   """
+            SELECT DISTINCT $this ?path WHERE {
+                { BIND(arch:sourceMultiplicity AS ?path) } UNION { BIND(arch:targetMultiplicity AS ?path) }
+                ?property rdfs:subPropertyOf* ?path .
+                ?other    rdfs:subPropertyOf* ?path .
+                $this ?property ?value ; ?other ?otherValue .
+                FILTER(!sameTerm(?value, ?otherValue))
+            }
+        """ ;
     ] ;
 .
 
