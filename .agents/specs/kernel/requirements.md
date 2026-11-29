@@ -131,6 +131,10 @@ that I can open and edit it in either tool and lose nothing.
 2. Where workers exist, validation runs in one, so editing never waits for it.
 3. A finding names the value it is about when the report does (`sh:value`): an IRI — a custom property's pair — or
    a literal, as written, through the worker's report too (KD-17).
+4. A consumer may switch advice off: a shape that reports only Warnings or Infos — it and every property shape under
+   it — and has a target. Switched off, it reports nothing; a rule (a Violation, or a shape with no severity) cannot
+   be. The shapes say which shapes are advice, by label and severity, and switching off never changes the store
+   (KD-20).
 
 ### Requirement 7: Files
 

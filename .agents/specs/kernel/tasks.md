@@ -4,6 +4,32 @@
 
 ---
 
+## Advice switched off — 2026-11-29
+
+For la-gram's *File › Settings… › Validation* (its Req 6.13): a consumer may leave advice out of validation, a rule
+never (KReq 6.4, KD-20).
+
+- [x] `rdf-engine/shape-switches.ts`, exported: `switchableShapes` lists a shapes document's advice — a shape with a
+  target whose `sh:severity` is `sh:Warning` or `sh:Info`, and so is every property shape under it, at any depth —
+  by label (`skos:prefLabel`, `rdfs:label`, `sh:name`, else its IRI's local name in words, without `Shape`), with
+  its severity, definition and messages (`sh:message`: its own, its SPARQL-based constraints', its property shapes'). `switchShapesOff` adds `sh:deactivated true` beside each named one, in its graph; a
+  name that is no advice is passed over, and nothing named gives the same array back.
+- [x] Among the bundled assets: all 21 of ArchiMate 4.0's principle shapes and 23 of 3.2's, the core's ten Warnings
+  and Infos and none of its three Violations, no relationship shape. A Warning node shape whose property shape names
+  no severity is not advice (*shape-switches.test.ts*).
+- [x] Both engines leave a shape switched off out: the SHACL library (the core's view rule) and the SPARQL-based
+  constraints (the single point of failure), in the validation engine (*shape-switches.test.ts*).
+- [x] Typecheck and 923 tests across 59 files pass.
+- [x] Repack `0.1.5` again, still unpublished: SHA-256 `3fa26abd57e7d84f72f07e1c2debcaa65be875c427c936eaafd039fd5109bbf9`,
+  365 files, the same twice (`2001d3a8…` before it). Against that archive `shape-switches.ts` is new and
+  `package.json` exports it.
+- [x] Each switchable shape carries its findings' messages, so that la-gram tells a finding's switch by its text, and
+  one with no label is named from its IRI in words. Repacked: SHA-256
+  `6a209139712ccb165ee309ef6de80bf8a0ca39443c7455644736d4e634e5a0b8`, the same twice; against `3fa26abd…` only
+  `shape-switches.ts` differs.
+- [x] Installed in la-gram and Metamodel Studio, each lockfile changing only the archive's integrity.
+- [ ] The workspace: install the archive. Offering the switches in its own settings is its choice.
+
 ## The principle shapes: single points of failure in technology, and the shop's deployment — 2026-11-29
 
 For linked-archi-meta's principle shapes, 4.0 and 3.2. In both a single point of failure is a service one node,
@@ -31,9 +57,11 @@ consumers' conformance check would have compared two empty lists.
   SHA-256 `2001d3a84a808e18bc0b2a4296e055f3aa40de297b86ea702c7a7364a558a9cd`, the same twice; against `2073e162…`
   only `archimate3.2-principle-shapes.ttl` differs.
 - [x] Installed in la-gram and Metamodel Studio, each lockfile changing only the archive's integrity.
-- [ ] The workspace installs the archive and follows the fixture: `verify-host.mjs` waits for the old
-  single-point-of-failure messages, `editor-session.test.ts` sets the old editorial note, and its mock data is
-  built from `expected-findings.json`. Handed to the workspace's maintainer on 2026-11-29.
+- [x] The workspace installs the same `2001d3a8…` archive and qualifies the new fixture on 2026-11-29.
+  The seed rebuild matches the packaged TriG. The host verifies the informational deployment and
+  Hosting findings. The mock and read-only host projections use the new canonical data.
+  Typecheck, build, 102 unit tests, 27 strict-CSP host checks and 55 interoperability checks pass
+  with an isolated la-gram `9ef80f9` web build.
 
 ## Realization first from internal active structure to a service; interface flow questions — 2026-11-29
 

@@ -89,6 +89,7 @@
     "./rdf-engine/observable-store.js": "./src/rdf-engine/observable-store.ts",
     "./rdf-engine/rdf-store.js": "./src/rdf-engine/rdf-store.ts",
     "./rdf-engine/shacl-validator.js": "./src/rdf-engine/shacl-validator.ts",
+    "./rdf-engine/shape-switches.js": "./src/rdf-engine/shape-switches.ts",
     "./rdf-engine/single-valued.js": "./src/rdf-engine/single-valued.ts",
     "./rdf-engine/sparql-constraints.js": "./src/rdf-engine/sparql-constraints.ts",
     "./rdf-engine/term-codec.js": "./src/rdf-engine/term-codec.ts",

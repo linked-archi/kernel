@@ -356,3 +356,25 @@ in the model, the broader one is still offered under *Used in this model*. Decis
   `am4:sourceMultiplicity` say the same thing; the language's cites its specification and is checked by its shapes.
   Offering both asks the modeller to choose between two names for one value.
 
+## KD-20 Advice may be switched off, a rule may not, and switching off is `sh:deactivated` (2026-11-29, KReq 6.4)
+
+`rdf-engine/shape-switches.ts`: `switchableShapes` lists a shapes document's advice — a shape with a target whose
+`sh:severity` is `sh:Warning` or `sh:Info`, and so is every property shape under it — by label, with its severity,
+definition and the messages its findings carry (`sh:message`, its own, its SPARQL-based constraints' and its property
+shapes'), so that a consumer can tell a finding's shape by its text. `switchShapesOff` adds `<shape> sh:deactivated true` beside each named one, in its graph, to the shapes a
+consumer hands the validator; a name that is no advice is passed over. Which ones are off is the consumer's to keep.
+Decision confirmed on 2026-11-29.
+
+- **Why advice only.** A rule is what makes a model conform: a relationship the tables forbid, a malformed
+  multiplicity. A model a consumer shows as conforming with rules off would not conform anywhere else. Advice — the
+  principles, a viewpoint's completeness — is what a team may weigh differently.
+- **Why by severity, not by document.** The metamodel is data: no list of documents that are advice. The core shapes
+  give both (three Violations, ten Warnings and Infos), and a language's principle shapes only advice. The severity
+  is what a shape says of itself.
+- **Why every property shape too.** SHACL does not hand a node shape's severity down: a Warning node shape whose
+  property shape names no severity reports Violations from it (the core repeats `sh:severity` on its property shapes
+  for this). Switching such a shape off would hide them.
+- **Why `sh:deactivated`.** It is SHACL's own switch, honoured by the SHACL library and by the SPARQL-based
+  constraints (`sparql-constraints.ts`). Added to the shapes handed over, not to the store, it changes nothing a
+  model, an export or another consumer sees.
+
