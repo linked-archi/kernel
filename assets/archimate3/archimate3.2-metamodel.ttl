@@ -143,7 +143,8 @@ contexts into a single discoverable resource.'''@en ;
     ## and those for the kinds of element they name
     ## File: archimate3.2-tax.ttl
     arch:relationshipProposalOrder amtax:ProposalOrder, amtax:BehaviorProposalOrder,
-                                   amtax:BehaviorServiceProposalOrder, amtax:StrategyBehaviorProposalOrder,
+                                   amtax:BehaviorServiceProposalOrder, amtax:ActiveStructureServiceProposalOrder,
+                                   amtax:StrategyBehaviorProposalOrder,
                                    amtax:CapabilityProposalOrder, amtax:CollaborationProposalOrder,
                                    amtax:MotivationProposalOrder, amtax:MeaningValueProposalOrder,
                                    amtax:CompositeProposalOrder ;

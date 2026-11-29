@@ -288,6 +288,51 @@ concern the ArchiMate 3.2 viewpoints frame is not met. Each is executable SPARQL
     """ ;
 .
 
+:interface-flows
+    a                             arch:ModelQuestion, sh:SPARQLSelectExecutable ;
+    dcterms:identifier            "notation/archimate3.2/interface-flows" ;
+    skos:prefLabel                "Which flows involve application interfaces?"@en, "Quels flux impliquent des interfaces applicatives ?"@fr ;
+    dcterms:description           "Recorded flows whose source or target is an application interface."@en ;
+    arch:answers                  "Each row identifies a qualified flow, its type and its directed endpoints. Parallel flows keep their own identifiers."@en ;
+    arch:doesNotProve             "Runtime traffic, protocol or volume. A recorded flow states a transfer in the model."@en ;
+    arch:questionStage            arch:AnalysisStage ;
+    arch:questionAddressesConcern amvp:ApplicationDependencies ;
+    arch:questionFitsViewpoint    amvp:ApplicationCooperationViewpoint ;
+    arch:resultIsFinding          false ;
+    arch:requiresDataset          arch:ModelAndMetamodelDataset ;
+    arch:requiresMetamodel        <https://meta.linked.archi/archimate3/onto#> ;
+    arch:resultKey                "interfaceFlows" ;
+    arch:defaultLimit             500 ;
+    sh:parameter [ sh:path arch:model ; sh:name "model" ; sh:class arch:Model ; sh:optional true ; sh:order 1 ;
+                   sh:description "The open model whose flows are reported."@en ] ;
+    sh:prefixes                   <https://meta.linked.archi/archimate3/questions#> ;
+    sh:select """
+        SELECT DISTINCT ?source ?flow ?target ?kind
+        WHERE {
+          {
+            SELECT DISTINCT ?kind WHERE {
+              { ?kind rdfs:subClassOf* am:Flow }
+              UNION { GRAPH ?flowTypes { ?kind rdfs:subClassOf* am:Flow } }
+            }
+          }
+          ?flow rdf:type ?kind ;
+                arch:source ?source ;
+                arch:target ?target .
+          FILTER(isIRI(?source) && isIRI(?flow) && isIRI(?target))
+          FILTER(!BOUND(?model) || EXISTS { ?flow arch:inModel ?model })
+          { ?source rdf:type ?interfaceType }
+          UNION { ?target rdf:type ?interfaceType }
+          {
+            SELECT DISTINCT ?interfaceType WHERE {
+              { ?interfaceType rdfs:subClassOf* am:ApplicationInterface }
+              UNION { GRAPH ?interfaceTypes { ?interfaceType rdfs:subClassOf* am:ApplicationInterface } }
+            }
+          }
+        }
+        ORDER BY ?source ?target ?flow ?kind
+    """ ;
+.
+
 :data-access
     a                             arch:ModelQuestion, sh:SPARQLSelectExecutable ;
     dcterms:identifier            "notation/archimate/data-access" ;

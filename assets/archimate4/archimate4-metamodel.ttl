@@ -118,7 +118,8 @@ into a single discoverable resource.'''@en ;
     ## and those for the kinds of element they name
     ## File: archimate4-tax.ttl
     arch:relationshipProposalOrder am4tax:ProposalOrder, am4tax:BehaviorProposalOrder,
-                                   am4tax:BehaviorServiceProposalOrder, am4tax:StrategyBehaviorProposalOrder,
+                                   am4tax:BehaviorServiceProposalOrder, am4tax:ActiveStructureServiceProposalOrder,
+                                   am4tax:StrategyBehaviorProposalOrder,
                                    am4tax:CapabilityProposalOrder, am4tax:CollaborationProposalOrder,
                                    am4tax:MotivationProposalOrder, am4tax:MeaningValueProposalOrder,
                                    am4tax:CompositeProposalOrder ;

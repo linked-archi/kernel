@@ -4,6 +4,31 @@
 
 ---
 
+## Realization first from internal active structure to a service; interface flow questions — 2026-11-29
+
+For linked-archi-meta's ArchiMate taxonomies: from an application component to a service la-gram proposed
+Assignment first. Every relationship the tables permit from internal active structure to a service is derived, so
+the general order decided among them. Meta adds `:ActiveStructureServiceProposalOrder` to both versions (Realization,
+Serving, Assignment), and the manifests name it. From an interface, assignment to a service is drawn directly and
+stays first.
+
+- [x] Bundled assets from linked-archi-meta's working tree, which differs from `HEAD`, `53a89ef`, only by this
+  change: ArchiMate 4.0's and 3.2's taxonomies and manifests, and the questions of `53a89ef` (Which flows involve
+  application interfaces?, 4.0 and 3.2). `npm run sync-assets -- --meta`: 6 updated, 266 unchanged; `catalog.ttl`
+  kept.
+- [x] `questions-bench.test.ts`: 41 questions with ArchiMate 4.0, 40 with 3.2. As committed, `interface-flows` took
+  3.7 s on the 350 000 triples, over its 1 s limit: it tested every relationship's type against the flow types, and
+  each end's against the interface types, in every named graph. Meta's query now finds the flow types and the
+  interface types once and joins; meta's example models give the same answers (`validate.sh --questions`).
+- [x] Typecheck and 918 tests across 58 files pass.
+- [x] Repack `0.1.5` again, still unpublished: SHA-256 `7a09526303993b1e90ddaba660c04be2c0ce6b0a16acbd2c8705c11f02714e2d`,
+  364 files, the same twice (`486eb909…` before it). Against that archive only the six assets differ.
+- [x] Installed in la-gram, the workspace and Metamodel Studio, each lockfile changing only the archive's integrity.
+  la-gram proposes Realization first for the 23 pairs this changes (9 in 4.0, 14 in 3.2) and Assignment from an
+  interface; its question counts follow. The workspace's typecheck and 102 tests pass. Studio's fixtures and
+  templates follow (core 0.8.0 and ArchiMate 4.0's ontology from the archive before, the taxonomy and manifest from
+  this one), and its checks count ten orders.
+
 ## A relationship's multiplicity — 2026-11-29
 
 For linked-archi-meta's core 0.8.0 (DD-46): multiplicity on a relationship's ends, which ArchiMate 4.0 and UML define
@@ -33,7 +58,7 @@ with their own subproperties of the core's.
 - [x] The workspace installs the same archive. Its preview and staged workbench were rebuilt from la-gram
   `48a14e9`. The browser checks display the core target multiplicity and the ArchiMate source
   multiplicity in the preview and staged editor, and compare the preview with standalone la-gram.
-- [ ] Install in Metamodel Studio as part of its current work.
+- [x] Install in Metamodel Studio: with the next archive, `7a095263…` (above), on 2026-11-29.
 
 ## A custom property made a property, and back; identifying values; a finding's value — 2026-11-29
 
