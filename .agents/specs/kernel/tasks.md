@@ -30,8 +30,10 @@ with their own subproperties of the core's.
   `property-catalog.ts` and `vocabulary.ts` differ, and `multiplicity.ts` is new.
 - [x] Installed in la-gram, its lockfile changing only the archive's integrity; la-gram draws multiplicity by a
   line's ends (la-gram's Req 4.24); its unit and browser suites pass.
-- [ ] Install in the workspace and metamodel-studio — recorded (2026-11-29), not started: both checkouts had other
-  work in progress, uncommitted.
+- [x] The workspace installs the same archive. Its preview and staged workbench were rebuilt from la-gram
+  `48a14e9`. The browser checks display the core target multiplicity and the ArchiMate source
+  multiplicity in the preview and staged editor, and compare the preview with standalone la-gram.
+- [ ] Install in Metamodel Studio as part of its current work.
 
 ## A custom property made a property, and back; identifying values; a finding's value — 2026-11-29
 
