@@ -46,6 +46,12 @@ export interface RdfDiff {
   removed: Quad[];
 }
 
+function appendDiff(target: RdfDiff, added: readonly Quad[], removed: readonly Quad[]): void {
+  // A load or undo can contain enough quads to exceed the function argument limit (KReq 1.6).
+  for (const quad of added) target.added.push(quad);
+  for (const quad of removed) target.removed.push(quad);
+}
+
 /** Who made a change: the local user, a remote collaborator, a file load… */
 export type ChangeOrigin = 'local' | 'remote' | 'load' | 'undo' | 'redo' | (string & {});
 
@@ -573,18 +579,11 @@ export class ObservableRdfStore implements RdfStore {
   private track(added: Quad[], removed: Quad[]): void {
     if (added.length === 0 && removed.length === 0) return;
     const stamped = this.stamper !== null && !this.stamping && this.stampsOff === 0 && this.origin === 'local';
-    if (stamped) {
-      this.unstamped.added.push(...added);
-      this.unstamped.removed.push(...removed);
-    }
+    if (stamped) appendDiff(this.unstamped, added, removed);
     for (const listener of this.writeListeners) listener({ added, removed });
-    for (const diff of this.recording) {
-      diff.added.push(...added);
-      diff.removed.push(...removed);
-    }
+    for (const diff of this.recording) appendDiff(diff, added, removed);
     if (this.pending) {
-      this.pending.added.push(...added);
-      this.pending.removed.push(...removed);
+      appendDiff(this.pending, added, removed);
       return;
     }
     this.notify({ added, removed });

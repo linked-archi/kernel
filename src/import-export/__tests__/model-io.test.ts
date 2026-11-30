@@ -10,7 +10,7 @@ import { OxigraphViewManager } from '../../model-manager/view-manager.js';
 import { ModelSession } from '../../model-manager/model-session.js';
 import { modelQuads } from '../../model-manager/model-queries.js';
 import { readModelNamespace } from '../../model-manager/model-namespace.js';
-import { ModelIO, MODEL_FORMATS, partitionGraphs, partitionModel } from '../model-io.js';
+import { ModelIO, MODEL_FORMATS, partitionGraphs, partitionModel, storePartitionContext } from '../model-io.js';
 import { sha256Hex } from '../../model-manager/short-hash.js';
 
 const AM4 = 'https://meta.linked.archi/archimate4/onto#';
@@ -44,7 +44,7 @@ function buildModel() {
   views.addElementToView(viewIri, a, { x: 0, y: 0, width: 120, height: 55 });
   views.addElementToView(viewIri, b, { x: 200, y: 0, width: 120, height: 55 });
   views.addRelationshipToView(viewIri, rel.iri, [{ x: 200, y: 27 }, { x: 120, y: 27 }]);
-  return { store, modelIri, viewIri, session, io: new ModelIO(store), views, namespace: readModelNamespace(store, modelIri).namespace };
+  return { store, modelIri, viewIri, session, io: new ModelIO(store), views, namespace: readModelNamespace(store, modelIri).namespace, elements: [a, b], relationship: rel.iri };
 }
 
 describe('ModelIO', () => {
@@ -239,5 +239,107 @@ describe('ModelIO, the IRI layout (DD-41)', () => {
     ctx.io.load(text, format === 'turtle' ? 'model.ttl' : 'model.trig');
     expect(modelQuads(ctx.store).map((q) => `${q.subject.value} ${q.predicate.value} ${q.object.value}`).sort()).toEqual(before);
     expect(ctx.io.serialize(ctx.modelIri, { format })).toBe(text);
+  });
+});
+
+describe('ModelIO, the DD-15 graphs as the converters fill them (KD-24)', () => {
+  const { namedNode: iri, blankNode, literal, quad: q } = DataFactory;
+  const RDF_TYPE = NAMESPACES.rdf + 'type';
+  const SCHEMA = 'https://schema.org/';
+  const DCT = NAMESPACES.dcterms;
+  const FORMER = 'https://example.org/la/shop';
+
+  /** {@link buildModel}'s model filed as a converter files one: folders, list entries, a former name. */
+  function filed() {
+    const ctx = buildModel();
+    const ns = ctx.namespace;
+    const [web, api] = ctx.elements;
+    const root = `${ns}folder/am-root`;
+    const folder = `${ns}folder/Elements`;
+    const entry = `${folder}/item/1`;
+    const blank = blankNode('entry2');
+    ctx.store.addQuads([
+      q(iri(root), iri(RDF_TYPE), iri(NAMESPACES.arch + 'Folder')),
+      q(iri(root), iri(SCHEMA + 'name'), literal('Shop')),
+      q(iri(root), iri(DCT + 'isPartOf'), iri(ctx.modelIri)),
+      q(iri(folder), iri(RDF_TYPE), iri(NAMESPACES.arch + 'Folder')),
+      q(iri(folder), iri(SCHEMA + 'name'), literal('Elements')),
+      q(iri(folder), iri(DCT + 'isPartOf'), iri(root)),
+      q(iri(folder), iri(SCHEMA + 'itemListElement'), iri(entry)),
+      q(iri(folder), iri(SCHEMA + 'itemListElement'), blank),
+      q(iri(entry), iri(RDF_TYPE), iri(SCHEMA + 'ListItem')),
+      q(iri(entry), iri(SCHEMA + 'position'), literal('1', iri(NAMESPACES.xsd + 'integer'))),
+      q(iri(entry), iri(SCHEMA + 'item'), iri(web)),
+      // An older converter's list entry: a blank node.
+      q(blank, iri(RDF_TYPE), iri(SCHEMA + 'ListItem')),
+      q(blank, iri(SCHEMA + 'item'), iri(api)),
+      q(iri(web), iri(DCT + 'isPartOf'), iri(folder)),
+      q(iri(api), iri(DCT + 'isPartOf'), iri(folder)),
+      // Part of something that is not a folder, and the same as something elsewhere: the model's own statements.
+      q(iri(web), iri(DCT + 'isPartOf'), iri('https://example.org/platform')),
+      q(iri(web), iri(NAMESPACES.owl + 'sameAs'), iri('https://example.org/catalogue/web')),
+      // The model's former IRI, as the converters say it.
+      q(iri(ctx.modelIri), iri(DCT + 'replaces'), iri(FORMER)),
+      q(iri(FORMER), iri(NAMESPACES.owl + 'sameAs'), iri(ctx.modelIri)),
+      q(iri(FORMER), iri(DCT + 'isReplacedBy'), iri(ctx.modelIri)),
+    ] as never);
+    return { ...ctx, web, api, folder };
+  }
+
+  /** The text's statements by graph, each as `subject predicate object`, the graph's local name the key. */
+  function byGraph(text: string, namespace: string) {
+    const graphs = new Map<string, string[]>();
+    for (const quad of new N3Parser({ format: 'application/trig' }).parse(text)) {
+      const graph = quad.graph.value.slice(`${namespace}graph/`.length);
+      const term = (t: { termType: string; value: string }) => (t.termType === 'BlankNode' ? '_' : t.value);
+      graphs.set(graph, [...(graphs.get(graph) ?? []), `${term(quad.subject)} ${quad.predicate.value} ${term(quad.object)}`]);
+    }
+    return graphs;
+  }
+
+  it('puts the folders, their list entries and each concept\'s place in a folder in the model graph', () => {
+    const ctx = filed();
+    const graphs = byGraph(ctx.io.serialize(ctx.modelIri, { format: 'trig' }), ctx.namespace);
+    const model = graphs.get('model')!;
+    // Every statement about the folders and their entries — the blank one too.
+    expect(model.filter((t) => t.startsWith(ctx.folder + ' '))).toHaveLength(5);
+    expect(model.filter((t) => t.includes(`${SCHEMA}item `))).toHaveLength(2);
+    expect(model).toContain(`${ctx.web} ${DCT}isPartOf ${ctx.folder}`);
+    expect(model).toContain(`${ctx.api} ${DCT}isPartOf ${ctx.folder}`);
+    expect(model.some((t) => t.startsWith(ctx.modelIri + ' '))).toBe(true);
+    // Nothing else: what is part of something that is not a folder stays with the concept.
+    const semantic = graphs.get('semantic')!;
+    expect(semantic).toContain(`${ctx.web} ${DCT}isPartOf https://example.org/platform`);
+    expect(semantic.some((t) => t.includes('folder/'))).toBe(false);
+  });
+
+  it('puts what replaced what in the provenance graph, and leaves the model\'s own owl:sameAs where it was', () => {
+    const ctx = filed();
+    const graphs = byGraph(ctx.io.serialize(ctx.modelIri, { format: 'trig' }), ctx.namespace);
+    expect(graphs.get('provenance')).toEqual([
+      `${FORMER} ${DCT}isReplacedBy ${ctx.modelIri}`,
+      `${FORMER} ${NAMESPACES.owl}sameAs ${ctx.modelIri}`,
+      `${ctx.modelIri} ${DCT}replaces ${FORMER}`,
+    ].sort((a, b) => (a < b ? -1 : 1)));
+    expect(graphs.get('semantic')).toContain(`${ctx.web} ${NAMESPACES.owl}sameAs https://example.org/catalogue/web`);
+  });
+
+  it('writes a part of the model in the graphs the whole would put it in', () => {
+    const ctx = filed();
+    const own = modelQuads(ctx.store).filter((quad) => quad.subject.value === ctx.web);
+    const graphs = byGraph(ctx.io.serialize(ctx.modelIri, { format: 'trig', quads: own }), ctx.namespace);
+    // The folder is not among the statements written: the store says it is one.
+    expect(graphs.get('model')).toEqual([`${ctx.web} ${DCT}isPartOf ${ctx.folder}`]);
+    expect(graphs.get('semantic')!.some((t) => t.startsWith(`${ctx.web} ${RDF_TYPE} `))).toBe(true);
+  });
+
+  it('partitions the quads given by what they say of themselves, unless told the model\'s', () => {
+    const ctx = filed();
+    const own = modelQuads(ctx.store).filter((quad) => quad.subject.value === ctx.web);
+    const membership = (part: ReturnType<typeof partitionModel>) => part.model.filter((quad) => quad.predicate.value === DCT + 'isPartOf');
+    expect(membership(partitionModel(own, ctx.modelIri))).toEqual([]);
+    expect(membership(partitionModel(own, ctx.modelIri, storePartitionContext(ctx.store)))).toHaveLength(1);
+    // The whole model: the two concepts' places and the two folders' own.
+    expect(membership(partitionModel(modelQuads(ctx.store), ctx.modelIri))).toHaveLength(4);
   });
 });

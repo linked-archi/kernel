@@ -8,11 +8,16 @@
  * (DD-15 in the Linked.Archi design decisions) when the format can carry graphs:
  *
  * ```
- * {ns}graph/model      the arch:Model resource and its conformance
+ * {ns}graph/model      the curated model: the arch:Model resource and its conformance, the folders, their
+ *                      list entries and each concept's place in a folder
  * {ns}graph/semantic   elements, relationships, views, membership
  * {ns}graph/views      arch-vis geometry only — droppable on its own
- * {ns}graph/provenance how it came to be: a converter's run, la-gram's editing activities (DD-27)
+ * {ns}graph/provenance how it came to be: a converter's run, la-gram's editing activities (DD-27), and what
+ *                      replaced what — a former name's `owl:sameAs`, `dcterms:replaces`, `dcterms:isReplacedBy`
  * ```
+ *
+ * The graphs hold what the converters put in them, so that a converted model opened and saved keeps each
+ * statement in its graph (KD-24).
  *
  * `{ns}` is the model's namespace, `{base}{notation}/{modelId}/`, so the graph
  * IRIs are exactly DD-15's. The same namespace is written as the `m:` prefix
@@ -45,7 +50,7 @@ import * as oxigraph from 'oxigraph';
 import type { PrefixMap, RdfStore } from '../rdf-engine/interfaces.js';
 import { NAMESPACES, PREFIXES } from '../rdf-engine/namespaces.js';
 import { detectFormat, parseRdf, type AssetFormat } from '../metamodel-manager/asset-sources.js';
-import { modelQuads } from '../model-manager/model-queries.js';
+import { SCHEMA_ITEM_LIST_ELEMENT, modelQuads } from '../model-manager/model-queries.js';
 import { readModelNamespace } from '../model-manager/model-namespace.js';
 import { ensureNamespace } from '../rdf-engine/iri.js';
 import { KIND_PREFIXES, writeTurtle } from '../rdf-engine/turtle-writer.js';
@@ -106,6 +111,61 @@ export interface ModelPartition {
   provenance: Quad[];
 }
 
+/**
+ * What places a statement in the model graph or the provenance graph beyond its own terms (KD-24): the
+ * model's folders and their list entries, and the names it no longer uses.
+ */
+export interface PartitionContext {
+  /** The `arch:Folder` resources. */
+  folders: ReadonlySet<string>;
+  /** The folders' list entries: what a folder's `schema:itemListElement` names, a resource or a blank node. */
+  listEntries: ReadonlySet<string>;
+  /** Former names: what a `dcterms:isReplacedBy` says is replaced, and what a `dcterms:replaces` names. */
+  formerNames: ReadonlySet<string>;
+}
+
+const OWL_SAME_AS = NAMESPACES.owl + 'sameAs';
+const DCTERMS_REPLACES = NAMESPACES.dcterms + 'replaces';
+const DCTERMS_IS_REPLACED_BY = NAMESPACES.dcterms + 'isReplacedBy';
+const LIST_ELEMENT = new Set(SCHEMA_ITEM_LIST_ELEMENT.map((p) => p.value));
+
+/** The {@link PartitionContext} of a set of quads: the whole model, for it to be complete. */
+export function partitionContext(quads: Iterable<Quad>): PartitionContext {
+  const folders = new Set<string>();
+  const listed: Quad[] = [];
+  const formerNames = new Set<string>();
+  for (const q of quads) {
+    const p = q.predicate.value;
+    if (p === IRI.rdfType && q.object.value === IRI.Folder) folders.add(q.subject.value);
+    else if (LIST_ELEMENT.has(p)) listed.push(q);
+    else if (p === DCTERMS_IS_REPLACED_BY) formerNames.add(q.subject.value);
+    else if (p === DCTERMS_REPLACES) formerNames.add(q.object.value);
+  }
+  const listEntries = new Set(listed.filter((q) => folders.has(q.subject.value)).map((q) => q.object.value));
+  return { folders, listEntries, formerNames };
+}
+
+/**
+ * The {@link PartitionContext} of the store's model, read by pattern — for writing a part of the model (a
+ * view's statements, a selection's) in the graphs the whole would put it in: a concept's place in a folder
+ * is told from its other statements only by the folder's type.
+ */
+export function storePartitionContext(store: RdfStore): PartitionContext {
+  const MODEL = DataFactory.defaultGraph() as never;
+  const subjects = (p: string, o?: string) =>
+    store.getQuads(null, nn(p), o ? nn(o) : null, MODEL).map((q) => q.subject.value);
+  const folders = new Set(subjects(IRI.rdfType, IRI.Folder));
+  const listEntries = new Set<string>();
+  for (const p of SCHEMA_ITEM_LIST_ELEMENT) {
+    for (const q of store.getQuads(null, p, null, MODEL)) if (folders.has(q.subject.value)) listEntries.add(q.object.value);
+  }
+  const formerNames = new Set([
+    ...subjects(DCTERMS_IS_REPLACED_BY),
+    ...store.getQuads(null, nn(DCTERMS_REPLACES), null, MODEL).map((q) => q.object.value),
+  ]);
+  return { folders, listEntries, formerNames };
+}
+
 /** Graph IRIs of the partition, in a model's namespace. */
 export function partitionGraphs(namespace: string): { model: string; semantic: string; views: string; provenance: string } {
   const ns = ensureNamespace(namespace);
@@ -118,7 +178,7 @@ export function partitionGraphs(namespace: string): { model: string; semantic: s
 }
 
 /**
- * Split model quads into the three DD-15 graphs.
+ * Split model quads into the DD-15 graphs.
  *
  * Geometry is every `arch-vis:` diagram element (by type) plus the list cells
  * of their point lists (typed nothing, found by walking from `arch-vis:points`).
@@ -129,8 +189,20 @@ export function partitionGraphs(namespace: string): { model: string; semantic: s
  * class types — an activity, an agent, a source entity, a bundle (DD-27): a
  * converter's run, la-gram's editing activities, a derivation's activity. A
  * concept's `dcterms:created` and `dcterms:modified` describe it, and stay with it.
+ * What replaced what is provenance too, as the converters write it: every
+ * `dcterms:replaces` and `dcterms:isReplacedBy`, and a former name's `owl:sameAs`
+ * — a model's previous IRI, a view's successor. Another `owl:sameAs` is the
+ * model's own statement.
+ *
+ * The model graph is the curated model (DD-15): the `arch:Model` resource, the
+ * folders and their list entries — every statement about them — and each
+ * concept's `dcterms:isPartOf` its folder. A folder is a presentation of the
+ * model, made by whoever arranged it, not a fact an input asserted (KD-24).
+ *
+ * `context` says which resources are folders, list entries and former names; by
+ * default it is read from `quads`, which must then be the whole model.
  */
-export function partitionModel(quads: Quad[], modelIri: string | undefined): ModelPartition {
+export function partitionModel(quads: Quad[], modelIri: string | undefined, context: PartitionContext = partitionContext(quads)): ModelPartition {
   const geometry = new Set<string>();
   const visTypes = new Set<string>();
   for (const q of quads) {
@@ -152,11 +224,21 @@ export function partitionModel(quads: Quad[], modelIri: string | undefined): Mod
   }
 
   const provenance = provenanceSubjects(quads);
+  const { folders, listEntries, formerNames } = context;
+  const lineage = (q: Quad) => {
+    const p = q.predicate.value;
+    return p === DCTERMS_REPLACES || p === DCTERMS_IS_REPLACED_BY || (p === OWL_SAME_AS && formerNames.has(q.subject.value));
+  };
+  const curated = (q: Quad) =>
+    (!!modelIri && q.subject.value === modelIri) ||
+    folders.has(q.subject.value) ||
+    listEntries.has(q.subject.value) ||
+    (q.predicate.value === IRI.dctermsIsPartOf && folders.has(q.object.value));
   const partition: ModelPartition = { model: [], semantic: [], views: [], provenance: [] };
   for (const q of quads) {
     if (geometry.has(q.subject.value)) partition.views.push(q);
-    else if (isProvenanceStatement(q, provenance)) partition.provenance.push(q);
-    else if (modelIri && q.subject.value === modelIri) partition.model.push(q);
+    else if (isProvenanceStatement(q, provenance) || lineage(q)) partition.provenance.push(q);
+    else if (curated(q)) partition.model.push(q);
     else partition.semantic.push(q);
   }
   return partition;
@@ -223,7 +305,10 @@ export class ModelIO {
   /** Serialize the model. */
   serialize(modelIri: string | undefined, options: SerializeOptions = {}): string {
     const format = formatInfo(options.format ?? 'turtle');
-    const partition = partitionModel(options.quads ?? this.modelQuads(), modelIri);
+    // A part of the model goes into the graphs the whole would put it in (KD-24).
+    const partition = options.quads
+      ? partitionModel(options.quads, modelIri, storePartitionContext(this.store))
+      : partitionModel(this.modelQuads(), modelIri);
     if (options.profile === 'no-geometry') partition.views = [];
     if (options.provenance === false) partition.provenance = [];
 

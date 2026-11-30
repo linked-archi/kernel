@@ -443,6 +443,41 @@ describe('a large addition, given to the inner store in the background (Task 22)
       wait();
     });
 
+  it('records and reverses a batch larger than the JavaScript argument limit', async () => {
+    const { store } = await stores();
+    try {
+      const quads = many(160_000);
+      const notify = vi.fn();
+      const stamp = vi.fn();
+      store.subscribe(notify);
+      store.setStamper(stamp);
+
+      store.withOrigin('load', () => store.batch(() => store.addQuads(quads)));
+      expect(store.modelSize()).toBe(quads.length);
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(notify.mock.calls[0][0].origin).toBe('load');
+      expect(notify.mock.calls[0][0].added).toHaveLength(quads.length);
+      expect(stamp).not.toHaveBeenCalled();
+
+      const removal = store.batch(() => store.record(() => store.removeQuads(quads)));
+      expect(removal.removed).toHaveLength(quads.length);
+      expect(removal.removed.every((value, index) => value.equals(quads[index]))).toBe(true);
+      expect(notify).toHaveBeenCalledTimes(2);
+      expect(notify.mock.calls[1][0].removed).toHaveLength(quads.length);
+      expect(stamp).toHaveBeenCalledTimes(1);
+      expect(stamp.mock.calls[0][0].removed).toHaveLength(quads.length);
+      expect(store.modelSize()).toBe(0);
+
+      store.applyDiff(removal, true);
+      expect(store.modelSize()).toBe(quads.length);
+      expect(notify).toHaveBeenCalledTimes(3);
+      expect(notify.mock.calls[2][0].added).toHaveLength(quads.length);
+      expect(stamp).toHaveBeenCalledTimes(1);
+    } finally {
+      store.dispose();
+    }
+  });
+
   it('is read whole at once — the model, and every graph — while the inner store gets it after', async () => {
     const { inner, store } = await stores();
     store.addQuads(many(12000));

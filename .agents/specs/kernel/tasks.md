@@ -4,6 +4,34 @@
 
 ---
 
+## The DD-15 graphs as the converters fill them — 2026-11-30
+
+A model written by the ArchiMate converter (527 724 triples), opened in la-gram and saved as TriG: the same four
+graphs, every triple kept, but the folder tree moved from the model graph to the semantic graph and the identity
+alias out of the provenance graph. Kept at `0.1.5`, still unpublished.
+
+- [x] `partitionModel` fills the graphs as DD-15 and the converters do (KReq 7.2, KD-24): the folders, their list
+  entries and each concept's place in a folder in the model graph; every `dcterms:replaces` and
+  `dcterms:isReplacedBy`, and a former name's `owl:sameAs`, in the provenance graph. A model's own `owl:sameAs`, and
+  a `dcterms:isPartOf` something not a folder, stay in the semantic graph (*model-io.test.ts*, four tests failing
+  without the change).
+- [x] `PartitionContext`, `partitionContext(quads)` and `storePartitionContext(store)`: a part of the model written
+  on its own (`serialize` with `quads`) goes into the graphs the whole would put it in.
+- [x] Typecheck and 940 tests across 61 files pass.
+- [x] Repack `0.1.5`, still unpublished: SHA-256 `f1a2e60ffd0a96ce01c034ad33bcce186f8bf6ba25fe020b5d1aa66440c6dec9`,
+  365 files, the same twice. Against `23db6fe2…` only `model-io.ts` and a comment in `model-queries.ts` differ.
+- [x] Installed in la-gram and Metamodel Studio, each lockfile changing only the archive's integrity. la-gram: 2 285
+  tests and 109 browser tests; the converter's fixture opened and saved keeps every statement in its graph, and so
+  does the model of 527 724 triples. Studio: its fixtures match, its kernel checks (32) and its 49 tests pass.
+- [x] Repacked with *Large RDF batches* (KReq 1.6, KD-25) beside it, as the working tree has both: SHA-256
+  `efdcd00e65c30032fe703f07821f9893ef97081aa4a48dde3b606a32e3a27564`, 365 files, the same twice. Against `f1a2e60f…`
+  only `observable-store.ts` differs; against the workspace's `3bc41e0f…` (`67b7f31e…` with the batch fix alone),
+  the nine files of this day's changes. Typecheck and 941 tests pass.
+- [x] Installed in la-gram and Metamodel Studio in place of `f1a2e60f…`, each lockfile changing only the integrity.
+  la-gram: typecheck, 2 291 tests and 109 browser tests; the model of 527 724 triples opened and saved keeps every
+  statement in its graph. Studio: its fixtures match, its kernel checks (32) and its 49 tests pass.
+- [ ] The workspace installs the same archive.
+
 ## A large model: validation after an edit, suggestions, one slow principle — 2026-11-30
 
 On a model of 350 000 triples (ArchiMate 3.2, opened in la-gram) every edit was followed by a validation of the whole
@@ -37,7 +65,8 @@ at `0.1.5`, still unpublished.
   differ.
 - [x] Installed in la-gram and Metamodel Studio, each lockfile changing only the archive's integrity. Studio's kernel
   checks (32) and its 49 tests pass.
-- [ ] The workspace installs the same archive.
+- [ ] The workspace installs the same archive — now the one of *The DD-15 graphs as the converters fill them*, which
+  supersedes this one.
 - [ ] Recorded (2026-11-30), not started: the core's viewpoint conformance rules evaluate a `MINUS` over the whole
   model — 0.7 s each on that model whatever the nodes validated. In linked-archi-meta.
 - [x] Unloading a metamodel does not read the model back (KReq 3.5, KD-23): `ObservableRdfStore.update` passes an
@@ -624,6 +653,11 @@ K02 API publication, or the PD-17 two-tool gate.
 - **No compiled build:** consumers need a TypeScript-aware bundler or runner (KD-2).
 
 ## Change log
+
+- **2026-11-30. Large RDF batches (KReq 1.6, KD-25).** Appending effective quads in order preserves
+  notifications, recordings and provenance without a single call with an unbounded argument list.
+  The 160,000-quad regression covers load, removal and undo. Typecheck and 941 tests pass.
+  See [packed consumer qualification](../../tasks/large-rdf-batches/tasks.md).
 
 - **2026-11-29** — Prepared `@linked.archi/kernel@0.1.5` for the owner's public npm organization and
   aligned the consumers on the same archive.

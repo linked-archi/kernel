@@ -445,3 +445,35 @@ confirmed on 2026-11-30.
   and an IRI, never `DEFAULT`, `ALL` or `NAMED` — so a text it does not recognise is read back as before. A method of
   its own would have asked every caller to change.
 
+## KD-24 The graphs hold what the converters put in them (2026-11-30, KReq 7.2)
+
+A model saved in a format that names graphs is partitioned as meta's DD-15 says and as the converters write it. The
+model graph is the curated model: the `arch:Model` resource, the folders — every statement about an `arch:Folder` —
+their list entries — every statement about what a folder's `schema:itemListElement` names, a resource or a blank
+node — and each concept's `dcterms:isPartOf` its folder. The provenance graph also holds what replaced what: every
+`dcterms:replaces` and `dcterms:isReplacedBy`, and a former name's `owl:sameAs`. Decision confirmed on 2026-11-30.
+
+- **Why.** A converted model opened and saved moved its folder tree — 50 933 triples of a model of 527 724 — from the
+  model graph to the semantic graph, and its identity alias from the provenance graph to the model and semantic
+  graphs: the same graph names, other contents. DD-15 keeps the curated model apart because none of it comes from an
+  input: the semantic graph is what the inputs asserted, which is what lets it be attributed to a source, and
+  partitioned by one.
+- **Why a former name's `owl:sameAs` only.** A model may say that a concept is the same as something elsewhere — a
+  catalogue's entry — and that is its own statement. A former name is what a `dcterms:isReplacedBy` says is replaced,
+  or what a `dcterms:replaces` names; the converters write its `owl:sameAs` beside those (`IdentityAliases`), and a
+  view's successor with the two alone (`Succession`).
+- **Why from the store, for a part.** `serialize` writes a part of the model too — a view's statements, a selection's,
+  in la-gram's RDF panel — in the graphs the whole would put it in. A concept's `dcterms:isPartOf` is a place in a
+  folder only by the folder's type, which a part need not hold, so a part's folders, list entries and former names
+  are read from the store by pattern (`storePartitionContext`); `partitionModel` reads them from the quads it is
+  given unless it is told.
+- **What changes.** A TriG, N-Quads or JSON-LD file written before has those statements in other graphs; written
+  again, they move. `la-gram-git check` reports such a file as not written as la-gram writes it, until
+  `la-gram-git fix`. The statements, the graph names and their union stay the same.
+
+## KD-25 Accumulate large batches in write order (2026-11-30, KReq 1.6)
+
+A staged editor can load a full draft in one batch. The observable store appends the effective additions
+and removals to its accumulators in order, one quad at a time. This avoids passing a whole model as the
+arguments of one function call. The same accumulation serves batched notifications, recordings and
+provenance, so each retains the existing edit and undo boundaries.

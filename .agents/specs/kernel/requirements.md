@@ -20,6 +20,8 @@ that I can open and edit it in either tool and lose nothing.
 4. A conformance suite holds models with their expected IRIs, canonical Turtle and findings. It is run by the
    kernel, by la-gram and by the platform's validator (K02).
 5. Triples the kernel does not interpret are kept as they are, and saved again unchanged.
+6. Bulk writes preserve their effective added and removed quads in the batch notification, any active
+   recording, and the provenance and undo paths, including when a write holds a large model.
 
 ### Requirement 2: Where it runs
 
@@ -151,8 +153,11 @@ that I can open and edit it in either tool and lose nothing.
 ### Requirement 7: Files
 
 1. Models are read and written in Turtle, TriG, JSON-LD, N-Quads, N-Triples and RDF/XML.
-2. Formats that carry graphs get the `{ns}graph/model`, `semantic` and `views` partition (DD-15, platform decision
-   PD-06).
+2. Formats that carry graphs get the `{ns}graph/model`, `semantic`, `views` and `provenance` partition (DD-15,
+   platform decision PD-06), each graph holding what the converters put in it: the model graph is the curated model —
+   the `arch:Model` resource, the folders, their list entries and each concept's place in a folder — and the
+   provenance graph holds PROV-O and what replaced what. A part of the model is written in the graphs the whole would
+   put it in (KD-24).
 3. Opening a file migrates retired vocabulary, as la-gram's file reference says.
 
 ### Requirement 8: The package

@@ -8,7 +8,7 @@
  * sits in a named graph of its own (see `N3MetamodelLoader`). That split is what
  * lets a metamodel be swapped without touching anybody's work, and what the
  * serializer relies on to write only the model. Files are laid out differently
- * — DD-15's `graph/model`, `graph/semantic`, `graph/views` — and `model-io.ts`
+ * — DD-15's `graph/model`, `graph/semantic`, `graph/views`, `graph/provenance` — and `model-io.ts`
  * maps between the two.
  *
  * ## Classifying a resource
