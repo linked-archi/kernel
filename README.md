@@ -1,6 +1,6 @@
 # linked-archi-kernel
 
-`@linked-archi/kernel`: the model logic shared by [la-gram](https://github.com/linked-archi/la-gram) and the
+`@linked.archi/kernel`: the model logic shared by [la-gram](https://github.com/linked-archi/la-gram) and the
 Linked.Archi workspace. Its repository: <https://github.com/linked-archi/kernel>. It covers:
 
 - loading Linked.Archi metamodels and selecting language-tagged labels from ontologies and taxonomies;
@@ -42,18 +42,18 @@ The package is published as TypeScript source (KD-2): a bundler (Vite, webpack) 
 with the consumer's code.
 
 ```ts
-import { modelManager, rdfEngine } from '@linked-archi/kernel';
-import { diffModels } from '@linked-archi/kernel/model-manager/model-diff.js';
+import { modelManager, rdfEngine } from '@linked.archi/kernel';
+import { diffModels } from '@linked.archi/kernel/model-manager/model-diff.js';
 ```
 
 la-gram and the workspace share the `0.1.5` package. K02b freezes the explicit exports in `package.json`
 against la-gram's kernel-migration import inventory and the workspace's inventory, fact-sheet and
 model-session calls. The package includes the shared
-open/save/validation runner at `@linked-archi/kernel/conformance` and its fixtures. Before registry
+open/save/validation runner at `@linked.archi/kernel/conformance` and its fixtures. Before registry
 publication, both consumers install the same tarball from `npm pack`:
 
 ```json
-"@linked-archi/kernel": "file:vendor/linked-archi-kernel-0.1.5.tgz"
+"@linked.archi/kernel": "file:vendor/linked.archi-kernel-0.1.5.tgz"
 ```
 
 **Do not link the folder** (`file:../linked-archi-kernel`). The link brings this repository's own `node_modules/`,
@@ -64,18 +64,18 @@ The package is TypeScript, so each tool compiles it:
 
 | Tool | Setting |
 |---|---|
-| Vitest | `test.server.deps.inline: ['@linked-archi/kernel']`, or Node is asked to load `.ts` |
-| Vite | `optimizeDeps.exclude: ['@linked-archi/kernel', 'oxigraph']`, so the worker and asset URLs are not pre-bundled away, **and** `optimizeDeps.include: ['@linked-archi/kernel > n3', '@linked-archi/kernel > rdf-validate-shacl', '@linked-archi/kernel > rdf-validate-shacl > rdf-literal', '@linked-archi/kernel > rdf-validate-shacl > debug']`. Without the include, the dev server sends the CommonJS libraries the kernel uses unconverted, and the page fails with *does not provide an export named 'fromRdf'*. Production builds are not affected |
+| Vitest | `test.server.deps.inline: ['@linked.archi/kernel']`, or Node is asked to load `.ts` |
+| Vite | `optimizeDeps.exclude: ['@linked.archi/kernel', 'oxigraph']`, so the worker and asset URLs are not pre-bundled away, **and** `optimizeDeps.include: ['@linked.archi/kernel > n3', '@linked.archi/kernel > rdf-validate-shacl', '@linked.archi/kernel > rdf-validate-shacl > rdf-literal', '@linked.archi/kernel > rdf-validate-shacl > debug']`. Without the include, the dev server sends the CommonJS libraries the kernel uses unconverted, and the page fails with *does not provide an export named 'fromRdf'*. Production builds are not affected |
 | webpack | let `ts-loader` compile it in `node_modules`: `allowTsInNodeModules`, and an `exclude` that spares it |
 | A Node command-line bundle | bundle the kernel, rather than leaving it an external import |
 
 The bundled metamodels are in `assets/`, laid out as `https://meta.linked.archi/` is (KD-3):
 
 - **In Node**, they are found beside the package.
-- **In a browser**, the application copies `node_modules/@linked-archi/kernel/assets/` into its build, as
+- **In a browser**, the application copies `node_modules/@linked.archi/kernel/assets/` into its build, as
   `assets/`.
 
-The `@linked-archi/kernel/conformance` entry tests a consumer's real open, save and validation path against
+The `@linked.archi/kernel/conformance` entry tests a consumer's real open, save and validation path against
 the bundled ArchiMate 4.0 fixture. Pass `runShopConformance` a file reader and an adapter that returns the
 opened model IRI, metamodel IRIs, canonical TriG and validation findings. `conformanceFindings` projects the
 validator's RDF terms to the comparison format. The kernel and both applications use it in their unit suites.

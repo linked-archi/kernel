@@ -4,6 +4,14 @@
 
 ---
 
+## Public npm scope for K02b — 2026-11-29
+
+- [x] Pack version `0.1.5` as `@linked.archi/kernel`. The publication dry run, typecheck and 923
+  unit tests pass. All 275 assets and fixtures match the previous candidate byte for byte.
+- [x] la-gram, the workspace and Metamodel Studio install that exact archive. See the
+  [scope task](../../tasks/npm-release-scope/tasks.md) for the checksum and consumer evidence.
+- [ ] Verify the released package in clean installs after publication.
+
 ## Advice switched off — 2026-11-29
 
 For la-gram's *File › Settings… › Validation* (its Req 6.13): a consumer may leave advice out of validation, a rule
@@ -28,7 +36,8 @@ never (KReq 6.4, KD-20).
   `6a209139712ccb165ee309ef6de80bf8a0ca39443c7455644736d4e634e5a0b8`, the same twice; against `3fa26abd…` only
   `shape-switches.ts` differs.
 - [x] Installed in la-gram and Metamodel Studio, each lockfile changing only the archive's integrity.
-- [ ] The workspace: install the archive. Offering the switches in its own settings is its choice.
+- [x] The workspace installs the same `6a209139…` archive. Its clean build, 102 unit tests, 28 host
+  checks and 56 browser interoperability checks pass with la-gram `b2a582b`.
 
 ## The principle shapes: single points of failure in technology, and the shop's deployment — 2026-11-29
 
@@ -327,8 +336,10 @@ For la-gram's *Suggested for ‹type›* fold in the Properties tab (see `plan.m
   strict-CSP host checks and the dev demo pass. la-gram typecheck, web/Electron/CLI builds, 2,141
   unit and timing tests, 102 browser tests including both Electron checks, strict docs and the
   installed la-gram-git checks of two RDF models pass.
-- [ ] Confirm the publication registry with the owner, then publish and qualify the approved
-  package in both consumers. Broader Studio API and Kotlin qualification follow separately.
+- [x] The owner selected public npm. The publication dry run passes for the exact `6a209139…`
+  candidate.
+- [ ] Approve and publish the package, then qualify it in both consumers. Broader Studio API
+  and Kotlin qualification follow separately.
 
 ## Stage A pre-release recheck (2026-11-27)
 
@@ -572,6 +583,9 @@ K02 API publication, or the PD-17 two-tool gate.
 - **No compiled build:** consumers need a TypeScript-aware bundler or runner (KD-2).
 
 ## Change log
+
+- **2026-11-29** — Prepared `@linked.archi/kernel@0.1.5` for the owner's public npm organization and
+  aligned the consumers on the same archive.
 
 - **2026-11-29. A custom property made a property, and back (KReq 4.12, KD-15); identifying values (KReq 4.8, KD-16); a
   finding's value (KReq 6.3, KD-17).**

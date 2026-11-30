@@ -145,7 +145,7 @@ that I can open and edit it in either tool and lose nothing.
 
 ### Requirement 8: The package
 
-1. Published as `@linked-archi/kernel` under Apache-2.0, with semantic versions. A breaking change to the public API
+1. Published as `@linked.archi/kernel` under Apache-2.0, with semantic versions. A breaking change to the public API
    takes a major version once 1.0 is reached.
 2. Until K02, the public API is provisional (KD-5).
 3. The kernel speaks for no tool: the tool's identity in provenance, its build flags and its asset location come from

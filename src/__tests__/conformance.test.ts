@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
-import { runShopConformance, conformanceFindings } from '@linked-archi/kernel/conformance';
+import { runShopConformance, conformanceFindings } from '@linked.archi/kernel/conformance';
 import { ModelIO } from '../import-export/model-io.js';
 import { BundledAssetSource } from '../metamodel-manager/asset-sources.js';
 import { N3MetamodelLoader } from '../metamodel-manager/metamodel-loader.js';

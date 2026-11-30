@@ -10,7 +10,7 @@ kernel's here.
 
 ```mermaid
 flowchart LR
-    subgraph Kernel["@linked-archi/kernel"]
+    subgraph Kernel["@linked.archi/kernel"]
         RE["rdf-engine: store, IRIs, Turtle, SHACL, worker"]
         MM["metamodel-manager: loader, palette, notation, viewpoints, bundled assets"]
         MO["model-manager: session, managers, diff, merge, questions"]
