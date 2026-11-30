@@ -43,7 +43,11 @@ Or load manually alongside other shapes:
   core-shapes.ttl + archimate3.2-principle-shapes.ttl + your-model-data.ttl
 '''@en ;
     dcterms:created               "2022-11-14"^^xsd:date ;
-    skos:historyNote              '''2026-11-29: SinglePointOfFailureShape looks at technology, as ArchiMate
+    skos:historyNote              '''2026-11-30: BusinessProcessOwnershipShape looks first for what is assigned to
+the process, then at its type — the same findings, without testing the type of every active structure element
+for each process.
+
+2026-11-29: SinglePointOfFailureShape looks at technology, as ArchiMate
 4.0's does — a business, application or technology service provided by one node, device or system
 software — and no longer at one application component realizing a business service.
 RedundantFunctionRealizationShape is removed: several
@@ -62,7 +66,7 @@ a definition.
 FILTER NOT EXISTS — the same results, without testing every element against every other one; and
 targeted at ArchiMate 3.2's elements and junctions rather than arch:Element, so that it judges no other
 notation's elements and, with ArchiMate 4.0 loaded too, does not report an element twice.'''@en ;
-    dcterms:modified              "2026-11-29"^^xsd:date ;
+    dcterms:modified              "2026-11-30"^^xsd:date ;
     dcterms:publisher                  "Linked.Archi"@en, <https://linked.archi> ;
     bibo:status                   "draft" ;
     owl:versionIRI                <https://meta.linked.archi/archimate3/principle-shapes/0.1.0#> ;
@@ -310,9 +314,9 @@ notation's elements and, with ArchiMate 4.0 loaded too, does not report an eleme
             WHERE {
                 $this a am:BusinessProcess .
                 FILTER NOT EXISTS {
+                    ?role am:assignedTo $this .
                     ?role rdf:type/rdfs:subClassOf* am:ActiveStructureElement .
                     ?role rdf:type/rdfs:subClassOf* am:BusinessLayerElement .
-                    ?role am:assignedTo $this .
                 }
             }
         """ ;

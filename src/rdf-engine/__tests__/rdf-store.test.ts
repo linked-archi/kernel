@@ -390,6 +390,32 @@ describe('the copy of the model graph', () => {
     expect(store.getQuads(null, null, literal('010', namedNode(XSD + 'int')) as unknown as NamedNode, DG)).toHaveLength(1);
   });
 
+  it('a named graph dropped or cleared by an update: the model is not read back, and no one is told (KD-23)', async () => {
+    const { inner, store } = await stores();
+    store.addQuads([makeQuad('https://ex.org/a', 'https://ex.org/p', 'https://ex.org/b')]);
+    store.load('<https://ex.org/C> <https://ex.org/p> <https://ex.org/D> .', { format: 'application/n-triples', graph: 'https://ex.org/meta' });
+    store.load('<https://ex.org/E> <https://ex.org/p> <https://ex.org/F> .', { format: 'application/n-triples', graph: 'https://ex.org/notation' });
+    const told: unknown[] = [];
+    store.subscribe((change) => told.push(change));
+    const reads = vi.spyOn(inner, 'getQuads');
+    store.update('DROP SILENT GRAPH <https://ex.org/meta>');
+    store.update('  clear graph <https://ex.org/notation> ;');
+    // The model graph, read back to diff it, would be one call with the default graph.
+    expect(reads.mock.calls.filter(([, , , graph]) => (graph as { termType?: string } | undefined)?.termType === 'DefaultGraph')).toEqual([]);
+    expect(told).toEqual([]);
+    expect(inner.getQuads(null, null, null, namedNode('https://ex.org/meta') as unknown as NamedNode)).toHaveLength(0);
+    expect(inner.getQuads(null, null, null, namedNode('https://ex.org/notation') as unknown as NamedNode)).toHaveLength(0);
+    // The graphs listed again, as the store has them: the dropped one is gone.
+    expect(store.namedGraphs().map((g) => g.value)).toEqual(inner.namedGraphs().map((g) => g.value));
+    expect(store.namedGraphs().map((g) => g.value)).not.toContain('https://ex.org/meta');
+    same(inner, store);
+    // Anything else is diffed as before: the model's own graph cleared is told.
+    store.update('CLEAR DEFAULT');
+    expect(told).toHaveLength(1);
+    same(inner, store);
+    reads.mockRestore();
+  });
+
   it('a write the store refuses part-way leaves the copy as the store is', async () => {
     const { inner, store } = await stores();
     const refused = { ...makeQuad('https://ex.org/b', 'https://ex.org/p', 'https://ex.org/c'), subject: { termType: 'Variable', value: 'v' } } as unknown as Quad;

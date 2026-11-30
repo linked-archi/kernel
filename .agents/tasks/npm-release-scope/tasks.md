@@ -10,3 +10,7 @@
 SHA-256 `67b7f31e12cf31bd5e1ce076722686877ea76507c9873d36ecd4ff36e0f91158`.
 The package passes the public npm publication dry run. Consumer results are recorded in the
 [Phase C release review](../../../../linked-archi-workspace/.agents/tasks/phase-c-release/tasks.md).
+
+The maintainer [release guide](../../../RELEASING.md) documents packing, publication and verifying the
+registry tarball. It lives outside the packed files. The 2026-11-30 repack matches the reviewed
+kernel archive byte for byte.

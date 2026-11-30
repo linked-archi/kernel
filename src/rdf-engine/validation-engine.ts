@@ -30,9 +30,9 @@ import * as oxigraph from 'oxigraph';
 import type { Quad, Term } from '@rdfjs/types';
 import { RdfShaclValidator } from './shacl-validator.js';
 import { isOxigraphReady, toOxQuad } from './rdf-store.js';
-import { SparqlRunner, sparqlConstraintsOf } from './sparql-constraints.js';
-import { missingReferences } from '../model-manager/missing-references.js';
-import { shapesReach, type ShapesReach } from './shape-reach.js';
+import { SparqlRunner, predicatesNamedBy, sparqlConstraintsOf, type ShapeTargets } from './sparql-constraints.js';
+import { REFERENCE_PREDICATES, missingReferences } from '../model-manager/missing-references.js';
+import { predicatesRead, shapesReach, type ShapesReach } from './shape-reach.js';
 import type { ValidationReport, ValidationResult } from './interfaces.js';
 import { NAMESPACES } from './namespaces.js';
 import { decodeQuads, type EncodedQuad } from './term-codec.js';
@@ -42,6 +42,8 @@ import type { TypeClosure } from '../model-manager/model-queries.js';
 
 const RDF_TYPE = NAMESPACES.rdf + 'type';
 const RDFS_SUBCLASS_OF = NAMESPACES.rdfs + 'subClassOf';
+/** What the table check reads besides the predicates the tables cover: the types, and a qualified relationship's ends. */
+const TABLES_READ = [RDF_TYPE, NAMESPACES.arch + 'source', NAMESPACES.arch + 'target'];
 const PREF_LABEL = NAMESPACES.skos + 'prefLabel';
 const QUALIFIED_RELATIONSHIP = NAMESPACES.arch + 'QualifiedRelationship';
 
@@ -160,6 +162,11 @@ export class ValidationEngine {
   private sparqlData?: oxigraph.Store;
   private sparqlRunner?: SparqlRunner;
   private sparqlContext: Quad[] = [];
+  /**
+   * The predicates validation reads (KD-21): those the shapes, the table check and the reference check read — every
+   * one, until the shapes are given or when a shape is closed — and those the SPARQL-based constraints' queries name.
+   */
+  private reads: { checks: ReadonlySet<string> | 'every'; queries: ReadonlySet<string> } = { checks: 'every', queries: new Set() };
 
   /** The findings of the last validation, by focus node: SHACL's, the tables', the SPARQL-based constraints', the references'. */
   private findings: {
@@ -168,8 +175,18 @@ export class ValidationEngine {
     sparql: Map<string, ValidationResult[]>;
     references: Map<string, ValidationResult[]>;
   } | null = null;
-  /** What changed since: the subjects and objects of the triples added and removed — or so much that the whole model is validated. */
-  private changed = { subjects: new Map<string, Term>(), objects: new Map<string, Term>(), all: true };
+  /**
+   * What changed since — or so much that the whole model is validated — by the triples added and removed: the
+   * subjects and objects of those the shapes and the engine's checks read; the ends of those the SPARQL-based
+   * constraints' queries name; and the ends of the rest, validated alone (KD-21).
+   */
+  private changed = {
+    subjects: new Map<string, Term>(),
+    objects: new Map<string, Term>(),
+    around: new Map<string, Term>(),
+    alone: new Map<string, Term>(),
+    all: true,
+  };
   /** Validations of what edits changed since the whole model was last validated. */
   private sinceWhole = 0;
 
@@ -204,6 +221,12 @@ export class ValidationEngine {
     this.split = splitTableShapes(shapes, this.tables, formOf, (c) => closure(c).includes(QUALIFIED_RELATIONSHIP));
     this.reach = shapesReach(this.split.kept);
     const constraints = this.options.sparql === false ? [] : sparqlConstraintsOf(shapes).constraints;
+    const checks = predicatesRead(shapes);
+    this.reads = {
+      checks: checks === 'every' ? 'every' : new Set([...checks, ...TABLES_READ, ...REFERENCE_PREDICATES]),
+      // A class target reads the types too.
+      queries: new Set([RDF_TYPE, ...constraints.flatMap(predicatesNamedBy)]),
+    };
     this.sparqlContext = decodeQuads(setup.sparqlContext ?? []);
     this.sparqlRunner = undefined;
     if (constraints.length > 0 && isOxigraphReady()) {
@@ -258,7 +281,8 @@ export class ValidationEngine {
    * metamodels changed, or now and then; else only the nodes whose findings
    * what changed can change — the subjects of the changed triples and the
    * nodes up to the shapes' reach before them, and the objects (a target of
-   * `sh:targetObjectsOf`) — their findings replacing theirs of the last time.
+   * `sh:targetObjectsOf`); of a triple by a predicate nothing reads, its ends
+   * alone (KD-21) — their findings replacing theirs of the last time.
    */
   validate(): PlainReport {
     if (!this.ready || this.size === 0) {
@@ -300,7 +324,11 @@ export class ValidationEngine {
     const byTables = checkRelationshipsByTables(this.triplesOf(focus), this.split, this.tables, this.closure);
     const t2 = now();
     // Too many nodes around what changed: the SPARQL-based constraints run on the whole model.
-    const sparql = this.sparqlRunner ? (sparqlNodes ? this.sparqlRunner.run([...sparqlNodes.values()]) : this.sparqlRunner.run()) : [];
+    const sparql = this.sparqlRunner
+      ? sparqlNodes
+        ? this.sparqlRunner.run([...sparqlNodes.values()], this.targetTest())
+        : this.sparqlRunner.run()
+      : [];
     const t3 = now();
     const references = missingReferences(this.data as never, focus);
     const t4 = now();
@@ -341,39 +369,43 @@ export class ValidationEngine {
    */
   private affected(): Map<string, Term> | undefined {
     if (this.sinceWhole >= FULL_EVERY || !Number.isFinite(this.reach.hops) || this.reach.valuesAsFocus) return undefined;
-    const nodes = new Map<string, Term>(this.changed.subjects);
-    for (const [key, term] of this.changed.objects) nodes.set(key, term);
+    const { subjects, objects, alone } = this.changed;
     // The table check reads a relationship's ends: one hop at least.
     const hops = Math.max(1, this.reach.hops);
-    const limit = Math.max(FULL_FLOOR, this.size / FULL_SHARE);
-    let frontier = this.reach.inverse ? [...nodes.values()] : [...this.changed.subjects.values()];
-    for (let hop = 0; hop < hops && frontier.length > 0; hop++) {
-      const next: Term[] = [];
-      const add = (term: Term) => {
-        if (term.termType !== 'NamedNode' && term.termType !== 'BlankNode') return;
-        const key = keyOf(term);
-        if (nodes.has(key)) return;
-        nodes.set(key, term);
-        next.push(term);
-      };
-      for (const node of frontier) {
-        for (const q of this.data.getQuads(null, null, node as never, null)) add(q.subject as unknown as Term);
-        if (this.reach.inverse) for (const q of this.data.getQuads(node as never, null, null, null)) add(q.object as unknown as Term);
-        if (nodes.size > limit) return undefined;
-      }
-      frontier = next;
-    }
-    return nodes;
+    const from = this.reach.inverse ? [...subjects.values(), ...objects.values()] : [...subjects.values()];
+    // A shape reaches a node only along the predicates its paths name; the table check and the reference check, by
+    // theirs.
+    const nodes = this.near(from, hops, this.reach.inverse, (p) => this.checksRead(p));
+    if (!nodes) return undefined;
+    // Validated without what leads to them: the objects (a target of `sh:targetObjectsOf`), and the ends of what no
+    // shape reads. Added after the walk, so that one of them the walk comes to is walked on from.
+    for (const [key, term] of objects) nodes.set(key, term);
+    for (const [key, term] of alone) nodes.set(key, term);
+    return nodes.size > this.limit ? undefined : nodes;
   }
 
   /**
-   * The nodes within `hops` of what changed, both ways — or `undefined` when
-   * they are too many and the whole model is to be validated.
+   * The nodes within `hops` of the triples the SPARQL-based constraints' queries
+   * name, both ways, and the ends of the rest — or `undefined` when they are too
+   * many and the whole model is to be validated.
    */
   private around(hops: number): Map<string, Term> | undefined {
-    const nodes = new Map<string, Term>(this.changed.subjects);
-    for (const [key, term] of this.changed.objects) nodes.set(key, term);
-    const limit = Math.max(FULL_FLOOR, this.size / FULL_SHARE);
+    // Along any predicate: a query that matches any predicate of `$this` reaches its neighbours by every one.
+    const nodes = this.near([...this.changed.around.values()], hops, true, () => true);
+    if (!nodes) return undefined;
+    for (const [key, term] of this.changed.alone) nodes.set(key, term);
+    return nodes.size > this.limit ? undefined : nodes;
+  }
+
+  /**
+   * `from`, and the nodes up to `hops` before it — and after it too, `both` —
+   * along the predicates that `follows`, by key; `undefined` when they are more
+   * than a share of the model.
+   */
+  private near(from: readonly Term[], hops: number, both: boolean, follows: (predicate: string) => boolean): Map<string, Term> | undefined {
+    const limit = this.limit;
+    const nodes = new Map<string, Term>();
+    for (const term of from) nodes.set(keyOf(term), term);
     let frontier = [...nodes.values()];
     for (let hop = 0; hop < hops && frontier.length > 0; hop++) {
       const next: Term[] = [];
@@ -385,13 +417,48 @@ export class ValidationEngine {
         next.push(term);
       };
       for (const node of frontier) {
-        for (const q of this.data.getQuads(null, null, node as never, null)) add(q.subject as unknown as Term);
-        for (const q of this.data.getQuads(node as never, null, null, null)) add(q.object as unknown as Term);
+        for (const q of this.data.getQuads(null, null, node as never, null)) if (follows(q.predicate.value)) add(q.subject as unknown as Term);
+        if (both) for (const q of this.data.getQuads(node as never, null, null, null)) if (follows(q.predicate.value)) add(q.object as unknown as Term);
         if (nodes.size > limit) return undefined;
       }
       frontier = next;
     }
-    return nodes;
+    return nodes.size > limit ? undefined : nodes;
+  }
+
+  /** The most nodes validated after an edit: past it, the whole model is (FULL_SHARE, FULL_FLOOR). */
+  private get limit(): number {
+    return Math.max(FULL_FLOOR, this.size / FULL_SHARE);
+  }
+
+  /**
+   * Whether a node is one of a SPARQL-based constraint's targets, as its query finds them in the same data
+   * (`targetPattern`): one of its nodes, a subject or an object of its predicates, or of one of its classes — by
+   * `rdf:type/rdfs:subClassOf*`. Each node's classes are read once, for one validation.
+   */
+  private targetTest(): (targets: ShapeTargets, node: Term) => boolean {
+    const type = DataFactory.namedNode(RDF_TYPE);
+    const subClassOf = DataFactory.namedNode(RDFS_SUBCLASS_OF);
+    const classes = new Map<string, Set<string>>();
+    const classesOf = (node: Term): Set<string> => {
+      let found = classes.get(keyOf(node));
+      if (found) return found;
+      found = new Set<string>();
+      const stack = this.data.getQuads(node as never, type, null, null).map((q) => q.object as unknown as Term);
+      while (stack.length > 0) {
+        const c = stack.pop() as Term;
+        if (c.termType !== 'NamedNode' || found.has(c.value)) continue;
+        found.add(c.value);
+        for (const q of this.data.getQuads(c as never, subClassOf, null, null)) stack.push(q.object as unknown as Term);
+      }
+      classes.set(keyOf(node), found);
+      return found;
+    };
+    return (targets, node) =>
+      (node.termType === 'NamedNode' && targets.nodes.includes(node.value)) ||
+      targets.subjectsOf.some((p) => this.data.countQuads(node as never, DataFactory.namedNode(p), null, null) > 0) ||
+      targets.objectsOf.some((p) => this.data.countQuads(null, DataFactory.namedNode(p), node as never, null) > 0) ||
+      (targets.classes.length > 0 && targets.classes.some((c) => classesOf(node).has(c)));
   }
 
   /** What the table check reads of these nodes: their triples, and the types of what they point to. */
@@ -412,20 +479,49 @@ export class ValidationEngine {
     return quads;
   }
 
-  /** Note a changed triple: its subject, and its object when a node; a change to the class hierarchy changes everything. */
+  /**
+   * Note a changed triple (KD-21). A change to the class hierarchy changes everything. One the shapes, the table
+   * check or the reference check read: its subject, followed back by the shapes' reach, and its object, when a node;
+   * one the SPARQL-based constraints' queries name: its ends, and what is around them. One that nothing names — an
+   * edit's stamps on the model, `dcterms:modified` and the rest — can change no finding but its ends' own: a query
+   * reads a predicate it does not name only by a variable, and does so next to `$this`, as every published rule
+   * does. Unless it is its subject's first triple or its last: what refers to the subject is validated again too,
+   * the subject being in the model, or no longer.
+   */
   private touch(q: Quad): void {
     if (this.changed.all) return;
-    if (q.predicate.value === RDFS_SUBCLASS_OF) {
+    const p = q.predicate.value;
+    if (p === RDFS_SUBCLASS_OF) {
       this.changed.all = true;
       return;
     }
-    this.changed.subjects.set(keyOf(q.subject), q.subject);
-    const o = q.object;
-    if (o.termType === 'NamedNode' || o.termType === 'BlankNode') this.changed.objects.set(keyOf(o), o);
+    let byChecks = this.checksRead(p);
+    let byQueries = this.reads.queries.has(p);
+    if ((!byChecks || !byQueries) && this.firstOrLast(q)) byChecks = byQueries = true;
+    const s = q.subject as Term;
+    const o = q.object as Term;
+    const ends = o.termType === 'NamedNode' || o.termType === 'BlankNode' ? [s, o] : [s];
+    if (byChecks) {
+      this.changed.subjects.set(keyOf(s), s);
+      if (ends.length > 1) this.changed.objects.set(keyOf(o), o);
+    }
+    if (byQueries) for (const t of ends) this.changed.around.set(keyOf(t), t);
+    if (!byChecks || !byQueries) for (const t of ends) this.changed.alone.set(keyOf(t), t);
+  }
+
+  /** Whether the shapes, the table check or the reference check read triples by this predicate. */
+  private checksRead(p: string): boolean {
+    const { checks } = this.reads;
+    return checks === 'every' || checks.has(p) || this.tables.covers(p);
+  }
+
+  /** Whether a triple just added or removed is the only one its subject has, or had. */
+  private firstOrLast(q: Quad): boolean {
+    return this.data.countQuads(q.subject as never, null, null, null) === (this.data.has(q as never) ? 1 : 0);
   }
 
   private clearChanged(): void {
-    this.changed = { subjects: new Map(), objects: new Map(), all: false };
+    this.changed = { subjects: new Map(), objects: new Map(), around: new Map(), alone: new Map(), all: false };
   }
 
   /** The extras for the model the store holds (and nothing else): the hierarchy, the types of what it refers to. */

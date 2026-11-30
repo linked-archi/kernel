@@ -40,6 +40,8 @@ that I can open and edit it in either tool and lose nothing.
 4. SHACL property descriptors retain declared groups, order, names and constraints without choosing a screen layout.
    Named and anonymous node shape references can be read directly, including conjunctive targets and diagnostics
    for recursive or unsupported forms.
+5. Unloading a metamodel drops its documents' graphs without reading the model again, however large the model: no
+   change to the model is told, since there is none (KD-23).
 
 ### Requirement 4: Model operations
 
@@ -112,6 +114,10 @@ that I can open and edit it in either tool and lose nothing.
     `arch:targetMultiplicity` and every property a loaded metamodel declares a subproperty of them, at any depth,
     from the model alone: one value as written; a value under two names once; several at one end each once, in order,
     separated by commas; a value that is no literal left out. Nothing is inferred into the model (KD-18).
+14. Suggesting properties for a concept (KReq 4.8) reads, of the model, the concept's peers and what they have of the
+    properties offered — not every statement in the model at every call. What it reads of the model whole is kept
+    until the model is written to, where the store tells of each write. The suggestions are the same either way
+    (KD-22).
 
 ### Requirement 5: Change, diff and merge
 
@@ -135,6 +141,12 @@ that I can open and edit it in either tool and lose nothing.
    it — and has a target. Switched off, it reports nothing; a rule (a Violation, or a shape with no severity) cannot
    be. The shapes say which shapes are advice, by label and severity, and switching off never changes the store
    (KD-20).
+5. After an edit, validation finds again only what the edit can change, and finds what validating the whole model
+   finds: the findings of the nodes the shapes, the relationship tables and the reference check reach from the
+   changed triples along the predicates they read, and those around the changed triples the SPARQL-based
+   constraints' queries name. A triple by a predicate nothing reads — an edit's stamps on the model and on the edit's
+   activity — is validated on its own subject and object, unless it brings its subject into the model or takes it
+   out. A SPARQL-based constraint runs only for the nodes among its targets (KD-21).
 
 ### Requirement 7: Files
 

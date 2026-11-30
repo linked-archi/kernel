@@ -4,6 +4,47 @@
 
 ---
 
+## A large model: validation after an edit, suggestions, one slow principle — 2026-11-30
+
+On a model of 350 000 triples (ArchiMate 3.2, opened in la-gram) every edit was followed by a validation of the whole
+model — 400 s, most of it one principle shape — and the Properties pane read the whole model at every selection. Kept
+at `0.1.5`, still unpublished.
+
+- [x] Bundled assets from linked-archi-meta's working tree: ArchiMate 3.2's principle shapes, whose
+  `BusinessProcessOwnershipShape` looks first for what is assigned to the process, then at its type — the same
+  findings on that model, in 67 ms instead of 421 s. `npm run sync-assets -- --meta`: 1 updated, 271 unchanged;
+  `catalog.ttl` unchanged.
+- [x] After an edit, what reads the changed triples is what is validated again (KReq 6.5, KD-21): a triple the shapes,
+  the tables or the reference check read, walked back along what they read; one the SPARQL-based constraints name,
+  around its ends; one nothing names — an edit's stamps, its activity — on its ends alone; a subject's first or last
+  triple by all. A model's stamp no longer validates every concept; a new activity's type no longer reaches the
+  model; the walk back no longer stops at a node the edit also points to (*validation-engine.test.ts*, three of its
+  tests failing without the change; an edit after edit of every kind compared with a whole validation).
+- [x] `shape-reach.ts`: `predicatesRead`, every IRI a shapes graph has as a value, or `every` with a closed shape.
+  `missing-references.ts`: `REFERENCE_PREDICATES`.
+- [x] `SparqlRunner.run(focus, isTarget)`: a rule none of the nodes is a target of is not run; the others are given
+  their targets only (*sparql-constraints.test.ts*).
+- [x] `PropertyCatalog.suggest` reads by pattern, from the store's copy of the model where it keeps one, and keeps
+  what it reads of the model whole until a write (KReq 4.14, KD-22). The same suggestions from either store, edit
+  after edit, as a new catalog gives; the model whole read once until a write (*property-catalog-reads.test.ts*, two
+  of its tests failing when what is kept is never dropped).
+- [x] Measured in Node on that model, from la-gram's application: a validation after an edit 130–150 ms (1.5–2 s with
+  views among the nodes), from 16 s; `suggest` 41–48 ms, from 450–530 ms.
+- [x] Typecheck and 935 tests across 61 files pass.
+- [x] Repack `0.1.5`, still unpublished: SHA-256 `23db6fe20c35d32c4111a976b8fb6d7fbede91f130d285ba7c3f219761e5ce82`,
+  365 files, the same twice. Against `67b7f31e…` only `validation-engine.ts`, `sparql-constraints.ts`,
+  `shape-reach.ts`, `missing-references.ts`, `property-catalog.ts`, `observable-store.ts` and 3.2's principle shapes
+  differ.
+- [x] Installed in la-gram and Metamodel Studio, each lockfile changing only the archive's integrity. Studio's kernel
+  checks (32) and its 49 tests pass.
+- [ ] The workspace installs the same archive.
+- [ ] Recorded (2026-11-30), not started: the core's viewpoint conformance rules evaluate a `MINUS` over the whole
+  model — 0.7 s each on that model whatever the nodes validated. In linked-archi-meta.
+- [x] Unloading a metamodel does not read the model back (KReq 3.5, KD-23): `ObservableRdfStore.update` passes an
+  update that drops or clears one named graph straight to the inner store, telling no listener. Unloading ArchiMate
+  4.0 with that model open held la-gram's page for 34 s (*rdf-store.test.ts*: the model's graph not read, nothing
+  told, the graphs gone, another update read back as before).
+
 ## Public npm scope for K02b — 2026-11-29
 
 - [x] Pack version `0.1.5` as `@linked.archi/kernel`. The publication dry run, typecheck and 923

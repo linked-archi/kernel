@@ -43,6 +43,9 @@ const MUST_NAME: ReadonlyMap<string, string> = new Map([
   ['http://schema.org/item', 'What the folder entry holds'],
 ]);
 
+/** The predicates the check reads: a change to a triple by another is none of its business (the kernel's KD-21). */
+export const REFERENCE_PREDICATES: ReadonlySet<string> = new Set(MUST_NAME.keys());
+
 /** The store the check reads: the model's triples by pattern. */
 export interface ReferenceSource {
   getQuads(subject: Term | null, predicate: Term | null, object: Term | null, graph: Term | null): Quad[];

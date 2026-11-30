@@ -120,6 +120,21 @@ export function shapesReach(shapes: readonly Quad[]): ShapesReach {
   return { hops, inverse, recursive, valuesAsFocus };
 }
 
+/**
+ * The predicates whose triples a shapes graph can make SHACL read — every IRI it has as a value: a path's, each step
+ * of a path expression's, a target's (`sh:targetSubjectsOf`), a comparison's (`sh:equals`, `sh:lessThan`), among the
+ * classes and the rest it names — or `every` when a shape is closed (`sh:closed`), which reads whatever predicates its
+ * focus nodes have. A triple by any other predicate is read by no shape (the kernel's KD-21).
+ */
+export function predicatesRead(shapes: readonly Quad[]): ReadonlySet<string> | 'every' {
+  const named = new Set<string>();
+  for (const q of shapes) {
+    if (q.predicate.value === SH + 'closed' && q.object.value !== 'false' && q.object.value !== '0') return 'every';
+    if (q.object.termType === 'NamedNode') named.add(q.object.value);
+  }
+  return named;
+}
+
 function id(term: Term): string {
   return term.termType === 'BlankNode' ? `_:${term.value}` : term.value;
 }

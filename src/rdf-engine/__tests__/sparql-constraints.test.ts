@@ -124,6 +124,24 @@ describe('SPARQL-based constraints', () => {
     expect(runner.run([])).toEqual([]);
   });
 
+  it('a rule none of the nodes asked about is a target of is not run; the others, for their targets only (KD-21)', () => {
+    const data = store(parse(DATA));
+    const asked: string[] = [];
+    const runner = new SparqlRunner(constraints, {
+      select: (query) => {
+        asked.push(query);
+        return data.query(query) as Array<Map<string, Term>>;
+      },
+    });
+    const node = (name: string) => ({ termType: 'NamedNode', value: EX + name }) as Term;
+    // As if only NamedThing's targets held c, and none held a.
+    const isTarget = (targets: { classes: string[] }, n: Term) => n.value === EX + 'c' && targets.classes.includes(EX + 'Thing');
+    const results = runner.run([node('a'), node('c')], isTarget);
+    expect(results.map((r) => [r.focusNode.value.split('#')[1], r.sourceShape.value.split('#')[1]])).toEqual([['c', 'NamedThing']]);
+    expect(asked).toHaveLength(constraints.filter((c) => c.targets.classes.includes(EX + 'Thing')).length);
+    expect(asked.every((q) => q.includes(`<${EX}c>`) && !q.includes(`<${EX}a>`))).toBe(true);
+  });
+
   it('names what each query reads, prefixed names expanded', () => {
     expect(predicatesNamedBy(shape('NoSelfPart'))).toEqual([EX + 'partOf']);
     expect(predicatesNamedBy(shape('Sized'))).toEqual([EX + 'size']);

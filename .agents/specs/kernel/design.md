@@ -378,3 +378,70 @@ Decision confirmed on 2026-11-29.
   constraints (`sparql-constraints.ts`). Added to the shapes handed over, not to the store, it changes nothing a
   model, an export or another consumer sees.
 
+## KD-21 After an edit, what reads the changed triples is what is validated again (2026-11-30, KReq 6.5)
+
+`ValidationEngine` notes each triple an edit adds or removes by what reads its predicate:
+
+- **the shapes, the relationship tables or the reference check** — every IRI the shapes graph has as a value
+  (`predicatesRead` in `shape-reach.ts`), or every predicate when a shape is closed; the predicates the tables cover,
+  `rdf:type`, `arch:source` and `arch:target`; `REFERENCE_PREDICATES`: its subject is validated with the nodes up to
+  the shapes' reach before it, walked back along those predicates only, and its object, when a node;
+- **the SPARQL-based constraints' queries** — what `predicatesNamedBy` finds in them, and `rdf:type` for their class
+  targets: its two ends, with the nodes one hop around them along any predicate;
+- **nothing**: its two ends alone.
+
+A triple that is its subject's first or its last is read by all three: the subject comes into the model, or leaves
+it, and what refers to it is validated again. A SPARQL-based constraint runs only for the nodes among its targets, as
+its query finds them (`SparqlRunner.run`, `isTarget`). Decision confirmed on 2026-11-30.
+
+- **Why.** Every edit stamps the model resource (`dcterms:modified`, `prov:generatedAtTime`; la-gram's Req 9.16), and
+  every concept points to the model (`arch:inModel`). Walked back from the model, any edit reached every concept, and
+  a model of 350 000 triples was validated whole after each one: 16 s with meta's principle shapes as they are now,
+  and 400 s before `BusinessProcessOwnershipShape` was reordered. On that model, measured in Node: 130–150 ms after
+  a definition, a rename, an element created or deleted; 1.5–2 s after a relationship created or deleted, where views
+  are among the nodes validated.
+- **Why walking back along what is read.** A shape reaches a node only along its paths, which are made of the
+  predicates it names; the tables and the reference check read one hop, along theirs. A new activity is typed —
+  which the shapes read — but no shape reaches it from the model by `prov:wasGeneratedBy`.
+- **Why a predicate nothing names can be left to its ends.** A shape reads a triple only along its paths, and a closed
+  shape, which reads every predicate, turns this off. A query reads a predicate it does not name only through a
+  variable, and every published rule puts that variable next to `$this` (`OrphanedElementShape`, `JunctionTypeShape`,
+  `MultiplicityShape`), so its subject's and object's findings are the only ones it can change. A rule written
+  otherwise would find the change at the next validation of the whole model (`FULL_EVERY`), as one reading further
+  than a hop already does (`SPARQL_HOPS`).
+- **Why only for the targets.** A query can cost as much for a few nodes as for all: the core's viewpoint conformance
+  rules (`ViewElementConformanceShape`, `RelationshipEndpointConformanceShape`) evaluate a `MINUS` over the whole
+  model, 0.7 s each on that model whatever the focus. Run only where a view is among the nodes, an edit to an element
+  leaves them out. The results are the same: the query restricts the nodes to the targets in any case.
+- **Fixed with it.** The walk back passed over a node the edit also pointed to — an object of a changed triple — and
+  so missed what was before that node.
+
+## KD-22 Suggestions read the model by pattern, and keep what they read of it whole (2026-11-30, KReq 4.14)
+
+`PropertyCatalog.suggest` reads the model from the copy the store keeps (`ObservableRdfStore.modelGraph`), else from
+the store's default graph, by pattern: the concept's peers by their types, then, one offered property at a time, which
+of them have it and with which values. What it reads of the model whole — the model resources, the provenance
+records, the custom property pairs with their owners and names, and how the concepts use each property that may be
+offered — it keeps until the store tells of a write (`onEveryWrite`, as `RelationshipManager` keeps its memo). A store
+that does not tell has them read at every call. Values of the same text are ordered by language, then datatype, so
+their order does not depend on how the model was read. Decision confirmed on 2026-11-30.
+
+- **Why.** The Properties pane asks at every selection and after every edit. Reading the model whole, three times,
+  cost 450–530 ms a call on a model of 350 000 triples, measured in Node; read so, 41–48 ms, and 73–90 ms after a
+  write. What remains is reading the loaded metamodels, which does not grow with the model.
+
+## KD-23 Dropping a named graph does not read the model back (2026-11-30, KReq 3.5)
+
+`ObservableRdfStore.update` reads the model's graph back after an update and diffs it against its copy: an arbitrary
+update can touch the model anywhere. An update that drops or clears one named graph, and does nothing else —
+`DROP SILENT GRAPH <…>`, `CLEAR GRAPH <…>` — is passed to the inner store without it, and told to no listener: it
+cannot touch the model's graph, which is the default graph. Everything else is read back as before. Decision
+confirmed on 2026-11-30.
+
+- **Why.** The metamodel loader unloads each document of a metamodel with one such update, rather than materialising
+  and removing its quads. Reading the model back cost about 3 s a document with a model of 347 000 triples, and
+  unloading ArchiMate 4.0 — about ten documents — held the page for 34 s.
+- **Why by the update's text.** It is the one form the loader writes, recognised exactly — one operation, `GRAPH`
+  and an IRI, never `DEFAULT`, `ALL` or `NAMED` — so a text it does not recognise is read back as before. A method of
+  its own would have asked every caller to change.
+

@@ -86,6 +86,12 @@ function inDefaultGraph(q: Quad): boolean {
   return q.graph.termType === 'DefaultGraph';
 }
 
+/**
+ * An update that drops or clears one named graph, and nothing else: `DROP SILENT GRAPH <…>`, `CLEAR GRAPH <…>`. Never
+ * the default graph, which `DEFAULT`, `ALL` and `NAMED` name, and never one of several operations.
+ */
+const NAMED_GRAPH_DROP = /^\s*(?:DROP|CLEAR)\s+(?:SILENT\s+)?GRAPH\s+<[^<>"{}|^`\\\s]*>\s*;?\s*$/i;
+
 /** Wraps a store and observes its default graph. */
 export class ObservableRdfStore implements RdfStore {
   private listeners = new Set<StoreChangeListener>();
@@ -375,9 +381,18 @@ export class ObservableRdfStore implements RdfStore {
 
   /**
    * SPARQL Update is diffed by reading the default graph after it against the
-   * copy — the only way to know what an arbitrary update touched.
+   * copy — the only way to know what an arbitrary update touched. But for one
+   * that drops or clears a named graph alone — a metamodel's document
+   * unloaded — which cannot touch the model: reading the model back cost about
+   * 3 s a document with a model of 347 000 triples, and unloading a metamodel
+   * of ten documents held the page for 34 s (the kernel's KD-23).
    */
   update(sparqlUpdate: string): void {
+    if (NAMED_GRAPH_DROP.test(sparqlUpdate)) {
+      this.namedChanged();
+      this.inner.update(sparqlUpdate);
+      return;
+    }
     this.giveAll();
     this.namedChanged();
     this.guarded(() => this.inner.update(sparqlUpdate));

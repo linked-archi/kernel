@@ -180,15 +180,24 @@ export class SparqlRunner {
 
   /**
    * The results for every target of every constraint — or, given `focus`, for
-   * those of them only.
+   * those of them only. `isTarget`, when given, says which of them a
+   * constraint's targets hold, as its query would find them: a constraint none
+   * of them is a target of is not run (KD-21). Its query may cost as much for
+   * a few nodes as for all — a `MINUS` is evaluated over the whole model.
    */
-  run(focus?: readonly Term[]): ValidationResult[] {
+  run(focus?: readonly Term[], isTarget?: (targets: ShapeTargets, node: Term) => boolean): ValidationResult[] {
     if (focus && focus.length === 0) return [];
-    const values = focus ? focus.map(termText).join(' ') : undefined;
+    const every = focus ? focus.map(termText).join(' ') : undefined;
     const results: ValidationResult[] = [];
     for (const constraint of this.constraints) {
       const key = `${constraint.shape}\u0000${constraint.select}`;
       if (this.failed.has(key)) continue;
+      let values = every;
+      if (focus && isTarget) {
+        const targets = focus.filter((node) => isTarget(constraint.targets, node));
+        if (targets.length === 0) continue;
+        values = targets.map(termText).join(' ');
+      }
       const query = withTargets(constraint.select, targetPattern(constraint.targets, values));
       let rows: Array<Map<string, Term>>;
       try {
