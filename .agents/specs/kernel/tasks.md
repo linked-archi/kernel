@@ -4,6 +4,33 @@
 
 ---
 
+## A metamodel uploaded as several files or a folder — 2026-12-01
+
+For la-gram's upload of several files or a folder as one metamodel whose IRIs resolve nowhere (its Req 1.15–1.18,
+`.agents/tasks/local-asset-upload/` there). Kept at `0.1.5`, still unpublished.
+
+- [x] `UploadedAssetSource.addFiles(files)` (KReq 3.6, KD-27): every RDF file read before any is looked up, indexed by
+  its names, with or without a trailing `#` or `/`, then by what it types and their namespace under the upload's own
+  bases; the report — documents, metamodels with their labels, images, models, files left out, unreadable files,
+  conflicts. `metamodels()`, `files()`, `clear()`; `uploadFileKind`, `UPLOAD_RDF_EXTENSIONS`,
+  `UPLOAD_IMAGE_EXTENSIONS` (*uploaded-files.test.ts*).
+- [x] The source names the graph: `AssetDocument.documentIri` is the file's own name from an upload; the loader names
+  the graph, the status and its dedup entry after it, and records the path as the status's `location`
+  (`MetamodelAssetStatus.location`, `loadDocument`'s `location`). Two spellings of one file load it once.
+- [x] `claims(iri)` on `AssetSource` (optional), `UploadedAssetSource` and `ChainedAssetSource` (KReq 3.7): under an
+  uploaded manifest's base, outside the published site, the chain skips its remote sources and the loader reports
+  *Not among the uploaded files*. A lone ontology claims nothing, nor does a manifest uploaded alone.
+- [x] `resourcePathFor(iri)` (KReq 3.8): an icon IRI to the uploaded image at the matching path, or the one image of
+  its file name.
+- [x] Typecheck and 960 tests across 63 files pass.
+- [x] Repack `0.1.5`, still unpublished: SHA-256 `a2b0665e307687426cd2aa19a88562321ddb659e0383b2bcdef48c885fc93314`,
+  365 files, the same twice; integrity
+  `sha512-honq6jm8CRTEa+hB/PMXe5FWE4VF5Gy0zmLL+cBPjeizwsDurIMXKnixm/NmszSTNHEPW6m1a/3nkCMwdOKSBQ==`. Against
+  `1f36746c…` only `asset-sources.ts`, `interfaces.ts` and `metamodel-loader.ts` differ.
+- [x] Installed in la-gram, its lockfile changing only the archive's integrity: typecheck, 2 358 tests and 113
+  browser tests pass.
+- [ ] Metamodel Studio and the workspace install the same archive.
+
 ## A folder's entries as the converters name them — 2026-12-01
 
 For la-gram's import of an ArchiMate exchange file's folders, written as the ArchiMate converter writes them (its

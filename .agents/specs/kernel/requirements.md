@@ -44,6 +44,19 @@ that I can open and edit it in either tool and lose nothing.
    for recursive or unsupported forms.
 5. Unloading a metamodel drops its documents' graphs without reading the model again, however large the model: no
    change to the model is told, since there is none (KD-23).
+6. Files a user gives may be several at once — a folder — whose IRIs resolve nowhere. All of them are read before any
+   is looked up, so their order does not matter. Each RDF file is found by every IRI it can be referred to by: what it
+   says it is (`owl:Ontology`, `owl:versionIRI`, `skos:ConceptScheme`, `arch:Metamodel`), with or without a trailing
+   `#` or `/`; failing that, what it types, then their namespace — under the upload's own bases, never the published
+   site's. It loads into the graph named by its own name, and its status names its path. An upload reports, file by
+   file, what it read, kept, left out and could not read, the files that declare a model, the metamodels declared and
+   two files saying they are one IRI; the first by path is used, and a later upload stands in for an earlier (KD-27).
+7. An IRI under the base of an uploaded manifest that came with another of its documents, and that no uploaded file
+   provides, is not asked of the network: it is
+   *unavailable*, *not among the uploaded files*. The bundle is still asked, and no base under
+   `https://meta.linked.archi/` is claimed (KD-27).
+8. An icon IRI under an uploaded document's base names the uploaded image at the matching path, the base matched to
+   the file's folder by the path they end in alike; failing that, the one uploaded image of its file name (KD-27).
 
 ### Requirement 4: Model operations
 

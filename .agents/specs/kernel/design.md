@@ -492,3 +492,37 @@ Decision confirmed on 2026-12-01.
   part of them, and an entry's name is model naming, which belongs here, next to the custom properties' pairs.
 - **What it does not change.** la-gram's own folder edits still state a membership from the member's end only
   (`dcterms:isPartOf`, its key design decision 13); `readFolders` reads both ends, as before.
+
+## KD-27 An upload is indexed by every IRI each file can be referred to by (2026-12-01, KReq 3.6–3.8)
+
+`UploadedAssetSource.addFiles(files)` takes an upload — `{ path, text? }` each, text for an RDF file, the path alone
+for an image — parses every RDF file once and indexes it at three levels: its *names* (`owl:Ontology`,
+`owl:versionIRI`, `skos:ConceptScheme`, `arch:Metamodel` subjects), the IRIs it types, and their namespaces, each key
+without a trailing `#` or `/`. A lookup tries the IRI registered with `add`, then the levels in order, newest upload
+first, the first file by path within one. What a file types is indexed only under the bases its upload's names are in,
+and never under `https://meta.linked.archi/`. A file's own name — its `owl:Ontology`, else its scheme, else its
+manifest's document, else the namespace most of what it types is in — is the `documentIri` the source answers with,
+and the loader names the graph, the status and its dedup entry after it, with the file's path as the status's
+`location`. `claims(iri)` is true under the base of an uploaded manifest (its IRI up to the last `/`) outside the
+published site, when the upload brought another document under that base; `ChainedAssetSource` skips its remote sources for a claimed IRI, and the loader reports one no source
+provided as *not among the uploaded files*. `resourcePathFor(iri)` maps an icon IRI to an uploaded image: each file's
+name and path, matched from the end segment by segment (extension and fragment dropped), give an IRI base and a
+folder that stand for each other. Decision confirmed on 2026-12-01.
+
+- **Why.** A metamodel of one's own is a folder whose IRIs resolve nowhere, and the manifest refers to its parts by
+  document (`<…/onto#>`) or by an individual in one (`arch:notationSet acme:Standard`), spelled as the manifest's
+  author wrote them. One file at a time, under its `owl:Ontology` as written, missed `<…/onto>` asked for as
+  `<…/onto#>`, refused a file naming no ontology, and sent every part not yet uploaded to the network.
+- **Why three levels.** What a file says it is decides; what it types, or the namespace, only where no file says so.
+  Limiting those two to the upload's own bases keeps a file that declares `skos:prefLabel` an annotation property, or
+  re-declares `arch:Element`, from standing for SKOS or the core.
+- **Why the source names the graph.** Two spellings of one file load it once, into the graph its ontology IRI names,
+  as the conventions say. The bundled and remote sources answer with the IRI asked for, so nothing changes for them.
+- **Why a manifest's base, and not the published site's.** Uploading a manifest says the metamodel is here: a part it
+  names that is not among the files is nowhere, and asking an unresolvable host costs the fetch's 10 s. A lone
+  ontology says no such thing, and a local copy of a published metamodel must still have a missing part from the
+  bundle or the site — which is why the bundle is asked in any case. A manifest uploaded alone claims nothing: its
+  parts may well be published, and are fetched as they always were.
+- **Why the kernel keeps paths, not images.** It never draws one; the consumer keeps the bytes and draws them (la-gram:
+  as `data:` URLs).
+

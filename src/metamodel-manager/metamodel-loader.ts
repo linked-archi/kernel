@@ -271,7 +271,7 @@ export class N3MetamodelLoader implements MetamodelLoader {
    */
   async loadMetamodelFromManifest(
     manifestText: string,
-    options: { format?: AssetFormat; metamodelIri?: string; origin?: AssetOrigin } = {},
+    options: { format?: AssetFormat; metamodelIri?: string; origin?: AssetOrigin; location?: string } = {},
   ): Promise<LoadedMetamodel> {
     const manifestQuads = this.parseDocument(manifestText, options.format, 'metamodel manifest');
 
@@ -293,6 +293,7 @@ export class N3MetamodelLoader implements MetamodelLoader {
         outcome: 'loaded',
         quadCount: manifestQuads.length,
         ...(options.origin ? { origin: options.origin } : {}),
+        ...(options.origin === 'uploaded' && options.location ? { location: options.location } : {}),
       },
     ];
     const graphsByRole: Partial<Record<BundledAssetRole, string[]>> = { manifest: [manifestGraphIri] };
@@ -378,6 +379,7 @@ export class N3MetamodelLoader implements MetamodelLoader {
     return this.loadMetamodelFromManifest(doc.text, {
       format: doc.format,
       origin: doc.origin,
+      ...(doc.location ? { location: doc.location } : {}),
       ...(preferred ? { metamodelIri: preferred } : {}),
     });
   }
@@ -478,7 +480,7 @@ export class N3MetamodelLoader implements MetamodelLoader {
    */
   async loadDocument(
     text: string,
-    options: { format?: AssetFormat; role?: BundledAssetRole; documentIri?: string } = {},
+    options: { format?: AssetFormat; role?: BundledAssetRole; documentIri?: string; location?: string } = {},
   ): Promise<MetamodelAssetStatus> {
     const quads = this.parseDocument(text, options.format, 'document');
     const documentIri =
@@ -499,6 +501,7 @@ export class N3MetamodelLoader implements MetamodelLoader {
       outcome: 'loaded',
       quadCount: quads.length,
       origin: 'uploaded',
+      ...(options.location ? { location: options.location } : {}),
     };
   }
 
@@ -607,24 +610,36 @@ export class N3MetamodelLoader implements MetamodelLoader {
       return { ...base, outcome: 'error', message: err instanceof Error ? err.message : String(err) };
     }
     if (!doc) {
+      // Under an uploaded metamodel's namespace, the network was not asked (KReq 3.7).
+      if (this.source.claims?.(documentIri)) {
+        return { ...base, outcome: 'unavailable', message: `Not among the uploaded files: <${documentIri}>` };
+      }
       return this.source.kind === 'bundled'
         ? { ...base, outcome: 'not-bundled', message: `No bundled asset defines <${documentIri}>` }
         : { ...base, outcome: 'unavailable', message: `No source could provide <${documentIri}>` };
     }
 
+    // The graph is named as the source names the document: an uploaded file by its own name, so two spellings of one
+    // file load it once (KD-27).
+    const graphIri = doc.documentIri || documentIri;
+    const found = {
+      ...base,
+      documentIri: graphIri,
+      origin: doc.origin,
+      ...(doc.origin === 'uploaded' && doc.location ? { location: doc.location } : {}),
+    };
     try {
       // The document may have loaded concurrently via another branch.
-      if (this.loadedOntologies.has(documentIri)) return { ...base, outcome: 'already-loaded' };
-      const quadCount = this.insertDocument(doc, documentIri);
-      this.loadedOntologies.add(documentIri);
+      if (this.loadedOntologies.has(graphIri)) return { ...found, outcome: 'already-loaded' };
+      const quadCount = this.insertDocument(doc, graphIri);
+      this.loadedOntologies.add(graphIri);
       return {
-        ...base,
+        ...found,
         ...(doc.role ? { role: doc.role } : {}),
         quadCount,
-        origin: doc.origin,
       };
     } catch (err: unknown) {
-      return { ...base, outcome: 'error', message: err instanceof Error ? err.message : String(err) };
+      return { ...found, outcome: 'error', message: err instanceof Error ? err.message : String(err) };
     }
   }
 

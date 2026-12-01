@@ -62,6 +62,8 @@ export interface MetamodelAssetStatus {
   message?: string;
   /** Which source answered, when one did. */
   origin?: 'bundled' | 'remote' | 'uploaded';
+  /** The uploaded file it was read from, by its path in the upload (KReq 3.6). */
+  location?: string;
 }
 
 /**
@@ -115,6 +117,8 @@ export interface MetamodelLoader {
       format?: import('./asset-sources.js').AssetFormat;
       role?: BundledAssetRole;
       documentIri?: string;
+      /** The uploaded file's path, recorded on the status. */
+      location?: string;
     },
   ): Promise<MetamodelAssetStatus>;
   loadShapes(ttlContent: string): Promise<void>;
