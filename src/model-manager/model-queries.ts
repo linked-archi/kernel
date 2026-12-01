@@ -242,7 +242,8 @@ export function readFolders(store: RdfStore): FolderSummary[] {
       if (q.subject.termType === 'NamedNode') held.add(q.subject.value);
     }
     for (const listed of SCHEMA_ITEM_LIST_ELEMENT.flatMap((p) => store.getQuads(nn(folder.iri), p, null, MODEL_GRAPH))) {
-      // The list entry is a blank node, which the store takes back as a subject.
+      // The list entry is named (`folderEntryIri`), or a blank node in a file written before DD-41: the store takes
+      // either back as a subject.
       const entry = listed.object as NamedNode;
       const item = SCHEMA_ITEM.flatMap((p) => store.getQuads(entry, p, null, MODEL_GRAPH))[0]?.object;
       if (item?.termType === 'NamedNode') held.add(item.value);

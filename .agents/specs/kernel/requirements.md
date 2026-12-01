@@ -120,6 +120,10 @@ that I can open and edit it in either tool and lose nothing.
     properties offered — not every statement in the model at every call. What it reads of the model whole is kept
     until the model is written to, where the store tells of each write. The suggestions are the same either way
     (KD-22).
+15. A folder's list entry — what its `schema:itemListElement` names, a `schema:ListItem` with the member it lists —
+    is named `{folder}/item/{digest}` exactly as the converters' `PartIri.listItem` names it: the digest DD-41's of
+    the folder, `item` and the member, each part written as its length, `:`, itself and `;`. The same member in the
+    same folder gives the same IRI, whichever tool wrote it, and is one entry however often it is listed (KD-26).
 
 ### Requirement 5: Change, diff and merge
 

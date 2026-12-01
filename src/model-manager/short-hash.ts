@@ -18,6 +18,15 @@ export function keyDigest(key: string): string {
   return sha256Hex(key).slice(0, 20);
 }
 
+/**
+ * A part's key as the converters write it before they digest it (`PartIri.encode`): each part as its length, `:`,
+ * itself and `;`, and an absent one as `-;`. So no two different keys give one text — `("ab", "c")` and
+ * `("a", "bc")`, or a missing value and an empty one.
+ */
+export function partKey(...parts: Array<string | undefined>): string {
+  return parts.map((p) => (p === undefined ? '-;' : `${p.length}:${p};`)).join('');
+}
+
 /** SHA-256's round constants: the first 32 bits of the fractional parts of the cube roots of the first 64 primes. */
 const SHA256_K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,

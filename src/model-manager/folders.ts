@@ -20,21 +20,33 @@
  * `dcterms:isPartOf` of the folder it is in, or of the model at the top — as
  * the converters write one. A membership is stated from the member's end only,
  * its `dcterms:isPartOf`: the folders are read from either end, and the other
- * one, the folder's `schema:itemListElement`, takes a list entry — a blank node,
- * which la-gram does not write into a model — and a position, which the tree
- * does not use (design, key decision 13). Moving or deleting takes both ends
- * away, so a concept a converter filed leaves its folder entirely.
+ * one, the folder's `schema:itemListElement`, takes a list entry — named as the
+ * converters name it ({@link folderEntryIri}) — and a position, which the tree
+ * does not use (la-gram's design, key decision 13). Moving or deleting takes
+ * both ends away, so a concept a converter filed leaves its folder entirely.
  */
 
 import { DataFactory } from 'n3';
 import type { NamedNode, Quad } from '@rdfjs/types';
 import type { RdfStore } from '../rdf-engine/interfaces.js';
-import { mintIri } from '../rdf-engine/iri.js';
+import { mintIri, partIri } from '../rdf-engine/iri.js';
 import { modelNamespace } from './model-namespace.js';
 import { SCHEMA_ITEM, SCHEMA_ITEM_LIST_ELEMENT, SCHEMA_NAME, readFolders, type FolderSummary, type ModelContents } from './model-queries.js';
+import { keyDigest, partKey } from './short-hash.js';
 import { T, dedupe, langLiteral, localName, nn, triple } from './vocabulary.js';
 
 const MODEL_GRAPH = DataFactory.defaultGraph() as unknown as NamedNode;
+
+/**
+ * The entry of a folder's list, its `schema:itemListElement`, that lists `memberIri`: `{folder}/item/{digest}`, the
+ * digest DD-41's ({@link keyDigest}) of the folder, `item` and the member, each written as {@link partKey} writes it.
+ * It is the IRI the converters give the entry (`PartIri.listItem`), so a folder imported and the same folder
+ * converted list a member under one resource. Named by what it lists, an entry is the same in every run, and a member
+ * listed twice in a folder is one entry (KReq 4.15, KD-26).
+ */
+export function folderEntryIri(folderIri: string, memberIri: string): string {
+  return partIri(folderIri, 'item', keyDigest(partKey(folderIri, 'item', memberIri)));
+}
 
 /** What a folder holds: one of the tree's three groups. */
 export type FolderKind = 'view' | 'element' | 'relationship';
@@ -254,7 +266,8 @@ export function membershipQuads(store: RdfStore, memberIri: string, modelIri: st
     .getQuads(member, T.dctermsIsPartOf, null, MODEL_GRAPH)
     .filter((q) => q.object.termType === 'NamedNode' && (isFolder(store, q.object.value) || (memberIsFolder && q.object.value === modelIri)));
   for (const named of SCHEMA_ITEM.flatMap((p) => store.getQuads(null, p, member, MODEL_GRAPH))) {
-    // The list entry is a blank node, which the store takes as a term like any other.
+    // The list entry is named (`folderEntryIri`), or a blank node in a file written before DD-41: the store takes
+    // either as a term.
     const entry = named.subject as NamedNode;
     const listing = SCHEMA_ITEM_LIST_ELEMENT.flatMap((p) => store.getQuads(null, p, entry, MODEL_GRAPH)).filter((q) =>
       isFolder(store, q.subject.value),

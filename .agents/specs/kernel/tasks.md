@@ -4,6 +4,29 @@
 
 ---
 
+## A folder's entries as the converters name them — 2026-12-01
+
+For la-gram's import of an ArchiMate exchange file's folders, written as the ArchiMate converter writes them (its
+Req 13.10, `.agents/tasks/archimate-exchange/` part 2): the list entries are named by the kernel. Kept at `0.1.5`,
+still unpublished.
+
+- [x] `folderEntryIri(folder, member)` in `model-manager/folders.ts`, the converters' `PartIri.listItem` (KReq 4.15,
+  KD-26): two entries the converter wrote, from its output for an exchange file, named alike; one entry for a member
+  however often it is named; `-` under a `#` (*folder-entries.test.ts*).
+- [x] `partKey` in `model-manager/short-hash.ts`, the converters' `PartIri.encode`, used by `customPropertyIri` too
+  (*short-hash.test.ts*; *custom-properties.test.ts* unchanged and passing).
+- [x] Comments on a folder's list entry: named, or a blank node in a file written before DD-41 (`folders.ts`,
+  `model-queries.ts`).
+- [x] Typecheck and 945 tests across 62 files pass.
+- [x] Repack `0.1.5`, still unpublished: SHA-256 `1f36746ce54cfed7db710ebc19b9052262fe0c7a945bf8491661603c5c441871`,
+  365 files, the same twice; integrity
+  `sha512-hSB3OgNo1f9IDh+sdT1CDFPjhPN0+dLGxQUtXIO+q04lAz+EYiHH1KYMuMm4BW6ZzjfMQzYcvUShbJW0hhK6sA==`. Against
+  `efdcd00e…` only `folders.ts`, `short-hash.ts`, `custom-properties.ts` and `model-queries.ts` differ.
+- [x] Installed in la-gram and Metamodel Studio, each lockfile changing only the archive's integrity. la-gram: its
+  import holds the converter's folder statements for one exchange file (167, less the 5 about an element it does
+  not import). Studio: its fixtures match, its kernel checks (32) and its 49 tests pass.
+- [ ] The workspace installs the same archive.
+
 ## The DD-15 graphs as the converters fill them — 2026-11-30
 
 A model written by the ArchiMate converter (527 724 triples), opened in la-gram and saved as TriG: the same four
@@ -30,7 +53,8 @@ alias out of the provenance graph. Kept at `0.1.5`, still unpublished.
 - [x] Installed in la-gram and Metamodel Studio in place of `f1a2e60f…`, each lockfile changing only the integrity.
   la-gram: typecheck, 2 291 tests and 109 browser tests; the model of 527 724 triples opened and saved keeps every
   statement in its graph. Studio: its fixtures match, its kernel checks (32) and its 49 tests pass.
-- [ ] The workspace installs the same archive.
+- [ ] The workspace installs the same archive — now the one of *A folder's entries as the converters name them*,
+  which supersedes this one.
 
 ## A large model: validation after an edit, suggestions, one slow principle — 2026-11-30
 
@@ -65,8 +89,8 @@ at `0.1.5`, still unpublished.
   differ.
 - [x] Installed in la-gram and Metamodel Studio, each lockfile changing only the archive's integrity. Studio's kernel
   checks (32) and its 49 tests pass.
-- [ ] The workspace installs the same archive — now the one of *The DD-15 graphs as the converters fill them*, which
-  supersedes this one.
+- [ ] The workspace installs the same archive — now the one of *A folder's entries as the converters name them*,
+  which supersedes this one.
 - [ ] Recorded (2026-11-30), not started: the core's viewpoint conformance rules evaluate a `MINUS` over the whole
   model — 0.7 s each on that model whatever the nodes validated. In linked-archi-meta.
 - [x] Unloading a metamodel does not read the model back (KReq 3.5, KD-23): `ObservableRdfStore.update` passes an
@@ -653,6 +677,15 @@ K02 API publication, or the PD-17 two-tool gate.
 - **No compiled build:** consumers need a TypeScript-aware bundler or runner (KD-2).
 
 ## Change log
+
+- **2026-12-01. A folder's entries as the converters name them (KReq 4.15, KD-26).** `folderEntryIri` names a
+  folder's list entry as `PartIri.listItem` does, so la-gram's import of an exchange file's folders writes the
+  converter's entries; `partKey`, the converters' key encoding, shared with `customPropertyIri`. *folder-entries.test.ts,
+  short-hash.test.ts*. Typecheck and 945 tests pass. la-gram and metamodel-studio have it in `0.1.5`, repacked again.
+
+- **2026-11-30. The DD-15 graphs as the converters fill them (KReq 7.2, KD-24).** `partitionModel` puts the folders,
+  their list entries and each concept's place in a folder in the model graph, and what replaced what in the
+  provenance graph; `partitionContext` and `storePartitionContext` for a part of the model. *model-io.test.ts*.
 
 - **2026-11-30. Large RDF batches (KReq 1.6, KD-25).** Appending effective quads in order preserves
   notifications, recordings and provenance without a single call with an unbounded argument list.

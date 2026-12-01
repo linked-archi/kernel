@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createHash } from 'node:crypto';
-import { keyDigest, sha256Hex, shortHash } from '../short-hash.js';
+import { keyDigest, partKey, sha256Hex, shortHash } from '../short-hash.js';
 
 describe('shortHash', () => {
   it('is 8 hex characters', () => {
@@ -14,6 +14,16 @@ describe('keyDigest', () => {
     for (const text of ['', 'Serving → ✓ ü 🙂', 'urn:bare:a https://meta.linked.archi/archimate4/onto#serves urn:bare:b']) {
       expect(keyDigest(text)).toBe(createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 20));
     }
+  });
+});
+
+describe('partKey', () => {
+  it('writes each part as its length, `:`, itself and `;`, an absent one as `-;`, as the converters’ `PartIri.encode`', () => {
+    expect(partKey('ab', 'c')).toBe('2:ab;1:c;');
+    expect(partKey('a', 'bc')).toBe('1:a;2:bc;');
+    expect(partKey(undefined, '')).toBe('-;0:;');
+    // Its length in UTF-16 code units, as Kotlin's `String.length` counts it.
+    expect(partKey('ü🙂')).toBe('3:ü🙂;');
   });
 });
 

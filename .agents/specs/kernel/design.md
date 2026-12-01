@@ -477,3 +477,18 @@ A staged editor can load a full draft in one batch. The observable store appends
 and removals to its accumulators in order, one quad at a time. This avoids passing a whole model as the
 arguments of one function call. The same accumulation serves batched notifications, recordings and
 provenance, so each retains the existing edit and undo boundaries.
+
+## KD-26 A folder's entries are named as the converters name them (2026-12-01, KReq 4.15)
+
+`folders.ts`'s `folderEntryIri(folder, member)` is the converters' `PartIri.listItem`: `partIri(folder, 'item',
+keyDigest(partKey(folder, 'item', member)))`. `partKey`, in `short-hash.ts` beside `keyDigest`, is their
+`PartIri.encode` — each part as its length, `:`, itself and `;`, an absent one as `-;` — and `customPropertyIri`
+(KD-12) now uses it too, so one function writes the key every part's digest is over.
+
+Decision confirmed on 2026-12-01.
+
+- **Why.** la-gram's ArchiMate exchange import writes a file's folders as the ArchiMate converter writes them (its
+  Req 13.10), so that the same file imported and converted holds the same folder statements: the list entries are
+  part of them, and an entry's name is model naming, which belongs here, next to the custom properties' pairs.
+- **What it does not change.** la-gram's own folder edits still state a membership from the member's end only
+  (`dcterms:isPartOf`, its key design decision 13); `readFolders` reads both ends, as before.

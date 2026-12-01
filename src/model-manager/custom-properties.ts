@@ -27,7 +27,7 @@ import type { NamedNode, Quad, Term } from '@rdfjs/types';
 import type { RdfStore } from '../rdf-engine/interfaces.js';
 import { partIri, uuid } from '../rdf-engine/iri.js';
 import { NAMESPACES } from '../rdf-engine/namespaces.js';
-import { keyDigest } from './short-hash.js';
+import { keyDigest, partKey } from './short-hash.js';
 import { T, nn, triple } from './vocabulary.js';
 
 /** The predicate a concept has its custom properties through. */
@@ -58,17 +58,12 @@ export interface CustomProperty {
   propertyId?: string;
 }
 
-/** A part's key as the converters write it (`PartIri.encode`): each part as its length, `:`, itself and `;`, an absent one `-;`. */
-function encodeKey(...parts: Array<string | undefined>): string {
-  return parts.map((p) => (p === undefined ? '-;' : `${p.length}:${p};`)).join('');
-}
-
 /**
  * The IRI the converters give a pair on `owner` that says these things: `{owner}/property/{digest}`
  * (`PartIri.propertyValue`).
  */
 export function customPropertyIri(owner: string, name?: string, value?: string, propertyId?: string, description?: string): string {
-  return partIri(owner, 'property', keyDigest(encodeKey(owner, 'property', propertyId, name, value, description)));
+  return partIri(owner, 'property', keyDigest(partKey(owner, 'property', propertyId, name, value, description)));
 }
 
 function modelObjects(store: RdfStore, subject: string, predicate: string): Term[] {
