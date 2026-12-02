@@ -4,6 +4,37 @@
 
 ---
 
+## Large models: the model in Oxigraph for SPARQL alone; the validation copy rebuilt — 2026-12-02
+
+For la-gram's large models (its `.agents/tasks/large-model-footprint/`):
+- a 527 000-triple model held the renderer at 4.8 GiB, with its findings 51 s after opening;
+- a 365 000-triple exchange import held the page for 12 s.
+
+Kept at `0.1.5`, still unpublished. The assets are synced from meta's working copy, for trying them in la-gram (that
+task's part A).
+
+- [x] `ObservableRdfStore` gives the inner store the model when SPARQL asks, in one native load from its copy (KReq
+  1.7, KD-28).
+  - `inBulk(fn)` is for a model written in many small steps.
+  - Small writes made after reach both stores.
+  - The background giving goes.
+  - `rdf-engine/native-load.ts` holds the split and the N-Triples writing, for both uses.
+  - *rdf-store.test.ts*: the large-addition tests rewritten, five new. *observable-store.property.test.ts*: random
+    writes, bulk scopes and queries against a reference n3 store.
+- [x] `listQuestions` reads the question sets through `queryMetamodels` (KReq 1.7) — *rdf-store.test.ts*.
+- [x] `ValidationEngine.apply` applies a change past the incremental limit as a reload (KReq 6.6, KD-29).
+  `rebuildSparqlData` builds the Oxigraph copy in one native load and frees the one it replaces; `dispose()` frees the
+  engine's own — *validation-engine.test.ts*, two new.
+- [x] Typecheck and 968 tests across 64 files pass.
+- [x] Installed in la-gram for the trial: typecheck, 2 360 unit tests, and 111 of 113 browser tests pass. The two
+  failures are a narrow-window timing flake that passes alone, and the Git conflict test, which fails the same on the
+  registry's `0.1.5`.
+- [x] Measured in the desktop app:
+  - the 527 000-triple TriG opened: renderer peak 4.8 → 3.4–3.7 GiB, findings 51 → 27 s with part A's rules, the UI
+    held at most 2.1 s;
+  - the 365 000-triple exchange import: the UI held 12 → 5 s, findings 43 → 27 s.
+- [ ] Released, with la-gram's and the workspace's lockfiles.
+
 ## A metamodel uploaded as several files or a folder — 2026-12-01
 
 For la-gram's upload of several files or a folder as one metamodel whose IRIs resolve nowhere (its Req 1.15–1.18,

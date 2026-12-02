@@ -128,8 +128,13 @@ function anyGraph(pattern: string, g: string): string {
 
 type Row = Record<string, { value: string; language?: string } | undefined>;
 
+/**
+ * A question set's statements, read where the store keeps the metamodels (`queryMetamodels`): listing the questions
+ * must not give the inner store a model just opened, which only SPARQL over the model needs (KD-28).
+ */
 function select(store: RdfStore, sparql: string): Row[] {
-  const result = store.query(sparql);
+  const metamodels = (store as { queryMetamodels?(sparql: string): ReturnType<RdfStore['query']> }).queryMetamodels;
+  const result = typeof metamodels === 'function' ? metamodels.call(store, sparql) : store.query(sparql);
   return result.type === 'bindings' ? (result.results as Row[]) : [];
 }
 

@@ -43,7 +43,9 @@ Or load manually alongside other shapes:
   core-shapes.ttl + archimate3.2-principle-shapes.ttl + your-model-data.ttl
 '''@en ;
     dcterms:created               "2022-11-14"^^xsd:date ;
-    skos:historyNote              '''2026-11-30: BusinessProcessOwnershipShape looks first for what is assigned to
+    skos:historyNote              '''2026-12-02: SinglePointOfFailureShape counts each service's providers, from the service — the
+same findings, without testing every node, device and system software of the model for each provider found.
+2026-11-30: BusinessProcessOwnershipShape looks first for what is assigned to
 the process, then at its type — the same findings, without testing the type of every active structure element
 for each process.
 
@@ -66,7 +68,7 @@ a definition.
 FILTER NOT EXISTS — the same results, without testing every element against every other one; and
 targeted at ArchiMate 3.2's elements and junctions rather than arch:Element, so that it judges no other
 notation's elements and, with ArchiMate 4.0 loaded too, does not report an element twice.'''@en ;
-    dcterms:modified              "2026-11-30"^^xsd:date ;
+    dcterms:modified              "2026-12-02"^^xsd:date ;
     dcterms:publisher                  "Linked.Archi"@en, <https://linked.archi> ;
     bibo:status                   "draft" ;
     owl:versionIRI                <https://meta.linked.archi/archimate3/principle-shapes/0.1.0#> ;
@@ -569,35 +571,27 @@ notation's elements and, with ArchiMate 4.0 loaded too, does not report an eleme
         sh:prefixes <https://meta.linked.archi/archimate3/principle-shapes#> ;
         sh:message  "Service {$this} is provided by only one technology element ({?infra}). Consider redundancy for critical infrastructure services."@en ;
         sh:select """
-            SELECT DISTINCT $this ?infra
+            SELECT $this (SAMPLE(?provider) AS ?infra)
             WHERE {
                 $this rdf:type/rdfs:subClassOf* am:ExternalBehaviorElement .
                 # Provided by infrastructure: the element realizes the service, or is
                 # assigned to behaviour that does. Behaviour only: a device assigned to
                 # the system software that realizes the service hosts that one provider,
-                # and is not a second.
-                ?infra a ?infraType .
-                FILTER(?infraType IN (am:Node, am:Device, am:SystemSoftware))
+                # and is not a second. The service's providers are counted, from the
+                # service: testing each against every other node, device and system
+                # software took Oxigraph from 0.3 s to 11 s, run to run, on a large model.
                 {
-                    ?infra am:realizes $this .
+                    ?provider am:realizes $this .
                 } UNION {
-                    ?infra am:assignedTo ?behaviour .
-                    ?behaviour rdf:type/rdfs:subClassOf* am:InternalBehaviorElement ;
-                               am:realizes $this .
+                    ?behaviour am:realizes $this .
+                    ?provider am:assignedTo ?behaviour .
+                    ?behaviour rdf:type/rdfs:subClassOf* am:InternalBehaviorElement .
                 }
-                FILTER NOT EXISTS {
-                    ?infra2 a ?infraType2 .
-                    FILTER(?infraType2 IN (am:Node, am:Device, am:SystemSoftware))
-                    FILTER(?infra2 != ?infra)
-                    {
-                        ?infra2 am:realizes $this .
-                    } UNION {
-                        ?infra2 am:assignedTo ?behaviour2 .
-                        ?behaviour2 rdf:type/rdfs:subClassOf* am:InternalBehaviorElement ;
-                                    am:realizes $this .
-                    }
-                }
+                ?provider a ?type .
+                FILTER(?type IN (am:Node, am:Device, am:SystemSoftware))
             }
+            GROUP BY $this
+            HAVING (COUNT(DISTINCT ?provider) = 1)
         """ ;
     ] ;
 .

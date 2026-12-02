@@ -40,14 +40,17 @@ clean. The two load-bearing rules here are ArchNodeShape (a diagram node that cl
 stand for a model element must say which one) and PlacedDiagElementShape (a shape or edge
 must belong to exactly one view); the remainder is cardinality and datatype hygiene.'''@en ;
     dcterms:created               "2026-08-13"^^xsd:date ;
-    dcterms:modified              "2026-11-26"^^xsd:date ;
+    dcterms:modified              "2026-12-02"^^xsd:date ;
     dcterms:publisher             "Linked.Archi"@en,
                                   <https://linked.archi> ;
     bibo:status                   "draft" ;
-    owl:versionIRI                <https://meta.linked.archi/core-vis-shapes/0.6.0#> ;
-    owl:versionInfo               "0.6.0"@en ;
-    owl:priorVersion              <https://meta.linked.archi/core-vis-shapes/0.5.0#> ;
-    skos:historyNote              '''0.6.0 — NodeOrderShape: a node's arch-vis:zOrder, which core-vis 0.10 adds, is
+    owl:versionIRI                <https://meta.linked.archi/core-vis-shapes/0.6.1#> ;
+    owl:versionInfo               "0.6.1"@en ;
+    owl:priorVersion              <https://meta.linked.archi/core-vis-shapes/0.6.0#> ;
+    skos:historyNote              '''0.6.1 — NestedNodeShape's query joins arch-vis:inNode inside each branch of its
+union: the same findings, without pairing every node that has a view with every other first (115 s on a model
+of 365 000 triples with 5 213 nested nodes, in Oxigraph; 21 ms after).
+0.6.0 — NodeOrderShape: a node's arch-vis:zOrder, which core-vis 0.10 adds, is
 a single xsd:integer.
 
 0.5.0 — ViewReferenceNodeShape: a reference to another view, which
@@ -315,10 +318,18 @@ edges may be labelled — the domain is DiagElement since core-vis 0.3.'''@en ;
         sh:select """
             SELECT $this ?value
             WHERE {
-                $this arch-vis:inNode ?value .
-                { $this arch-vis:view ?view . ?value arch-vis:view ?other . FILTER(?view != ?other) }
-                UNION
-                { $this arch-vis:inNode+ $this . }
+                # arch-vis:inNode inside each branch rather than joined to the union: an engine that
+                # evaluates the union on its own (Oxigraph does) pairs every node with a view with
+                # every other first, which took minutes on a model of nine thousand nodes.
+                {
+                    $this arch-vis:inNode ?value .
+                    $this arch-vis:view ?view .
+                    ?value arch-vis:view ?other .
+                    FILTER(?view != ?other)
+                } UNION {
+                    $this arch-vis:inNode ?value .
+                    $this arch-vis:inNode+ $this .
+                }
             }
         """ ;
     ] ;

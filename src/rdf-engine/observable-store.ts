@@ -23,11 +23,14 @@
  * It also keeps a copy of the model graph in JavaScript (Task 22): a read of the
  * model — the model whole, or a pattern in the default graph — is answered from
  * it, without a crossing into Oxigraph's WebAssembly and a conversion of every
- * quad back. The inner store keeps everything, for SPARQL and the metamodels —
- * but a large addition (opening a model) reaches it in the background, in
- * slices shorter than a frame, its terms checked at once as the inner store
- * would; until it is there, a read of every graph is the copy's model and the
- * inner store's named graphs, and SPARQL over the model waits for it.
+ * quad back. The inner store keeps the metamodels, and the model for SPARQL
+ * alone (KD-28): it is given the model when a SPARQL query, an update, a bulk
+ * load into the model or the store's size asks for it, in one native load from
+ * the copy. Until then a write of the model reaches the copy only, its terms
+ * checked at once as the inner store would check them — but for a small write
+ * once the inner store holds the model, which reaches both, so that SPARQL after
+ * an edit does not wait for the model again. While the inner store is behind, a
+ * read of every graph is the copy's model and the inner store's named graphs.
  *
  * And it lets a local edit be stamped inside itself (`setStamper`, the provenance of edits): once at the end of
  * each outermost write — a {@link record}, a {@link batch}, or a write outside both — what the local edit
@@ -36,9 +39,10 @@
  * not stamped.
  */
 
-import { DataFactory, Store as N3Store, Writer } from 'n3';
-import type { NamedNode, Quad, Term } from '@rdfjs/types';
+import { DataFactory, Store as N3Store } from 'n3';
+import type { NamedNode, Quad } from '@rdfjs/types';
 import type { RdfStore, SparqlResult } from './interfaces.js';
+import { nTriples, splitForNativeLoad } from './native-load.js';
 
 /** Quads an operation added and removed, in the default graph. */
 export interface RdfDiff {
@@ -64,28 +68,13 @@ export interface StoreChange extends RdfDiff {
 export type StoreChangeListener = (change: StoreChange) => void;
 
 const DEFAULT_GRAPH = DataFactory.defaultGraph();
-/** A model addition this large is given to the inner store in the background. */
-const IN_BACKGROUND_FROM = 5000;
-/** How long one background slice may run, in ms: well under a frame. */
-const SLICE_MS = 12;
-/** Quads the inner store is given at a time. */
-const STEP = 1000;
+/**
+ * A write of the model this large leaves the inner store behind, to be given the model whole when SPARQL asks,
+ * rather than being written into it quad by quad (KD-28).
+ */
+const LARGE_WRITE = 5000;
 /** Subject and predicate of the quad a literal pattern is put in its held form through. */
 const SCRATCH = DataFactory.namedNode('urn:la-gram:pattern');
-
-function now(): number {
-  return typeof performance !== 'undefined' ? performance.now() : Date.now();
-}
-
-/** Native document loading can reassign blank node labels. Keep those terms on the quad path. */
-function canLoadAsTriples(term: Term): boolean {
-  if (term.termType === 'BlankNode') return false;
-  if (term.termType === 'Literal') return !term.direction;
-  if (term.termType === 'Quad') {
-    return term.graph.termType === 'DefaultGraph' && canLoadAsTriples(term.subject) && canLoadAsTriples(term.object);
-  }
-  return term.termType === 'NamedNode';
-}
 
 /** Whether a quad is in the default graph (the model). */
 function inDefaultGraph(q: Quad): boolean {
@@ -108,10 +97,8 @@ export class ObservableRdfStore implements RdfStore {
   private pending: RdfDiff | null = null;
   /** The model graph, as the inner store holds it. */
   private model = new N3Store();
-  /** Model quads the inner store is still to be given, in order, and how far it has got. */
-  private backlog: Quad[] = [];
-  private given = 0;
-  private backlogTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Whether the inner store holds an earlier state of the model, or none of it, and is to be given the copy (KD-28). */
+  private stale = false;
   /** What stamps a local edit; none, nothing is stamped. */
   private stamper: ((diff: RdfDiff) => void) | null = null;
   /** The local edit not yet stamped. */
@@ -128,7 +115,7 @@ export class ObservableRdfStore implements RdfStore {
 
   /** End a host-owned session, including pending WASM writes (workspace Req 1.5). */
   dispose(): void {
-    this.dropBacklog(); this.listeners.clear(); this.writeListeners.clear(); this.stamper = null;
+    this.stale = false; this.listeners.clear(); this.writeListeners.clear(); this.stamper = null;
     this.model = new N3Store();
     (this.inner as RdfStore & { dispose?(): void }).dispose?.();
   }
@@ -174,6 +161,24 @@ export class ObservableRdfStore implements RdfStore {
     this.stamper = stamper;
     this.unstamped = { added: [], removed: [] };
   }
+
+  /**
+   * Run `fn`, writing the model in many small steps — an import — to the copy alone: the inner store is given it
+   * when SPARQL next asks, in one native load, instead of quad by quad as it is written (KD-28). Reads, diffs and
+   * notifications are as ever.
+   */
+  inBulk<T>(fn: () => T): T {
+    if (!this.inner.check) return fn();
+    this.bulk++;
+    try {
+      return fn();
+    } finally {
+      this.bulk--;
+    }
+  }
+
+  /** Open {@link inBulk} scopes. */
+  private bulk = 0;
 
   /** Run `fn` without stamping what it changes: opening, merging, restoring — no edit of the user's. */
   withoutStamps<T>(fn: () => T): T {
@@ -262,9 +267,10 @@ export class ObservableRdfStore implements RdfStore {
     const added = this.held(quads.filter(inDefaultGraph)).filter((q) => this.model.addQuad(q as never));
     if (added.length === 0) return;
     try {
-      if (added.length >= IN_BACKGROUND_FROM && this.inner.check) {
-        this.inner.check(added); // refused now, as adding them would be
-        this.giveLater(added);
+      if (this.inner.check && (this.stale || this.bulk > 0 || added.length >= LARGE_WRITE)) {
+        // Refused now, as adding them would be; given to the inner store with the rest of the model when SPARQL asks.
+        this.inner.check(added);
+        this.stale = true;
       } else {
         this.inner.addQuads(added);
       }
@@ -284,17 +290,19 @@ export class ObservableRdfStore implements RdfStore {
     }
     const removed = this.held(quads.filter(inDefaultGraph)).filter((q) => this.model.removeQuad(q as never));
     if (removed.length === 0) return;
-    // One still waiting in the backlog is passed over when it comes up.
     try {
-      if (this.model.size === 0 && removed.length >= IN_BACKGROUND_FROM && this.inner.update) {
+      const large = removed.length >= LARGE_WRITE || this.bulk > 0;
+      if (this.model.size === 0 && (this.stale || large) && this.inner.update) {
         // The whole model removed — as opening another does: cleared in the
         // inner store in one go, not converted into it quad by quad to be
-        // deleted (3.8 s for 347 000), and what it was still to be given dropped.
-        this.dropBacklog();
+        // deleted (3.8 s for 347 000); the inner store and the copy agree again.
         this.inner.update('CLEAR SILENT DEFAULT');
-      } else {
-        this.inner.removeQuads(removed);
+        this.stale = false;
+      } else if (!this.stale) {
+        if (large && this.inner.check) this.stale = true;
+        else this.inner.removeQuads(removed);
       }
+      // Behind, the inner store is given the copy, without these, when SPARQL asks.
     } catch (err) {
       for (const q of removed) if (this.innerHas(q)) this.model.addQuad(q as never);
       throw err;
@@ -377,9 +385,10 @@ export class ObservableRdfStore implements RdfStore {
 
   /**
    * SPARQL about the metamodels — viewpoints, relationship tables, the class
-   * hierarchy — which reads the default graph only for metamodel data put
-   * there. It does not wait for the model: right after a model is opened, the
-   * inner store may hold only part of it (Task 22).
+   * hierarchy, the model questions — which reads the default graph only for
+   * metamodel data put there. It does not give the inner store the model: until
+   * SPARQL over the model asks, it may hold none of it, or an earlier state
+   * (Task 22, KD-28).
    */
   queryMetamodels(sparql: string): SparqlResult {
     return this.inner.query(sparql);
@@ -425,18 +434,27 @@ export class ObservableRdfStore implements RdfStore {
     return this.inner.size ? this.inner.size() : this.inner.getQuads().length;
   }
 
-  /** Whether the inner store is still to be given part of the model. */
+  /** Whether the inner store is still to be given the model (KD-28). */
   get behind(): boolean {
-    return this.given < this.backlog.length;
+    return this.stale;
   }
 
-  /** Give the inner store, now, the model quads it is still to have. */
+  /**
+   * Give the inner store the model now, if it is behind: its default graph
+   * cleared and given the copy — in one native load, the quads N-Triples
+   * cannot carry as they are (a blank node, which a bulk load renames) one by
+   * one (KD-28). Neither the copy nor anyone listening sees a change, unless the
+   * inner store refuses a quad, which then leaves the model and is told as removed.
+   */
   giveAll(): void {
-    if (this.backlogTimer) {
-      clearTimeout(this.backlogTimer);
-      this.backlogTimer = null;
-    }
-    if (!this.giveAsTriples()) this.give(Infinity);
+    if (!this.stale) return;
+    if (this.inner.update) this.inner.update('CLEAR SILENT DEFAULT');
+    else this.inner.removeQuads(this.defaultGraph());
+    const { native, oneByOne } = splitForNativeLoad(this.model.getQuads(null, null, null, DEFAULT_GRAPH) as unknown as Quad[]);
+    this.stale = false;
+    // Inserting a statement already loaded is safe: a native load that fails part-way is finished one by one.
+    if (!this.giveNatively(native)) for (const q of native) oneByOne.push(q);
+    this.giveOneByOne(oneByOne);
   }
 
   // ── Internals ──────────────────────────────────────────────────────────
@@ -451,84 +469,44 @@ export class ObservableRdfStore implements RdfStore {
     return this.inner.canonical(quads);
   }
 
-  /** Nothing more to give the inner store. */
-  private dropBacklog(): void {
-    if (this.backlogTimer) {
-      clearTimeout(this.backlogTimer);
-      this.backlogTimer = null;
-    }
-    this.backlog = [];
-    this.given = 0;
-  }
-
-  /** The inner store is to have these model quads, in the background. */
-  private giveLater(quads: Quad[]): void {
-    this.backlog = this.behind ? this.backlog.slice(this.given).concat(quads) : quads;
-    this.given = 0;
-    this.scheduleGiving();
-  }
-
-  private scheduleGiving(): void {
-    if (this.backlogTimer || !this.behind) return;
-    this.backlogTimer = setTimeout(() => {
-      this.backlogTimer = null;
-      this.give(SLICE_MS);
-      this.scheduleGiving();
-    }, 0);
-  }
-
-  /** Give the inner store backlogged quads the model still has, for about `budgetMs`. */
-  private give(budgetMs: number): void {
-    const started = now();
-    while (this.behind) {
-      const end = Math.min(this.backlog.length, this.given + STEP);
-      const step: Quad[] = [];
-      for (let i = this.given; i < end; i++) if (this.model.has(this.backlog[i] as never)) step.push(this.backlog[i]);
-      this.given = end;
-      this.giveStep(step);
-      if (now() - started >= budgetMs) break;
-    }
-    if (!this.behind) {
-      this.backlog = [];
-      this.given = 0;
-    }
-  }
-
-  /** Finish a large checked write in one native insertion, keeping the model copy and its order. */
-  private giveAsTriples(): boolean {
-    if (!this.inner.load || this.backlog.length - this.given < IN_BACKGROUND_FROM) return false;
-    const quads = this.backlog.slice(this.given).filter(quad => this.model.has(quad as never));
-    if (quads.some(({ subject, object }) => !canLoadAsTriples(subject) || !canLoadAsTriples(object))) return false;
+  /**
+   * Model quads into the inner store in one native load of N-Triples — 26 times faster than quad by quad, and a
+   * third less WebAssembly memory (KD-28). Whether it took them: a failure, even part-way, is for the quad path.
+   */
+  private giveNatively(quads: Quad[]): boolean {
+    if (quads.length === 0) return true;
+    if (!this.inner.load || quads.length < LARGE_WRITE) return false;
     try {
-      const writer = new Writer({ format: 'N-Triples' });
-      this.inner.load(writer.quadsToString(quads as never), { format: 'application/n-triples' });
+      this.inner.load(nTriples(quads), { format: 'application/n-triples' });
+      return true;
     } catch {
-      // Replay through giveStep on a native-load failure. Inserting an already loaded statement is safe.
       return false;
     }
-    this.dropBacklog();
-    return true;
   }
 
   /**
-   * Give the inner store one step of the backlog. Its terms were checked when
-   * added; should it refuse one even so, that quad leaves the model — said, and
-   * told to listeners as a removal — rather than the copy and the store differ.
+   * Model quads into the inner store one step at a time. Their terms were
+   * checked when added; should it refuse one even so, that quad leaves the
+   * model — said, and told to listeners as a removal — rather than the copy and
+   * the store differ.
    */
-  private giveStep(step: Quad[]): void {
-    try {
-      this.inner.addQuads(step);
-      return;
-    } catch {
-      // One at a time, to find the one refused.
-    }
+  private giveOneByOne(quads: Quad[]): void {
     const refused: Quad[] = [];
-    for (const q of step) {
+    for (let at = 0; at < quads.length; at += 1000) {
+      const step = quads.slice(at, at + 1000);
       try {
-        this.inner.addQuads([q]);
-      } catch (err) {
-        console.warn('[la-gram] The store refused a quad of the model', err);
-        if (this.model.removeQuad(q as never)) refused.push(q);
+        this.inner.addQuads(step);
+        continue;
+      } catch {
+        // One at a time, to find the one refused.
+      }
+      for (const q of step) {
+        try {
+          this.inner.addQuads([q]);
+        } catch (err) {
+          console.warn('[la-gram] The store refused a quad of the model', err);
+          if (this.model.removeQuad(q as never)) refused.push(q);
+        }
       }
     }
     this.track([], refused);

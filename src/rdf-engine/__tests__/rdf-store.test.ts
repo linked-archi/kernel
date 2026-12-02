@@ -424,7 +424,7 @@ describe('the copy of the model graph', () => {
   });
 });
 
-describe('a large addition, given to the inner store in the background (Task 22)', () => {
+describe('the model given to the inner store when SPARQL asks (Task 22, KD-28)', () => {
   const DG = DataFactory.defaultGraph() as unknown as NamedNode;
   const P = 'https://ex.org/p';
   const many = (n: number) => Array.from({ length: n }, (_, i) => makeQuad(`https://ex.org/s${i}`, P, `https://ex.org/o${i % 7}`));
@@ -437,11 +437,9 @@ describe('a large addition, given to the inner store in the background (Task 22)
     store.load('<https://ex.org/s1> <https://ex.org/meta> <https://ex.org/M> .', { format: 'application/n-triples', graph: 'https://ex.org/g' });
     return { inner, store };
   }
-  const settled = (store: { behind: boolean }) =>
-    new Promise<void>((resolve) => {
-      const wait = () => (store.behind ? setTimeout(wait, 5) : resolve());
-      wait();
-    });
+  const count = (r: { type: string; results?: Array<Record<string, { value: string } | undefined>> }) =>
+    r.type === 'bindings' ? Number(r.results?.[0]?.['n']?.value) : NaN;
+  const COUNT = 'SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }';
 
   it('records and reverses a batch larger than the JavaScript argument limit', async () => {
     const { store } = await stores();
@@ -478,11 +476,11 @@ describe('a large addition, given to the inner store in the background (Task 22)
     }
   });
 
-  it('is read whole at once — the model, and every graph — while the inner store gets it after', async () => {
+  it('is read whole at once — the model, and every graph — while the inner store has none of it until SPARQL asks', async () => {
     const { inner, store } = await stores();
     store.addQuads(many(12000));
     expect(store.behind).toBe(true);
-    expect(inner.getQuads(null, null, null, DG).length).toBeLessThan(12000);
+    expect(inner.getQuads(null, null, null, DG)).toHaveLength(0);
     expect(store.getQuads(null, null, null, DG)).toHaveLength(12000);
     expect(keys(store.getQuads(nn('https://ex.org/s1')))).toEqual([
       'https://ex.org/s1 https://ex.org/meta https://ex.org/M https://ex.org/g',
@@ -490,21 +488,26 @@ describe('a large addition, given to the inner store in the background (Task 22)
     ]);
     expect(store.getQuads(null, nn(P), nn('https://ex.org/o3'))).toHaveLength(Math.ceil((12000 - 3) / 7));
     expect(store.getQuads(null, null, null, nn('https://ex.org/g'))).toHaveLength(1);
-    await settled(store);
+    expect(count(store.query(COUNT))).toBe(12000);
+    expect(store.behind).toBe(false);
     expect(inner.getQuads(null, null, null, DG)).toHaveLength(12000);
     expect(keys(store.getQuads(nn('https://ex.org/s1')))).toHaveLength(2);
   });
 
-  it('is all there for SPARQL, an update, the size; not waited for by a metamodel question', async () => {
+  it('is all there for SPARQL, an update, the size; not given for a metamodel question', async () => {
     const { store } = await stores();
     store.addQuads(many(6000));
-    const count = (r: ReturnType<typeof store.query>) => (r.type === 'bindings' ? Number(r.results[0]?.['n']?.value) : NaN);
-    expect(count(store.queryMetamodels('SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }'))).toBeLessThan(6000);
+    expect(count(store.queryMetamodels(COUNT))).toBe(0);
     expect(store.behind).toBe(true);
-    expect(count(store.query('SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }'))).toBe(6000);
+    expect(count(store.query(COUNT))).toBe(6000);
     expect(store.behind).toBe(false);
     store.addQuads(many(6000).map((q, i) => makeQuad(`https://ex.org/t${i}`, P, q.object.value)));
+    expect(store.behind).toBe(true);
     expect(store.size()).toBe(12001);
+    store.addQuads([makeQuad('https://ex.org/u', P, 'https://ex.org/v')]);
+    store.update('INSERT DATA { <https://ex.org/w> <https://ex.org/p> <https://ex.org/v> }');
+    expect(store.modelSize()).toBe(12002);
+    expect(count(store.query(COUNT))).toBe(12002);
   });
 
   it('what is removed before it reaches the inner store never does; what is added again does', async () => {
@@ -513,7 +516,7 @@ describe('a large addition, given to the inner store in the background (Task 22)
     store.addQuads(quads);
     store.removeQuads([quads[7000], quads[7001]]);
     store.addQuads([quads[7001]]);
-    await settled(store);
+    store.giveAll();
     expect(inner.has(quads[7000])).toBe(false);
     expect(inner.has(quads[7001])).toBe(true);
     expect(keys(inner.getQuads(null, null, null, DG))).toEqual(keys(store.getQuads(null, null, null, DG)));
@@ -554,16 +557,18 @@ describe('a large addition, given to the inner store in the background (Task 22)
     }
   });
 
-  it('keeps blank node identities by finishing their pending write through the quad path', async () => {
+  it('keeps blank node identities: their quads by the quad path, the rest in one native load', async () => {
     const { inner, store } = await stores();
     try {
       const blank = quad(DataFactory.blankNode('stable'), nn(P), literal('Kept')) as unknown as Quad;
       store.addQuads([...many(6000), blank]);
       const load = vi.spyOn(inner, 'load');
       store.giveAll();
-      expect(load).not.toHaveBeenCalled();
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(load.mock.calls[0][0]).not.toContain('Kept');
       expect(store.behind).toBe(false);
       expect(inner.has(blank)).toBe(true);
+      expect(inner.getQuads(null, null, null, DG)).toHaveLength(6001);
     } finally {
       store.dispose();
     }
@@ -603,8 +608,90 @@ describe('a large addition, given to the inner store in the background (Task 22)
     expect(store.getQuads(null, null, null, nn('https://ex.org/g'))).toHaveLength(1);
     const second = many(6000).map((q, i) => makeQuad(`https://ex.org/n${i}`, P, q.object.value));
     store.addQuads(second);
-    await settled(store);
+    store.giveAll();
     expect(inner.getQuads(null, null, null, DG)).toHaveLength(6000);
+  });
+
+  it('a small write once the inner store holds the model reaches both; a large one leaves it behind', async () => {
+    const { inner, store } = await stores();
+    store.addQuads(many(6000));
+    store.giveAll();
+    const one = makeQuad('https://ex.org/x', P, 'https://ex.org/y');
+    store.addQuads([one]);
+    expect(store.behind).toBe(false);
+    expect(inner.has(one)).toBe(true);
+    store.removeQuads([one]);
+    expect(inner.has(one)).toBe(false);
+    const adds = vi.spyOn(inner, 'addQuads');
+    store.addQuads(many(6000).map((q, i) => makeQuad(`https://ex.org/u${i}`, P, q.object.value)));
+    expect(adds).not.toHaveBeenCalled();
+    expect(store.behind).toBe(true);
+    // A large removal, too, leaves it to the next query.
+    store.removeQuads(many(6000));
+    expect(count(store.query(COUNT))).toBe(6000);
+    expect(keys(inner.getQuads(null, null, null, DG))).toEqual(keys(store.getQuads(null, null, null, DG)));
+  });
+
+  it('a model written in many small steps in bulk reaches the copy alone, then the inner store in one native load', async () => {
+    const { inner, store } = await stores();
+    const adds = vi.spyOn(inner, 'addQuads');
+    const removes = vi.spyOn(inner, 'removeQuads');
+    const load = vi.spyOn(inner, 'load');
+    const told: Array<[number, number]> = [];
+    store.subscribe((change) => told.push([change.added.length, change.removed.length]));
+    const quads = many(6000);
+    store.batch(() => store.inBulk(() => {
+      for (const q of quads) store.addQuads([q]);
+      store.removeQuads([quads[0]]);
+    }));
+    expect([adds.mock.calls.length, removes.mock.calls.length, load.mock.calls.length]).toEqual([0, 0, 0]);
+    // One change, as a batch tells it.
+    expect(told).toEqual([[6000, 1]]);
+    expect(store.behind).toBe(true);
+    // Read as ever: the model, and every graph.
+    expect(store.getQuads(null, nn(P), null)).toHaveLength(5999);
+    expect(store.getQuads(nn('https://ex.org/s1'))).toHaveLength(2);
+    expect(count(store.query(COUNT))).toBe(5999);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(adds).not.toHaveBeenCalled();
+    expect(inner.has(quads[0])).toBe(false);
+  });
+
+  it('in bulk, a model removed whole and written again reaches the inner store only when SPARQL asks', async () => {
+    const { inner, store } = await stores();
+    store.addQuads([makeQuad('https://ex.org/a', P, 'https://ex.org/b')]);
+    const adds = vi.spyOn(inner, 'addQuads');
+    store.inBulk(() => {
+      store.removeQuads(store.getQuads(null, null, null, DG));
+      for (const q of many(50)) store.addQuads([q]);
+    });
+    expect(adds).not.toHaveBeenCalled();
+    expect(store.behind).toBe(true);
+    expect(count(store.query(COUNT))).toBe(50);
+    expect(inner.has(makeQuad('https://ex.org/a', P, 'https://ex.org/b'))).toBe(false);
+  });
+
+  it('a term the inner store cannot hold is refused at once in bulk too', async () => {
+    const { store } = await stores();
+    store.inBulk(() => store.addQuads(many(10)));
+    const bad = quad(namedNode('not an IRI'), namedNode(P), namedNode('https://ex.org/o')) as unknown as Quad;
+    expect(() => store.addQuads([makeQuad('https://ex.org/k', P, 'https://ex.org/l'), bad])).toThrow();
+    expect(store.getQuads(null, null, null, DG)).toHaveLength(10);
+    expect(count(store.query(COUNT))).toBe(10);
+  });
+
+  it('the model questions are listed without giving the inner store the model', async () => {
+    const { listQuestions } = await import('../../model-manager/questions.js');
+    const { store } = await stores();
+    store.load(`
+      @prefix arch: <https://meta.linked.archi/core#> .
+      @prefix sh: <http://www.w3.org/ns/shacl#> .
+      @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+      <https://ex.org/q#Count> a arch:ModelQuestion ; skos:prefLabel "How many?"@en ;
+        sh:select "SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }" .`, { format: 'text/turtle', graph: 'https://ex.org/q' });
+    store.addQuads(many(6000));
+    expect(listQuestions(store).map((q) => q.iri)).toEqual(['https://ex.org/q#Count']);
+    expect(store.behind).toBe(true);
   });
 
   it('a term the inner store cannot hold is refused at once, and the model keeps none of the addition', async () => {

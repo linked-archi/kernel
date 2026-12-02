@@ -5,7 +5,7 @@
  */
 import { DataFactory, Parser } from 'n3';
 import type { Quad } from '@rdfjs/types';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { NAMESPACES } from '../namespaces.js';
 import { encodeQuads } from '../term-codec.js';
 import { ValidationEngine, type EngineSetup, type PlainReport } from '../validation-engine.js';
@@ -221,5 +221,69 @@ describe('after an edit, what it can change (KD-21)', () => {
       const { report, whole } = model.validate();
       expect(findings(report), `after step ${step}`).toEqual(findings(whole));
     }
+  });
+});
+
+describe('a large change applied as a reload, the Oxigraph copy built natively (KD-29)', () => {
+  /** The model, with something loud to find: an IRI-named concept and a blank-node one. */
+  function loudModel(): Quad[] {
+    const quads = model();
+    quads.push(t('c7', SKOS + 'prefLabel', literal('LOUD seven', 'en')));
+    const blank = DataFactory.blankNode('b');
+    quads.push(
+      quad(blank, namedNode(NAMESPACES.rdf + 'type'), x('Concept')) as unknown as Quad,
+      quad(blank, namedNode(SKOS + 'prefLabel'), literal('LOUD blank', 'en')) as unknown as Quad,
+      quad(blank, namedNode(ARCH + 'inModel'), x('M')) as unknown as Quad,
+    );
+    return quads;
+  }
+  const loud = (report: PlainReport) => report.results.filter((r) => r.message.startsWith('Loud: ')).map((r) => r.message).sort();
+
+  it('finds what loading the same model finds, and an edit after it is validated incrementally again', async () => {
+    const oxigraph = await import('oxigraph');
+    const Store = (oxigraph as unknown as { Store: { prototype: { add(): void } } }).Store;
+    const config = setup();
+    const opened = new ValidationEngine();
+    opened.setup(config);
+    opened.load([]);
+    opened.validate();
+    // Not followed quad by quad: built again, the blank node's three quads alone one by one.
+    const add = vi.spyOn(Store.prototype, 'add');
+    opened.apply(encodeQuads(loudModel()), []);
+    expect(add.mock.calls.length).toBe(3);
+    add.mockRestore();
+    const report = opened.validate();
+    expect(report.timing.nodes).toBe('all');
+
+    const loaded = new ValidationEngine();
+    loaded.setup(config);
+    loaded.load(encodeQuads(loudModel()));
+    expect(findings(report)).toEqual(findings(loaded.validate()));
+    expect(loud(report)).toEqual(['Loud: LOUD blank', 'Loud: LOUD seven']);
+
+    // An edit, after: only what it can change, and the Oxigraph copy followed.
+    opened.apply(encodeQuads([t('c8', SKOS + 'prefLabel', literal('LOUD eight', 'en'))]), []);
+    const edited = opened.validate();
+    expect(edited.timing.nodes).not.toBe('all');
+    expect(loud(edited)).toEqual(['Loud: LOUD blank', 'Loud: LOUD eight', 'Loud: LOUD seven']);
+    opened.dispose();
+    loaded.dispose();
+  });
+
+  it('builds the Oxigraph copy in one native load, a blank node by the quad path, and frees the copy it replaces', async () => {
+    const oxigraph = await import('oxigraph');
+    const Store = (oxigraph as unknown as { Store: { prototype: { load(): void; free?(): void } } }).Store;
+    const load = vi.spyOn(Store.prototype, 'load');
+    const engine = new ValidationEngine();
+    engine.setup(setup());
+    const free = Store.prototype.free ? vi.spyOn(Store.prototype, 'free' as never) : undefined;
+    engine.load(encodeQuads(loudModel()));
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(String(load.mock.calls[0]![0])).not.toContain('LOUD blank');
+    if (free) expect(free).toHaveBeenCalled();
+    expect(loud(engine.validate())).toEqual(['Loud: LOUD blank', 'Loud: LOUD seven']);
+    engine.dispose();
+    load.mockRestore();
+    free?.mockRestore();
   });
 });

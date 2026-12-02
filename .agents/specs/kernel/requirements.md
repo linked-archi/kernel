@@ -22,6 +22,13 @@ that I can open and edit it in either tool and lose nothing.
 5. Triples the kernel does not interpret are kept as they are, and saved again unchanged.
 6. Bulk writes preserve their effective added and removed quads in the batch notification, any active
    recording, and the provenance and undo paths, including when a write holds a large model.
+7. The model reaches the inner store (Oxigraph) when SPARQL asks for it: a query, an update, a bulk load into the
+   model, or the store's size (KD-28).
+   - Until then, every read gives what it gave before, and so do the diffs and the notifications. A write's terms
+     are refused as the inner store would refuse them, when it is made.
+   - A write made in bulk (`inBulk`), or of 5 000 quads or more, reaches the store's copy alone. A small write, once
+     the inner store holds the model, reaches both.
+   - Listing the model questions does not give the inner store the model.
 
 ### Requirement 2: Where it runs
 
@@ -166,6 +173,9 @@ that I can open and edit it in either tool and lose nothing.
    constraints' queries name. A triple by a predicate nothing reads — an edit's stamps on the model and on the edit's
    activity — is validated on its own subject and object, unless it brings its subject into the model or takes it
    out. A SPARQL-based constraint runs only for the nodes among its targets (KD-21).
+6. A change too large to validate incrementally, such as a model opened or imported, is applied as a reload, with the
+   same findings as loading that model (KD-29). The validation's Oxigraph copy is built in one native load, and the
+   copy it replaces is freed.
 
 ### Requirement 7: Files
 

@@ -92,6 +92,12 @@ npm run sync-assets  # refresh assets/ from meta.linked.archi (--check compares,
 npm run pack:check   # what the package would contain
 ```
 
+To try meta's unpublished assets, or a kernel change, in la-gram before publishing:
+- run `npm run sync-assets -- --meta <checkout>`, then `npm pack --ignore-scripts --pack-destination dist/npm`;
+- install the archive in la-gram with `npm install --no-save`.
+
+la-gram's `DEVELOPING.md`, *Trying a change before it is published*, has the whole sequence.
+
 ## Licence
 
 Apache License, Version 2.0 ([LICENSE](LICENSE)); the metamodel files keep the licences they state ([NOTICE](NOTICE)).

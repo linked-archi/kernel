@@ -62,7 +62,9 @@ export class InlineValidationService implements ValidationService {
 
   readonly busy = false;
 
-  dispose(): void {}
+  dispose(): void {
+    this.engine.dispose();
+  }
 }
 
 /** What the service needs of a worker: posting, and hearing back. */

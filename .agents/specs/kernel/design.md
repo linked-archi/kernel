@@ -526,3 +526,45 @@ folder that stand for each other. Decision confirmed on 2026-12-01.
 - **Why the kernel keeps paths, not images.** It never draws one; the consumer keeps the bytes and draws them (la-gram:
   as `data:` URLs).
 
+
+## KD-28 The inner store holds the model for SPARQL alone, given it when SPARQL asks (2026-12-02, KReq 1.7)
+`ObservableRdfStore` answers every read of the model from its n3 copy since Task 22, so Oxigraph's copy of the model
+serves only SPARQL over it. The store now gives Oxigraph the model when SPARQL asks:
+- **What asks:** `query`, an `update`, a bulk `load` into the default graph, or `size`.
+- **How it is given:** the default graph is cleared and the copy given in one native load of N-Triples
+  (`rdf-engine/native-load.ts`). A blank node, which a bulk load renames, and a directional literal go one by one.
+- **Writes until then:** a write of the model reaches the copy alone, its terms checked at once (`check`), while the
+  inner store is behind (`stale`), within an `inBulk` scope, or when it has 5 000 quads or more.
+- **Small writes after:** a small write once the inner store holds the model reaches both, as before, so that SPARQL
+  after an edit does not wait for the model again.
+- **Clearing:** removing the whole model clears the inner store's default graph, and the two agree again.
+- **Questions:** `listQuestions` reads the question sets through `queryMetamodels`.
+- **The background giving goes.**
+
+Decision confirmed on 2026-12-02.
+- **Why.** Measured on a 365 000-triple exchange import in Chrome: writing the model into Oxigraph quad by quad took 8
+  of the import's 12 s on the UI thread. A model opened had it given in background slices that cost the same time,
+  spread out. Oxigraph's copy (315 MiB of WebAssembly memory, which never shrinks) was made for SPARQL that most
+  sessions never run.
+- **The cost.** The first SPARQL query after a model is opened pays for the load: about 2 s for 527 000 triples.
+- **Why a write in bulk.** An import writes through the managers, a few quads at a time: 137 000 writes, each too
+  small to leave the inner store behind on its own.
+- **Why listing questions does not ask.** It ran on every metamodel load and gave the model to Oxigraph on opening a
+  file, for question sets that live in the metamodel graphs.
+
+## KD-29 A change past the incremental limit is a reload; the Oxigraph copy is built natively (2026-12-02, KReq 6.6)
+- **Apply as a reload.** `ValidationEngine.apply` takes a change larger than the incremental limit (`max(FULL_FLOOR,
+  size / FULL_SHARE)`) as a reload. A model opened or imported reaches the worker as one such change.
+  - It marks the whole model due, so nothing is noted of what changed.
+  - It updates the n3 copy and the references as ever.
+  - It builds the Oxigraph copy again at the end instead of following it quad by quad.
+- **Native build.** `rebuildSparqlData` builds that copy in one native load (KD-28's split) and frees the copy it
+  replaces. `ValidationEngine.dispose()` frees the engine's own.
+
+Decision confirmed on 2026-12-02.
+- **Why.** In Node, on 365 000 triples, the copy took 55 s and 570 MiB of WebAssembly memory quad by quad, against
+  2.1 s and 402 MiB in one load.
+- **Why the reload.** Past the limit everything is validated again anyway, and noting each changed triple for the
+  incremental walk filled four maps with half a million entries.
+- **Why free.** WebAssembly memory does not shrink, but memory freed in it is used again. A model opened again then
+  reuses the old copy's memory rather than growing past it.

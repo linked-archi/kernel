@@ -23,13 +23,16 @@
  *
  * The Oxigraph copy is made only when the shapes have SPARQL-based
  * constraints, and only where Oxigraph is ready (its WebAssembly loaded in the
- * worker): about 0.7 KB a quad (78 MB at 100 000 triples, measured in Node).
+ * worker): about 0.7 KB a quad (78 MB at 100 000 triples, measured in Node). It
+ * is built in one native load, and built again rather than followed for a
+ * change too large to validate incrementally — a model opened (KD-29).
  */
 import { DataFactory, Store as N3Store, termFromId, termToId } from 'n3';
 import * as oxigraph from 'oxigraph';
 import type { Quad, Term } from '@rdfjs/types';
 import { RdfShaclValidator } from './shacl-validator.js';
 import { isOxigraphReady, toOxQuad } from './rdf-store.js';
+import { nTriples, splitForNativeLoad } from './native-load.js';
 import { SparqlRunner, predicatesNamedBy, sparqlConstraintsOf, type ShapeTargets } from './sparql-constraints.js';
 import { REFERENCE_PREDICATES, missingReferences } from '../model-manager/missing-references.js';
 import { predicatesRead, shapesReach, type ShapesReach } from './shape-reach.js';
@@ -253,22 +256,45 @@ export class ValidationEngine {
     this.changed.all = true;
   }
 
-  /** Apply a change to the model. */
+  /**
+   * Apply a change to the model. One past the incremental limit — a model opened, or imported, is one — would have
+   * the whole model validated anyway, and is applied as a reload (KD-29): the copy and the references as ever, but
+   * nothing noted of what changed, and the Oxigraph copy built again at the end in one native load rather than
+   * followed quad by quad (55 s and 570 MiB for 365 000 triples, against 2.1 s and 402 MiB, in Node).
+   */
   apply(added: readonly EncodedQuad[], removed: readonly EncodedQuad[]): void {
-    for (const q of decodeQuads(removed)) {
-      const k = extraKey(q);
-      if (k !== undefined && this.extras.has(k)) this.alsoModel.delete(k);
-      else this.drop(q);
-      this.refer(q, -1);
-      this.touch(q);
+    const reload = added.length + removed.length > this.limit;
+    if (reload) {
+      this.changed.all = true;
+      this.rebuilding = true;
     }
-    for (const q of decodeQuads(added)) {
-      const k = extraKey(q);
-      if (k !== undefined && this.extras.has(k)) this.alsoModel.add(k);
-      else this.put(q);
-      this.refer(q, 1);
-      this.touch(q);
+    try {
+      for (const q of decodeQuads(removed)) {
+        const k = extraKey(q);
+        if (k !== undefined && this.extras.has(k)) this.alsoModel.delete(k);
+        else this.drop(q);
+        this.refer(q, -1);
+        this.touch(q);
+      }
+      for (const q of decodeQuads(added)) {
+        const k = extraKey(q);
+        if (k !== undefined && this.extras.has(k)) this.alsoModel.add(k);
+        else this.put(q);
+        this.refer(q, 1);
+        this.touch(q);
+      }
+    } finally {
+      if (reload) {
+        this.rebuilding = false;
+        this.rebuildSparqlData();
+      }
     }
+  }
+
+  /** Free the Oxigraph copy: WebAssembly memory is not collected with the engine. */
+  dispose(): void {
+    (this.sparqlData as { free?(): void } | undefined)?.free?.();
+    this.sparqlData = undefined;
   }
 
   /** How many quads the model has. */
@@ -590,31 +616,47 @@ export class ValidationEngine {
     return pick?.object.value;
   }
 
-  /** A quad into the data — and its Oxigraph copy. */
+  /** A quad into the data — and its Oxigraph copy, unless that is to be built again. */
   private put(q: Quad): void {
     this.data.addQuad(q as never);
-    this.sparqlData?.add(toOxQuad(q));
+    if (!this.rebuilding) this.sparqlData?.add(toOxQuad(q));
   }
 
-  /** A quad out of the data — and its Oxigraph copy. */
+  /** A quad out of the data — and its Oxigraph copy, unless that is to be built again. */
   private drop(q: Quad): void {
     this.data.removeQuad(q as never);
-    this.sparqlData?.delete(toOxQuad(q));
+    if (!this.rebuilding) this.sparqlData?.delete(toOxQuad(q));
   }
 
-  /** The Oxigraph copy made again from the data and the context — or none, without SPARQL-based constraints to run. */
+  /** A change being applied as a reload: the Oxigraph copy is built again after it. */
+  private rebuilding = false;
+
+  /**
+   * The Oxigraph copy made again from the data and the context — or none, without SPARQL-based constraints to run:
+   * in one native load of what N-Triples carries as it is, the rest one by one (KD-29). The copy it replaces is
+   * freed, so that its WebAssembly memory is used again rather than grown past.
+   */
   private rebuildSparqlData(): void {
-    if (!this.sparqlRunner) {
-      this.sparqlData = undefined;
-      return;
-    }
+    this.dispose();
+    if (!this.sparqlRunner) return;
     const store = new oxigraph.Store();
-    for (const q of this.data) store.add(toOxQuad(q as unknown as Quad));
-    const context = oxigraph.namedNode(CONTEXT_GRAPH);
-    for (const q of this.sparqlContext) {
-      const ox = toOxQuad(q);
-      store.add(oxigraph.quad(ox.subject, ox.predicate, ox.object, context));
-    }
+    const give = (quads: Iterable<Quad>, graph?: oxigraph.NamedNode) => {
+      const { native, oneByOne } = splitForNativeLoad(quads);
+      try {
+        if (native.length > 0) {
+          store.load(nTriples(native), { format: 'application/n-triples', no_transaction: true, ...(graph ? { to_graph_name: graph } : {}) });
+        }
+      } catch {
+        // Statements already loaded are added again harmlessly; one at a time, past the argument limit (KReq 1.6).
+        for (const q of native) oneByOne.push(q);
+      }
+      for (const q of oneByOne) {
+        const ox = toOxQuad(q);
+        store.add(graph ? oxigraph.quad(ox.subject, ox.predicate, ox.object, graph) : ox);
+      }
+    };
+    give(this.data as unknown as Iterable<Quad>);
+    give(this.sparqlContext, oxigraph.namedNode(CONTEXT_GRAPH));
     this.sparqlData = store;
   }
 }
