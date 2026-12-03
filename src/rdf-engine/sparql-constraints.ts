@@ -80,6 +80,10 @@ export interface SparqlSelect {
   select(query: string): Array<Map<string, Term>>;
 }
 
+function now(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now();
+}
+
 /** The SPARQL-based constraints of a shapes graph, and those that cannot be run. */
 export function sparqlConstraintsOf(shapes: readonly Quad[]): { constraints: SparqlConstraint[]; skipped: SkippedConstraint[] } {
   const bySubject = new Map<string, Quad[]>();
@@ -178,6 +182,13 @@ export class SparqlRunner {
     return this.failed;
   }
 
+  /** How long each constraint the last {@link run} ran took, in ms, in the order run (KD-30). */
+  get lastTimings(): ReadonlyArray<{ shape: string; ms: number }> {
+    return this.timings;
+  }
+
+  private timings: Array<{ shape: string; ms: number }> = [];
+
   /**
    * The results for every target of every constraint — or, given `focus`, for
    * those of them only. `isTarget`, when given, says which of them a
@@ -186,6 +197,7 @@ export class SparqlRunner {
    * a few nodes as for all — a `MINUS` is evaluated over the whole model.
    */
   run(focus?: readonly Term[], isTarget?: (targets: ShapeTargets, node: Term) => boolean): ValidationResult[] {
+    this.timings = [];
     if (focus && focus.length === 0) return [];
     const every = focus ? focus.map(termText).join(' ') : undefined;
     const results: ValidationResult[] = [];
@@ -200,11 +212,14 @@ export class SparqlRunner {
       }
       const query = withTargets(constraint.select, targetPattern(constraint.targets, values));
       let rows: Array<Map<string, Term>>;
+      const started = now();
       try {
         rows = this.store.select(query);
       } catch (err: unknown) {
         this.failed.set(key, err instanceof Error ? err.message : String(err));
         continue;
+      } finally {
+        this.timings.push({ shape: constraint.shape, ms: now() - started });
       }
       for (const row of rows) {
         const focusNode = row.get('this');

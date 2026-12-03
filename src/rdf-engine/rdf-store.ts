@@ -257,6 +257,9 @@ export function isOxigraphReady(): boolean {
 
 // ── OxigraphRdfStore ───────────────────────────────────────────────────
 
+/** Past this many terms remembered, `check` forgets them and starts again: a bound on what it keeps. */
+const ACCEPTED_LIMIT = 1_000_000;
+
 /**
  * RdfStore implementation backed by Oxigraph WASM.
  *
@@ -268,6 +271,8 @@ export function isOxigraphReady(): boolean {
  */
 export class OxigraphRdfStore implements RdfStore {
   private store: oxigraph.Store;
+  /** The terms `check` made, by IRI, `_:` and a blank node's label, or `@` and a language tag. */
+  private readonly accepted = new Set<string>();
 
   constructor() {
     this.store = new oxigraph.Store();
@@ -367,6 +372,9 @@ export class OxigraphRdfStore implements RdfStore {
    * Measured on the ArchiMate 3.2 relationship shapes (72 740 quads): 110 ms
    * here against 1.4 s through {@link addQuads}, whose cost is the per-quad term
    * conversion across the WASM boundary rather than the parse.
+   *
+   * Without a transaction (KD-31): in one, the metamodels took 25 s to load in
+   * the conformance test instead of 3 s.
    */
   load(data: string, options: { format: string; graph?: string; baseIri?: string }): number {
     const before = this.store.size;
@@ -386,10 +394,14 @@ export class OxigraphRdfStore implements RdfStore {
   /**
    * Throw as adding these quads would — an IRI that is not one, a language tag
    * or blank node label Oxigraph refuses, a term out of place — without adding
-   * them: each distinct term is made once with Oxigraph's own constructors.
+   * them: each distinct term is made once with Oxigraph's own constructors, and
+   * remembered, since a term Oxigraph accepted once it accepts always (KD-28).
+   * An exchange import checks 137 000 writes of a few quads each, mostly of the
+   * same terms: made again for each, they took 0.75 s of its time on the UI thread.
    */
   check(quads: Quad[]): void {
-    const made = new Set<string>();
+    if (this.accepted.size > ACCEPTED_LIMIT) this.accepted.clear();
+    const made = this.accepted;
     const make = (term: Term): void => {
       switch (term.termType) {
         case 'NamedNode':

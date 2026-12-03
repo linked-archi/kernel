@@ -1,7 +1,7 @@
 # Large models: memory and validation time
 
-Recorded 2026-12-02 on `perf-improvement`. B1, B2 and B5 done the same day, not yet released; B3 and B4 not
-started.
+Recorded 2026-12-02 on `perf-improvement`. B1–B5 done the same day; packed as `0.1.6` on 2026-12-03, not yet
+published.
 
 This is for la-gram's large-model work: the goal, what was measured, the requirements (LM-n) and the design are in
 la-gram's `.agents/tasks/large-model-footprint/`.
@@ -15,21 +15,34 @@ Part letters (B1–B5) are la-gram's `design.md`, part B.
 
 ## The budget first
 
-- [ ] B4: `scripts/bench-model.mjs --nesting <share>`, off by default. Its nodes are drawn inside container nodes with
-      `arch-vis:inNode`, as the converters write them. la-gram's copy of the script is kept identical.
-- [ ] B4: `src/rdf-engine/__tests__/bench-sparql-rules.test.ts`, in the `timing` project.
-  - It generates 300 000 triples with nesting, in 4.0 and in 3.2, and times each bundled SPARQL-based constraint alone.
-  - It fails over 10 s, longer on CI (LM-3).
-  - It is seen failing on the registry's `0.1.5` assets, on `NestedNodeShape`.
-  - On the 527 000-triple model, the slowest rules left (in Node) are under it:
-    `CapabilityWithoutBehaviorRealizationShape` 5.4 s, `OrphanedElementShape` 3.8 s,
-    `BusinessProcessOwnershipShape` and `RelationshipEndpointConformanceShape` 2.9 s.
+- [x] B4 (2026-12-02): `scripts/bench-model.mjs --nesting <share>`, off by default.
+  - That share of each view's other nodes is drawn inside a container node with `arch-vis:inNode`, as the converters
+    write it. The container is the view's first Location, made large enough to hold them.
+  - Without the option the script writes the same model, byte for byte.
+  - la-gram's copy of the script is identical. Its *bench-model.test* checks the nesting and that validation finds
+    the same with and without it.
+- [x] B4 (2026-12-02): `src/rdf-engine/__tests__/bench-sparql-rules.test.ts`, in the `timing` project.
+  - It generates 300 000 triples with `nesting: 0.5` (4 631 nested nodes), in 4.0 and in 3.2. It holds them as the
+    worker's Oxigraph copy does and times each bundled SPARQL-based constraint alone with `lastTimings`.
+  - It fails over 10 s (LM-3). Like the other timing tests it runs locally, not on CI (`kernel.yml`).
+  - On the registry's `0.1.5` assets it fails. In 4.0, `NestedNodeShape` takes 269 s and
+    `TechnologyServingBusinessDirectlyShape` 20 s. In 3.2, the `SinglePointOfFailureShape` of then crashes the
+    test's worker.
+  - Its first run found `TechnologyServingBusinessDirectlyShape` (4.0) at 20 s. meta rewrote it, synced here: 0.2 s.
+  - With the assets now, the 44 rules for 4.0 take 12 s together and the 46 for 3.2 take 15 s. The slowest is
+    `CapabilityWithoutBehaviorRealizationShape`, 4.9 s and 4.3 s.
+  - `npm test` takes 40 s with it, where it took 17 s.
 
 ## Validation
 
-- [ ] B3: `SparqlRunner` times each constraint. `PlainReport.timing.slowRules` gives those of 500 ms or more, slowest
-      first, and `fromPlainReport` keeps it (LM-4, KReq 6.7, KD-30) — *sparql-constraints.test,
-      validation-engine.test*.
+- [x] B3 (2026-12-02): `SparqlRunner` times each constraint, and `lastTimings` holds its last run's.
+      `PlainReport.timing.slowRules` gives those of 500 ms (`SLOW_RULE_MS`) or more, slowest first (LM-4, KReq 6.7,
+      KD-30).
+  - The worker posts the whole report, so `onTiming` receives it with the rest of the timing. `fromPlainReport`
+    carries no timing and needs no change.
+  - The tests: a constraint that fails is timed once, and a run times only its own constraints
+    (*sparql-constraints.test*); a rule at 600 ms is named, and none when all were quick
+    (*validation-engine.test*).
 - [x] B1 (2026-12-02): `rdf-engine/native-load.ts` (`canLoadAsTriples`, `splitForNativeLoad`, `nTriples`), used by
       the store and by `rebuildSparqlData`.
   - `rebuildSparqlData` loads natively, the rest one by one, and frees the store it replaces.
@@ -55,8 +68,19 @@ Part letters (B1–B5) are la-gram's `design.md`, part B.
   - *rdf-store.test*: rewritten, five new tests.
 - [x] B5: `listQuestions` reads the question sets through `queryMetamodels`. It ran at every metamodel load and gave
       Oxigraph the model on opening — *rdf-store.test*.
-- [ ] B5: `OxigraphRdfStore.check` remembers the terms it accepted. Not needed yet: the import's 5 s left on the UI
-      thread is not in `check`. Profile it before doing this.
+- [x] B5 (2026-12-02): `OxigraphRdfStore.check` remembers the terms it made, up to a million (KD-31). Profiled in
+      Chrome, `check` took 0.75 s of the large import's longest task, 5.5 s — *rdf-store-check.test*.
+- [x] Oxigraph 0.5.13, where it was 0.5.11 (2026-12-03, KD-31).
+  - The suite's run of *bench-sparql-rules.test* failed once with *memory access out of bounds* in
+    `ServingLayerDirectionShape`'s query, and once at the start of the 3.2 test.
+  - Its work, done again in one Node process (la-gram's `.agents/local/stress-oob.mjs`), ended in a segmentation fault
+    in four runs of nine on 0.5.11, within one to eleven rounds. The core dump: a store, in WebAssembly code, to
+    address 2.
+  - On 0.5.13: nine runs of eight rounds, 144 times the work, no fault; each round about a quarter faster.
+  - Loads in a transaction were tried first. On 0.5.11 they still crashed, and the conformance test's metamodels took
+    25 s to load instead of 3 s. They went back to `no_transaction`.
+  - la-gram and la-gram-git depend on `oxigraph` `^0.5.13` themselves: one copy with the kernel's, as in the
+    workspace's and the Studio's lockfiles.
 - [x] B5: a property test of random writes, bulk scopes and queries against a reference n3 store, with the same reads
       and the same model for SPARQL throughout — *observable-store.property.test*.
   - It fails on a store that never gives the model.
@@ -72,12 +96,18 @@ Part letters (B1–B5) are la-gram's `design.md`, part B.
       ../../../linked-archi-meta` updated `core/core-vis-shapes.ttl` and both principle-shapes files, nothing else.
       Packed into `dist/npm/` and installed in la-gram with `--no-save` (la-gram's `DEVELOPING.md` › *Trying a change
       before it is published*).
-- [ ] Once meta publishes them, `npm run sync-assets -- --check` against the site shows the same bytes. B4's test then
-      passes.
-- [x] `npm run typecheck` and `npm test`: 968 tests across 64 files (2026-12-02).
+- [x] B4's audit: `archimate4/archimate4-principle-shapes.ttl` synced again from meta's working copy, with
+      `TechnologyServingBusinessDirectlyShape` rewritten (2026-12-02).
+- [ ] Once meta publishes them, `npm run sync-assets -- --check` against the site shows the same bytes. On
+      2026-12-03, 270 of 272 were the same. `archimate4/archimate4-principle-shapes.ttl` differs by the rewrite,
+      which meta has not yet published. `catalog.ttl` is the site's of 2026-12-02 there and of 2026-11-20 here, as
+      in `0.1.5`.
+- [x] `npm run typecheck` and `npm test`: 972 tests across 65 files, twice (2026-12-02, with B3 and B4); 973 across
+      66, three times (2026-12-03, with Oxigraph 0.5.13 and the terms remembered).
 - [x] Specs:
-  - KReq 1.7 and 6.6, KD-28 and KD-29;
+  - KReq 1.7, 6.6, 6.7 and 1.8, KD-28 to KD-31;
   - the change log entry in `specs/kernel/tasks.md`.
-  - KReq 6.7 and KD-30 come with B3.
-- [ ] `0.1.6` released. la-gram, the workspace and Metamodel Studio install the same archive with their lockfiles and
-      run their checks.
+- [x] `0.1.6` packed (2026-12-03): SHA-256 `0c59559ab5f19dcdc63953ae23cbc12eddb7458d819216c4e2dae1fa276e893f`, the
+      same twice. la-gram, the workspace and Metamodel Studio install that archive with their lockfiles, and their
+      checks pass (`specs/kernel/tasks.md`).
+- [ ] `0.1.6` published (`RELEASING.md`), and installed clean from the registry in the three.

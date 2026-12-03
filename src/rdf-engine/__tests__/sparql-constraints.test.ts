@@ -163,4 +163,28 @@ describe('SPARQL-based constraints', () => {
     expect(runner.run()).toEqual([]);
     expect([...runner.failures.values()]).toEqual([]);
   });
+
+  it('times each constraint it runs, the last run only, one that fails too (KD-30)', () => {
+    const X = 'https://example.org/shapes#';
+    const constraints = sparqlConstraintsOf(parse(`
+      @prefix sh: <http://www.w3.org/ns/shacl#> .
+      <${X}A> a sh:NodeShape ; sh:targetClass <${X}T> ; sh:sparql [ sh:select "SELECT $this WHERE { $this <${X}p> ?o }" ] .
+      <${X}B> a sh:NodeShape ; sh:targetClass <${X}T> ; sh:sparql [ sh:select "SELECT $this WHERE { $this <${X}q> ?o }" ] .
+    `)).constraints;
+    let calls = 0;
+    const runner = new SparqlRunner(constraints, {
+      select: (query) => {
+        calls++;
+        if (query.includes(`<${X}q>`)) throw new Error('refused');
+        return [];
+      },
+    });
+    runner.run();
+    expect(runner.lastTimings.map((t) => t.shape)).toEqual([X + 'A', X + 'B']);
+    expect(runner.lastTimings.every((t) => t.ms >= 0)).toBe(true);
+    // A constraint that failed is not run again, nor timed.
+    runner.run();
+    expect(calls).toBe(3);
+    expect(runner.lastTimings.map((t) => t.shape)).toEqual([X + 'A']);
+  });
 });

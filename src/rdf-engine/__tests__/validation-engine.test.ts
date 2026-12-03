@@ -287,3 +287,24 @@ describe('a large change applied as a reload, the Oxigraph copy built natively (
     free?.mockRestore();
   });
 });
+
+describe('slow SPARQL-based rules named in the report (KD-30)', () => {
+  it('those that took 500 ms or more, by shape, slowest first; none when all were quick', () => {
+    const engine = new ValidationEngine();
+    engine.setup(setup());
+    engine.load(encodeQuads(model()));
+    expect(engine.validate().timing.slowRules).toBeUndefined();
+
+    // Each reading of the clock 600 ms after the last: every rule took 600 ms.
+    let clock = 0;
+    const now = vi.spyOn(performance, 'now').mockImplementation(() => (clock += 600));
+    try {
+      engine.apply(encodeQuads([t('c1', SKOS + 'prefLabel', literal('LOUD one', 'en'))]), []);
+      const timing = engine.validate().timing;
+      expect(timing.slowRules).toEqual([{ shape: X + 'LoudShape', ms: 600 }]);
+    } finally {
+      now.mockRestore();
+      engine.dispose();
+    }
+  });
+});

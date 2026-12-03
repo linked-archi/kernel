@@ -10,8 +10,9 @@ For la-gram's large models (its `.agents/tasks/large-model-footprint/`):
 - a 527 000-triple model held the renderer at 4.8 GiB, with its findings 51 s after opening;
 - a 365 000-triple exchange import held the page for 12 s.
 
-Kept at `0.1.5`, still unpublished. The assets are synced from meta's working copy, for trying them in la-gram (that
-task's part A).
+Version `0.1.6`, packed on 2026-12-03, not yet published. The assets are synced from meta's working copy (that
+task's part A): core-vis-shapes and both principle-shapes files. The site serves the same bytes for all three but
+4.0's principle shapes, whose `TechnologyServingBusinessDirectlyShape` rewrite meta has not yet published.
 
 - [x] `ObservableRdfStore` gives the inner store the model when SPARQL asks, in one native load from its copy (KReq
   1.7, KD-28).
@@ -25,7 +26,23 @@ task's part A).
 - [x] `ValidationEngine.apply` applies a change past the incremental limit as a reload (KReq 6.6, KD-29).
   `rebuildSparqlData` builds the Oxigraph copy in one native load and frees the one it replaces; `dispose()` frees the
   engine's own — *validation-engine.test.ts*, two new.
-- [x] Typecheck and 968 tests across 64 files pass.
+- [x] `SparqlRunner` times each constraint it runs. `PlainReport.timing.slowRules` names those that took 500 ms or
+  more, slowest first, for la-gram's console note (KReq 6.7, KD-30) — *sparql-constraints.test.ts*,
+  *validation-engine.test.ts*, one new each.
+- [x] `scripts/bench-model.mjs --nesting <share>` draws that share of each view's other nodes inside a container node.
+  la-gram's copy is the same file.
+- [x] *bench-sparql-rules.test.ts*, in the `timing` project: each bundled SPARQL-based rule under 10 s on 300 000
+  generated triples with nesting, in 4.0 and 3.2 (la-gram's LM-3).
+  - It fails on `0.1.5`'s assets.
+  - It found ArchiMate 4.0's `TechnologyServingBusinessDirectlyShape` at 20 s. meta rewrote it, and the file is
+    synced again: 0.2 s.
+- [x] Oxigraph 0.5.13, where it was 0.5.11, and the terms `check` made remembered (KReq 1.8, KD-31; 2026-12-03).
+  - 0.5.11 corrupted its memory now and then under heavy use: segmentation faults in Node, a crashed renderer in
+    Chrome. The same work ran clean on 0.5.13, and its rules run about a quarter faster.
+  - Loads in a transaction were tried first, and did not help; they made the metamodels' loading eight times slower.
+  - The terms took 0.75 s of a large import's time on the UI thread — *rdf-store-check.test.ts*, which fails without
+    the change.
+- [x] Typecheck and the tests across 66 files pass. `npm test` takes 40 s, where it took 17 s.
 - [x] Installed in la-gram for the trial: typecheck, 2 360 unit tests, and 111 of 113 browser tests pass. The two
   failures are a narrow-window timing flake that passes alone, and the Git conflict test, which fails the same on the
   registry's `0.1.5`.
@@ -33,7 +50,19 @@ task's part A).
   - the 527 000-triple TriG opened: renderer peak 4.8 → 3.4–3.7 GiB, findings 51 → 27 s with part A's rules, the UI
     held at most 2.1 s;
   - the 365 000-triple exchange import: the UI held 12 → 5 s, findings 43 → 27 s.
-- [ ] Released, with la-gram's and the workspace's lockfiles.
+- [x] Packed as `0.1.6` (2026-12-03): SHA-256 `0c59559ab5f19dcdc63953ae23cbc12eddb7458d819216c4e2dae1fa276e893f`,
+  the same twice; integrity
+  `sha512-Ngge8uKFOjVOdhkn6dFenGGVU0AnXfA2RYD69WMcY1jADt1/qo6vbCQlHbBcAGM+B6qn5EXnRXKqavMUuHgJQA==`. Against the
+  registry's `0.1.5`, the three rule files differ among the assets.
+- [x] Installed with their lockfiles, which name that integrity (2026-12-03):
+  - la-gram pins it exactly, with its packages' peers, and the registry's archive: typecheck, 2 371 unit tests, the
+    build, 110 of 111 browser tests (the Git conflict test fails as on `0.1.5`) and *electron.spec*'s three;
+  - the workspace from `vendor/`, with la-gram's preview and session packed on it: 103 unit tests, 29 host checks,
+    and the interoperability checks but the two Studio extension cases, which need external fields the Studio's
+    `v0.1.0` does not write;
+  - Metamodel Studio, its fixtures refreshed from it: 43 Node tests, 13 Python tests, 31 kernel checks and 18 page
+    checks.
+- [ ] Published (`RELEASING.md`), and installed clean from the registry in the three.
 
 ## A metamodel uploaded as several files or a folder — 2026-12-01
 

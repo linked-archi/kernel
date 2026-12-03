@@ -568,3 +568,34 @@ Decision confirmed on 2026-12-02.
   incremental walk filled four maps with half a million entries.
 - **Why free.** WebAssembly memory does not shrink, but memory freed in it is used again. A model opened again then
   reuses the old copy's memory rather than growing past it.
+
+## KD-30 The slow SPARQL-based rules are named in the timing (2026-12-02, KReq 6.7)
+- **Timed.** `SparqlRunner` times each constraint it runs. `lastTimings` holds those of its last `run`, in the order
+  run, one that failed included. A constraint that failed is not run again, so it is not timed again.
+- **Reported.** `PlainReport.timing.slowRules` lists those that took `SLOW_RULE_MS` (500 ms) or more: the shape and
+  the time, rounded, slowest first. It is absent when none did. The worker's report carries it to `onTiming` with
+  the rest of the timing.
+
+Decision confirmed on 2026-12-02.
+- **Why.** On a 365 000-triple model, two published rules took 111 of a validation's 120 s, and the timing said only
+  "SPARQL-based rules 110 901 ms". Finding which took a profiler, then a script that ran each rule alone.
+- **Why a threshold.** A whole validation of an ArchiMate 3.2 model runs 46 SPARQL-based constraints. A note naming
+  each would hide the one that matters.
+
+## KD-31 Oxigraph 0.5.13; the terms checked once (2026-12-03, KReq 1.8)
+- **Oxigraph 0.5.13**, pinned, where it was 0.5.11.
+- **Terms remembered.** `OxigraphRdfStore.check` remembers the terms it made for the store's life: a term Oxigraph
+  accepted once, it accepts always. Past a million, it forgets them and starts again.
+- **Loads stay without a transaction** (`no_transaction`), as since the kernel began.
+
+Decision confirmed on 2026-12-03.
+- **Why 0.5.13.** Oxigraph 0.5.11 now and then corrupted its WebAssembly memory under heavy use. The work of the rule
+  budget test (*bench-sparql-rules.test.ts*: 300 000 triples, every rule, in 4.0 and 3.2), done again and again in one
+  Node process, ended in a segmentation fault or *memory access out of bounds* in four runs of nine. The core dump
+  showed a store in WebAssembly code to address 2. The suite's own run of that test failed once with *memory access
+  out of bounds*, and a Chrome renderer crashed (`SIGSEGV`) once in fourteen opens of the generated model. On 0.5.13
+  the same work ran 144 times without a fault, and the rules take about a quarter less time.
+- **Why not a transaction.** Loading in one was tried first, against the crashes. It did not stop them on 0.5.11, and
+  the metamodels took 25 s to load in the conformance test instead of 3 s.
+- **Why remember terms.** An exchange import checks 137 000 writes of a few quads each, mostly of the same terms. Made
+  again for each write, they took 0.75 s of its time on the UI thread. The terms are strings the copy holds already.

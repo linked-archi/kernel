@@ -29,6 +29,9 @@ that I can open and edit it in either tool and lose nothing.
    - A write made in bulk (`inBulk`), or of 5 000 quads or more, reaches the store's copy alone. A small write, once
      the inner store holds the model, reaches both.
    - Listing the model questions does not give the inner store the model.
+8. The same work, done again and again in one process, does not fault the store: no segmentation fault and no
+   *memory access out of bounds* (Oxigraph 0.5.13, KD-31). A term Oxigraph accepted is not made again to check a later
+   write.
 
 ### Requirement 2: Where it runs
 
@@ -176,6 +179,8 @@ that I can open and edit it in either tool and lose nothing.
 6. A change too large to validate incrementally, such as a model opened or imported, is applied as a reload, with the
    same findings as loading that model (KD-29). The validation's Oxigraph copy is built in one native load, and the
    copy it replaces is freed.
+7. The timing a validation reports names each SPARQL-based constraint that took 500 ms or more, by its shape, slowest
+   first (KD-30).
 
 ### Requirement 7: Files
 

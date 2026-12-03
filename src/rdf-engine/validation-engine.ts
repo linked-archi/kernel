@@ -94,8 +94,22 @@ export interface PlainReport {
    * the references; and how many nodes were validated again — `all`, or after
    * an edit only those it can change.
    */
-  timing: { shacl: number; tables: number; sparql?: number; references?: number; nodes: number | 'all' };
+  timing: {
+    shacl: number;
+    tables: number;
+    sparql?: number;
+    references?: number;
+    nodes: number | 'all';
+    /** The SPARQL-based constraints that took {@link SLOW_RULE_MS} or more, by shape, slowest first (KD-30). */
+    slowRules?: Array<{ shape: string; ms: number }>;
+  };
 }
+
+/**
+ * A SPARQL-based constraint this slow, in ms, is named in the report's timing (KD-30): two published rules once took
+ * 111 of a validation's 120 s, and the report said only "SPARQL-based rules 110 901 ms".
+ */
+export const SLOW_RULE_MS = 500;
 
 /** After this many validations of what edits changed, the whole model is validated again. */
 const FULL_EVERY = 100;
@@ -337,7 +351,16 @@ export class ValidationEngine {
     const t4 = now();
     this.findings = { shacl: byFocus(shacl), tables: byFocus(byTables), sparql: byFocus(sparql), references: byFocus(references) };
     this.sinceWhole = 0;
-    return { shacl: Math.round(t1 - t0), tables: Math.round(t2 - t1), sparql: Math.round(t3 - t2), references: Math.round(t4 - t3), nodes: 'all' };
+    return { shacl: Math.round(t1 - t0), tables: Math.round(t2 - t1), sparql: Math.round(t3 - t2), references: Math.round(t4 - t3), nodes: 'all', ...this.slowRules() };
+  }
+
+  /** The SPARQL-based constraints of the last run that took {@link SLOW_RULE_MS} or more, slowest first — if any. */
+  private slowRules(): { slowRules?: Array<{ shape: string; ms: number }> } {
+    const slow = (this.sparqlRunner?.lastTimings ?? [])
+      .filter((t) => t.ms >= SLOW_RULE_MS)
+      .sort((a, b) => b.ms - a.ms)
+      .map((t) => ({ shape: t.shape, ms: Math.round(t.ms) }));
+    return slow.length > 0 ? { slowRules: slow } : {};
   }
 
   private validateNodes(nodes: Map<string, Term>, sparqlNodes?: Map<string, Term>): PlainReport['timing'] {
@@ -370,7 +393,7 @@ export class ValidationEngine {
     for (const [key, results] of byFocus(sparql)) findings.sparql.set(key, results);
     for (const [key, results] of byFocus(references)) findings.references.set(key, results);
     this.sinceWhole++;
-    return { shacl: Math.round(t1 - t0), tables: Math.round(t2 - t1), sparql: Math.round(t3 - t2), references: Math.round(t4 - t3), nodes: nodes.size };
+    return { shacl: Math.round(t1 - t0), tables: Math.round(t2 - t1), sparql: Math.round(t3 - t2), references: Math.round(t4 - t3), nodes: nodes.size, ...this.slowRules() };
   }
 
   /** The report from the findings kept — none about a resource the model only refers to. */

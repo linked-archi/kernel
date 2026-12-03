@@ -28,6 +28,9 @@ domain-based structure.'''@en ;
     dcterms:created               "2026-04-19"^^xsd:date ;
     skos:historyNote              '''2026-12-02: SinglePointOfFailureShape counts each service's providers, from the service — the
 same findings, without testing every node, device and system software of the model for each provider found.
+TechnologyServingBusinessDirectlyShape tests what makes the served element the business's in a FILTER EXISTS,
+once the element is bound, rather than joining a union of them: the same findings, in 0.2 s rather than 18 s
+on a model of 300 000 triples.
 2026-11-29: SinglePointOfFailureShape looks at technology — a service
 provided by one node, device or system software — and no longer at one application component realizing
 a service. RedundancyAvoidanceShape is removed: RedundantApplicationRealizingServiceShape adapts it for
@@ -396,20 +399,25 @@ notation's elements and, with ArchiMate 3.2 loaded too, does not report an eleme
                 $this a ?techType ;
                       am4:serves ?biz .
                 FILTER(?techType IN (am4:Node, am4:Device, am4:SystemSoftware))
-                {
-                    ?biz rdf:type/rdfs:subClassOf* am4:BusinessDomainElement .
-                } UNION {
-                    # A role a business actor fills.
-                    ?biz a am4:Role .
-                    ?actor a am4:BusinessActor ;
-                           am4:assignedTo ?biz .
-                } UNION {
-                    # A function a business actor performs, directly or through a role.
-                    ?biz rdf:type/rdfs:subClassOf* am4:Function .
-                    ?actor a am4:BusinessActor .
-                    { ?actor am4:assignedTo ?biz . }
-                    UNION
-                    { ?actor am4:assignedTo ?role . ?role a am4:Role ; am4:assignedTo ?biz . }
+                # What makes ?biz the business's, tested once ?biz is bound, from ?biz. Joined with the
+                # patterns above as a union instead, it took Oxigraph 18 s on a model of 300 000 triples,
+                # where each of its branches alone took under 0.1 s.
+                FILTER EXISTS {
+                    {
+                        ?biz rdf:type/rdfs:subClassOf* am4:BusinessDomainElement .
+                    } UNION {
+                        # A role a business actor fills.
+                        ?biz a am4:Role .
+                        ?actor am4:assignedTo ?biz ;
+                               a am4:BusinessActor .
+                    } UNION {
+                        # A function a business actor performs, directly or through a role.
+                        ?biz rdf:type/rdfs:subClassOf* am4:Function .
+                        { ?actor am4:assignedTo ?biz . }
+                        UNION
+                        { ?role am4:assignedTo ?biz ; a am4:Role . ?actor am4:assignedTo ?role . }
+                        ?actor a am4:BusinessActor .
+                    }
                 }
             }
         """ ;
