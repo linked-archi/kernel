@@ -98,16 +98,15 @@ Part letters (B1–B5) are la-gram's `design.md`, part B.
       before it is published*).
 - [x] B4's audit: `archimate4/archimate4-principle-shapes.ttl` synced again from meta's working copy, with
       `TechnologyServingBusinessDirectlyShape` rewritten (2026-12-02).
-- [ ] Once meta publishes them, `npm run sync-assets -- --check` against the site shows the same bytes. On
-      2026-12-03, 270 of 272 were the same. `archimate4/archimate4-principle-shapes.ttl` differs by the rewrite,
-      which meta has not yet published. `catalog.ttl` is the site's of 2026-12-02 there and of 2026-11-20 here, as
-      in `0.1.5`.
+- [x] Once meta publishes them, `npm run sync-assets -- --check` against the site shows the same bytes. On
+      2026-12-03, before, 270 of 272 were the same; after meta's publication and a sync, all 272.
 - [x] `npm run typecheck` and `npm test`: 972 tests across 65 files, twice (2026-12-02, with B3 and B4); 973 across
       66, three times (2026-12-03, with Oxigraph 0.5.13 and the terms remembered).
 - [x] Specs:
   - KReq 1.7, 6.6, 6.7 and 1.8, KD-28 to KD-31;
   - the change log entry in `specs/kernel/tasks.md`.
-- [x] `0.1.6` packed (2026-12-03): SHA-256 `0c59559ab5f19dcdc63953ae23cbc12eddb7458d819216c4e2dae1fa276e893f`, the
-      same twice. la-gram, the workspace and Metamodel Studio install that archive with their lockfiles, and their
-      checks pass (`specs/kernel/tasks.md`).
-- [ ] `0.1.6` published (`RELEASING.md`), and installed clean from the registry in the three.
+- [x] `0.1.6` packed here for trying it (2026-12-03): SHA-256
+      `0c59559ab5f19dcdc63953ae23cbc12eddb7458d819216c4e2dae1fa276e893f`. la-gram, the workspace and Metamodel Studio
+      install that archive with their lockfiles, and their checks pass (`specs/kernel/tasks.md`).
+- [x] Synced again from the site once meta published the rewrite: 272 of 272 the site's bytes (2026-12-03).
+- [ ] `0.1.6` released by the workflow (`RELEASING.md`, KD-32), and the three pinned to the registry's file.

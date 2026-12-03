@@ -599,3 +599,22 @@ Decision confirmed on 2026-12-03.
   the metamodels took 25 s to load in the conformance test instead of 3 s.
 - **Why remember terms.** An exchange import checks 137 000 writes of a few quads each, mostly of the same terms. Made
   again for each write, they took 0.75 s of its time on the UI thread. The terms are strings the copy holds already.
+
+## KD-32 Released by the workflow, staged by trusted publishing (2026-12-03, KReq 8.4)
+- **What.** A tag `v<version>`, `package.json`'s version, runs `kernel.yml` to its end: the checks, the package
+  packed once and tried installed, then `npm stage publish` of that file, with provenance, in the environment `npm`.
+- **Two approvals.** The environment's reviewer approves the run; a maintainer approves the staged version on npm,
+  with two-factor authentication.
+- **No secret.** npm takes the run's OIDC token for this repository, workflow and environment. The trusted publisher
+  may stage only: it can neither publish nor change a dist-tag.
+- **The consumers pin the registry's file**, after it is published: the integrity in their lockfiles is the
+  workflow's file's, which its run's summary gives.
+
+Decision confirmed on 2026-12-03.
+- **Why.** `0.1.5` was packed and published by hand, from a working copy: what npm had was whatever that copy held,
+  with no record of where it came from. From a tag, the file is built from a commit anyone can see, provenance says
+  which, and the same steps run each time. la-gram-git is released the same way (la-gram's `RELEASING.md`).
+- **Why stage.** A changed workflow or a stolen GitHub account cannot publish alone: what npm has published cannot be
+  taken back.
+- **Why pin after.** The file the workflow packs is the release. A file packed elsewhere, even from the same commit,
+  need not be the same bytes, so a lockfile names the registry's.

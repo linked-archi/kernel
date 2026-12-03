@@ -199,3 +199,6 @@ that I can open and edit it in either tool and lose nothing.
 2. Until K02, the public API is provisional (KD-5).
 3. The kernel speaks for no tool: the tool's identity in provenance, its build flags and its asset location come from
    the caller (K02).
+4. A version is released from its tag, `v<version>`, by the repository's workflow (KD-32): the file npm has is the one
+   the workflow packed and checked, with provenance, and public only once a maintainer approves it on npm. A
+   pre-release goes under the dist-tag `next`.

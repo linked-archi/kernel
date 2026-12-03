@@ -4,15 +4,28 @@
 
 ---
 
+## Released by the workflow — 2026-12-03
+
+From `0.1.6`, a tag `v<version>` releases the kernel, as la-gram's workflow releases la-gram-git (KReq 8.4, KD-32).
+
+- [x] `kernel.yml`: `version` (the tag is `v` and `package.json`'s version), `check`, `package` (packed once,
+  installed into an empty project, its version, `assets/` and `fixtures/` checked; its SHA-256 and integrity in the
+  run's summary) and, on a tag, `npm` (`npm stage publish … --provenance` by trusted publishing, in the
+  environment `npm`). The package job's script tried here on `0.1.6`; the workflow parses.
+- [x] `RELEASING.md`: the jobs, the one-time setup, each release, and how `0.1.5` was published by hand.
+- [ ] Once, by a maintainer: the environment `npm` (a required reviewer, the tags `v*`), the ruleset for the tags
+  `v*`, and the package's trusted publisher on npm (`linked-archi/kernel`, `kernel.yml`, `npm`).
+- [ ] `0.1.6`, its run's approval and npm's.
+
 ## Large models: the model in Oxigraph for SPARQL alone; the validation copy rebuilt — 2026-12-02
 
 For la-gram's large models (its `.agents/tasks/large-model-footprint/`):
 - a 527 000-triple model held the renderer at 4.8 GiB, with its findings 51 s after opening;
 - a 365 000-triple exchange import held the page for 12 s.
 
-Version `0.1.6`, packed on 2026-12-03, not yet published. The assets are synced from meta's working copy (that
-task's part A): core-vis-shapes and both principle-shapes files. The site serves the same bytes for all three but
-4.0's principle shapes, whose `TechnologyServingBusinessDirectlyShape` rewrite meta has not yet published.
+Version `0.1.6`, to be released by the workflow (`RELEASING.md`). The assets are synced from the site once meta
+published that task's part A and `TechnologyServingBusinessDirectlyShape`'s rewrite: all 272 the site's bytes
+(`sync-assets --check --online`, 2026-12-03), the catalogue and the questions among them.
 
 - [x] `ObservableRdfStore` gives the inner store the model when SPARQL asks, in one native load from its copy (KReq
   1.7, KD-28).
@@ -50,11 +63,10 @@ task's part A): core-vis-shapes and both principle-shapes files. The site serves
   - the 527 000-triple TriG opened: renderer peak 4.8 → 3.4–3.7 GiB, findings 51 → 27 s with part A's rules, the UI
     held at most 2.1 s;
   - the 365 000-triple exchange import: the UI held 12 → 5 s, findings 43 → 27 s.
-- [x] Packed as `0.1.6` (2026-12-03): SHA-256 `0c59559ab5f19dcdc63953ae23cbc12eddb7458d819216c4e2dae1fa276e893f`,
-  the same twice; integrity
-  `sha512-Ngge8uKFOjVOdhkn6dFenGGVU0AnXfA2RYD69WMcY1jADt1/qo6vbCQlHbBcAGM+B6qn5EXnRXKqavMUuHgJQA==`. Against the
-  registry's `0.1.5`, the three rule files differ among the assets.
-- [x] Installed with their lockfiles, which name that integrity (2026-12-03):
+- [x] Packed here as `0.1.6`, for trying it (2026-12-03): SHA-256
+  `0c59559ab5f19dcdc63953ae23cbc12eddb7458d819216c4e2dae1fa276e893f`, the same twice. Not the release: the assets
+  were synced again from the site after it, and the workflow packs the release.
+- [x] Installed with their lockfiles, which name that trial archive's integrity (2026-12-03):
   - la-gram pins it exactly, with its packages' peers, and the registry's archive: typecheck, 2 371 unit tests, the
     build, 110 of 111 browser tests (the Git conflict test fails as on `0.1.5`) and *electron.spec*'s three;
   - the workspace from `vendor/`, with la-gram's preview and session packed on it: 103 unit tests, 29 host checks,
@@ -62,7 +74,8 @@ task's part A): core-vis-shapes and both principle-shapes files. The site serves
     `v0.1.0` does not write;
   - Metamodel Studio, its fixtures refreshed from it: 43 Node tests, 13 Python tests, 31 kernel checks and 18 page
     checks.
-- [ ] Published (`RELEASING.md`), and installed clean from the registry in the three.
+- [ ] Released by the workflow (`RELEASING.md`): the tag `v0.1.6`, both approvals. Then the three name the
+  registry's integrity in their lockfiles, install clean and run their checks again.
 
 ## A metamodel uploaded as several files or a folder — 2026-12-01
 
