@@ -14,7 +14,7 @@
   dcterms:language <http://id.loc.gov/vocabulary/iso639-1/en>;
   dcterms:license <https://creativecommons.org/licenses/by/4.0/>;
   dcterms:issued "2024-06-01"^^xsd:date;
-  dcterms:modified "2026-11-20"^^xsd:date;
+  dcterms:modified "2026-12-02"^^xsd:date;
   dcterms:publisher <https://linked.archi>;
   foaf:homepage <https://meta.linked.archi/>;
   dcat:themeTaxonomy <https://meta.linked.archi/catalog#themes>;
@@ -28,32 +28,33 @@
     <https://meta.linked.archi/arch-decision/metamodel>, <https://meta.linked.archi/arch-decision/tax>,
     <https://meta.linked.archi/arch-processes>, <https://meta.linked.archi/arch-processes-shapes>,
     <https://meta.linked.archi/arch-processes/metamodel>, <https://meta.linked.archi/arch-processes/tax>,
-    <https://meta.linked.archi/archimate/framework>, <https://meta.linked.archi/archimate3/deliverable-templates>,
-    <https://meta.linked.archi/archimate3/derivation>, <https://meta.linked.archi/archimate3/element-shapes>,
-    <https://meta.linked.archi/archimate3/metamodel>, <https://meta.linked.archi/archimate3/notation>,
-    <https://meta.linked.archi/archimate3/onto>, <https://meta.linked.archi/archimate3/onto/3.0>,
-    <https://meta.linked.archi/archimate3/onto/3.1>, <https://meta.linked.archi/archimate3/presentation-contexts>,
-    <https://meta.linked.archi/archimate3/principle-shapes>, <https://meta.linked.archi/archimate3/questions>,
-    <https://meta.linked.archi/archimate3/reference-data>, <https://meta.linked.archi/archimate3/reference-models>,
-    <https://meta.linked.archi/archimate3/relationship-tables>, <https://meta.linked.archi/archimate3/shapes>,
-    <https://meta.linked.archi/archimate3/tax>, <https://meta.linked.archi/archimate3/tax/3.0>,
-    <https://meta.linked.archi/archimate3/tax/3.1>, <https://meta.linked.archi/archimate3/viewpoint-shapes>,
-    <https://meta.linked.archi/archimate3/viewpoints>, <https://meta.linked.archi/archimate4/deliverable-templates>,
-    <https://meta.linked.archi/archimate4/derivation>, <https://meta.linked.archi/archimate4/element-shapes>,
-    <https://meta.linked.archi/archimate4/metamodel>, <https://meta.linked.archi/archimate4/notation>,
-    <https://meta.linked.archi/archimate4/onto>, <https://meta.linked.archi/archimate4/presentation-contexts>,
-    <https://meta.linked.archi/archimate4/principle-shapes>, <https://meta.linked.archi/archimate4/questions>,
-    <https://meta.linked.archi/archimate4/reference-data>, <https://meta.linked.archi/archimate4/reference-models>,
-    <https://meta.linked.archi/archimate4/relationship-tables>, <https://meta.linked.archi/archimate4/shapes>,
-    <https://meta.linked.archi/archimate4/tax>, <https://meta.linked.archi/archimate4/viewpoint-shapes>,
-    <https://meta.linked.archi/archimate4/viewpoints>, <https://meta.linked.archi/atam/metamodel>,
-    <https://meta.linked.archi/atam/onto>, <https://meta.linked.archi/atam/shapes>, <https://meta.linked.archi/atam/tax>,
-    <https://meta.linked.archi/backstage/crossmappings>, <https://meta.linked.archi/backstage/deliverable-templates>,
-    <https://meta.linked.archi/backstage/metamodel>, <https://meta.linked.archi/backstage/notation>,
-    <https://meta.linked.archi/backstage/onto>, <https://meta.linked.archi/backstage/presentation-contexts>,
-    <https://meta.linked.archi/backstage/reference-data>, <https://meta.linked.archi/backstage/shapes>,
-    <https://meta.linked.archi/backstage/tax>, <https://meta.linked.archi/backstage/viewpoints>,
-    <https://meta.linked.archi/basic>, <https://meta.linked.archi/basic/metamodel>, <https://meta.linked.archi/basic/notation>,
+    <https://meta.linked.archi/archimate/crossmappings-3.2-4.0>, <https://meta.linked.archi/archimate/framework>,
+    <https://meta.linked.archi/archimate3/deliverable-templates>, <https://meta.linked.archi/archimate3/derivation>,
+    <https://meta.linked.archi/archimate3/element-shapes>, <https://meta.linked.archi/archimate3/metamodel>,
+    <https://meta.linked.archi/archimate3/notation>, <https://meta.linked.archi/archimate3/onto>,
+    <https://meta.linked.archi/archimate3/onto/3.0>, <https://meta.linked.archi/archimate3/onto/3.1>,
+    <https://meta.linked.archi/archimate3/presentation-contexts>, <https://meta.linked.archi/archimate3/principle-shapes>,
+    <https://meta.linked.archi/archimate3/questions>, <https://meta.linked.archi/archimate3/reference-data>,
+    <https://meta.linked.archi/archimate3/reference-models>, <https://meta.linked.archi/archimate3/relationship-tables>,
+    <https://meta.linked.archi/archimate3/shapes>, <https://meta.linked.archi/archimate3/tax>,
+    <https://meta.linked.archi/archimate3/tax/3.0>, <https://meta.linked.archi/archimate3/tax/3.1>,
+    <https://meta.linked.archi/archimate3/viewpoint-shapes>, <https://meta.linked.archi/archimate3/viewpoints>,
+    <https://meta.linked.archi/archimate4/deliverable-templates>, <https://meta.linked.archi/archimate4/derivation>,
+    <https://meta.linked.archi/archimate4/element-shapes>, <https://meta.linked.archi/archimate4/metamodel>,
+    <https://meta.linked.archi/archimate4/notation>, <https://meta.linked.archi/archimate4/onto>,
+    <https://meta.linked.archi/archimate4/presentation-contexts>, <https://meta.linked.archi/archimate4/principle-shapes>,
+    <https://meta.linked.archi/archimate4/questions>, <https://meta.linked.archi/archimate4/reference-data>,
+    <https://meta.linked.archi/archimate4/reference-models>, <https://meta.linked.archi/archimate4/relationship-tables>,
+    <https://meta.linked.archi/archimate4/shapes>, <https://meta.linked.archi/archimate4/tax>,
+    <https://meta.linked.archi/archimate4/viewpoint-shapes>, <https://meta.linked.archi/archimate4/viewpoints>,
+    <https://meta.linked.archi/atam/metamodel>, <https://meta.linked.archi/atam/onto>,
+    <https://meta.linked.archi/atam/shapes>, <https://meta.linked.archi/atam/tax>, <https://meta.linked.archi/backstage/crossmappings>,
+    <https://meta.linked.archi/backstage/deliverable-templates>, <https://meta.linked.archi/backstage/metamodel>,
+    <https://meta.linked.archi/backstage/notation>, <https://meta.linked.archi/backstage/onto>,
+    <https://meta.linked.archi/backstage/presentation-contexts>, <https://meta.linked.archi/backstage/reference-data>,
+    <https://meta.linked.archi/backstage/shapes>, <https://meta.linked.archi/backstage/tax>,
+    <https://meta.linked.archi/backstage/viewpoints>, <https://meta.linked.archi/basic>,
+    <https://meta.linked.archi/basic/metamodel>, <https://meta.linked.archi/basic/notation>,
     <https://meta.linked.archi/basic/notation-bubble>, <https://meta.linked.archi/basic/presentation-contexts>,
     <https://meta.linked.archi/basic/tax>, <https://meta.linked.archi/bmc/metamodel>,
     <https://meta.linked.archi/bmc/onto>, <https://meta.linked.archi/bpmn-lite/metamodel>,
@@ -74,11 +75,12 @@
     <https://meta.linked.archi/c4/structurizr>, <https://meta.linked.archi/c4/structurizr-shapes>,
     <https://meta.linked.archi/c4/tax>, <https://meta.linked.archi/c4/viewpoints>, <https://meta.linked.archi/cloud-services/onto>,
     <https://meta.linked.archi/cloud-services/tax>, <https://meta.linked.archi/core>,
-    <https://meta.linked.archi/core-deliverable-templates>, <https://meta.linked.archi/core-questions>,
-    <https://meta.linked.archi/core-shapes>, <https://meta.linked.archi/core-viewpoints>,
-    <https://meta.linked.archi/core-vis>, <https://meta.linked.archi/core-vis-shapes>,
-    <https://meta.linked.archi/dodaf/metamodel>, <https://meta.linked.archi/dodaf/onto>,
-    <https://meta.linked.archi/dodaf/shapes>, <https://meta.linked.archi/dodaf/tax>, <https://meta.linked.archi/dodaf/viewpoints>,
+    <https://meta.linked.archi/core-deliverable-templates>, <https://meta.linked.archi/core-notation>,
+    <https://meta.linked.archi/core-questions>, <https://meta.linked.archi/core-shapes>,
+    <https://meta.linked.archi/core-viewpoints>, <https://meta.linked.archi/core-vis>,
+    <https://meta.linked.archi/core-vis-shapes>, <https://meta.linked.archi/dodaf/metamodel>,
+    <https://meta.linked.archi/dodaf/onto>, <https://meta.linked.archi/dodaf/shapes>,
+    <https://meta.linked.archi/dodaf/tax>, <https://meta.linked.archi/dodaf/viewpoints>,
     <https://meta.linked.archi/ea-service/metamodel>, <https://meta.linked.archi/ea-service/onto>,
     <https://meta.linked.archi/ea-service/reference-data>, <https://meta.linked.archi/ea-service/shapes>,
     <https://meta.linked.archi/ea-service/tax>, <https://meta.linked.archi/eaonapage/deliverable-templates>,
@@ -95,35 +97,35 @@
     <https://meta.linked.archi/examples/cloudplatform/model/>, <https://meta.linked.archi/examples/cloudplatform/onto>,
     <https://meta.linked.archi/examples/cloudplatform/reference-data>, <https://meta.linked.archi/examples/cloudplatform/shapes>,
     <https://meta.linked.archi/examples/cloudplatform/tax>, <https://meta.linked.archi/examples/cloudplatform/viewpoints>,
-    <https://meta.linked.archi/examples/diagram/>, <https://meta.linked.archi/examples/labels/>,
-    <https://meta.linked.archi/examples/leanix-docs-example/>, <https://meta.linked.archi/examples/meridian/>,
-    <https://meta.linked.archi/examples/nordfreight/>, <https://meta.linked.archi/examples/payflow/>,
-    <https://meta.linked.archi/examples/uml/>, <https://meta.linked.archi/financial-architecture/metamodel>,
-    <https://meta.linked.archi/financial-architecture/onto>, <https://meta.linked.archi/financial-architecture/reference-data>,
-    <https://meta.linked.archi/financial-architecture/shapes>, <https://meta.linked.archi/financial-architecture/tax>,
-    <https://meta.linked.archi/iso12207>, <https://meta.linked.archi/iso15288>, <https://meta.linked.archi/iso25010>,
-    <https://meta.linked.archi/iso25011>, <https://meta.linked.archi/iso25012>, <https://meta.linked.archi/iso42010>,
-    <https://meta.linked.archi/iso42020>, <https://meta.linked.archi/leanix/crossmappings>,
-    <https://meta.linked.archi/leanix/deliverable-templates>, <https://meta.linked.archi/leanix/metamodel>,
-    <https://meta.linked.archi/leanix/notation>, <https://meta.linked.archi/leanix/onto>,
-    <https://meta.linked.archi/leanix/shapes>, <https://meta.linked.archi/leanix/tax>,
-    <https://meta.linked.archi/leanix/v3/metamodel>, <https://meta.linked.archi/leanix/v3/notation>,
-    <https://meta.linked.archi/leanix/v3/onto>, <https://meta.linked.archi/leanix/v3/tax>,
-    <https://meta.linked.archi/leanix/viewpoints>, <https://meta.linked.archi/ml-systems/metamodel>,
-    <https://meta.linked.archi/ml-systems/onto>, <https://meta.linked.archi/ml-systems/quality-attributes>,
-    <https://meta.linked.archi/ml-systems/shapes>, <https://meta.linked.archi/ml-systems/tax>,
-    <https://meta.linked.archi/platform-design>, <https://meta.linked.archi/quality-attributes>,
-    <https://meta.linked.archi/ref-arch>, <https://meta.linked.archi/ref-arch/metamodel>,
-    <https://meta.linked.archi/ref-arch/tax>, <https://meta.linked.archi/simple-example>,
-    <https://meta.linked.archi/tactics>, <https://meta.linked.archi/tactics/tax>, <https://meta.linked.archi/tech-radar/metamodel>,
-    <https://meta.linked.archi/tech-radar/onto>, <https://meta.linked.archi/tech-radar/shapes>,
-    <https://meta.linked.archi/tech-radar/tax>, <https://meta.linked.archi/time-framework/crossmappings>,
-    <https://meta.linked.archi/time-framework/derivation>, <https://meta.linked.archi/time-framework/metamodel>,
-    <https://meta.linked.archi/time-framework/onto>, <https://meta.linked.archi/time-framework/shapes>,
-    <https://meta.linked.archi/time-framework/tax>, <https://meta.linked.archi/togaf/crossmappings>,
-    <https://meta.linked.archi/togaf/deliverable-templates>, <https://meta.linked.archi/togaf/metamodel>,
-    <https://meta.linked.archi/togaf/onto>, <https://meta.linked.archi/togaf/shapes>,
-    <https://meta.linked.archi/togaf/tax>, <https://meta.linked.archi/togaf/viewpoints>,
+    <https://meta.linked.archi/examples/diagram-nesting/>, <https://meta.linked.archi/examples/diagram/>,
+    <https://meta.linked.archi/examples/labels/>, <https://meta.linked.archi/examples/leanix-docs-example/>,
+    <https://meta.linked.archi/examples/meridian/>, <https://meta.linked.archi/examples/nordfreight/>,
+    <https://meta.linked.archi/examples/payflow/>, <https://meta.linked.archi/examples/uml/>,
+    <https://meta.linked.archi/financial-architecture/metamodel>, <https://meta.linked.archi/financial-architecture/onto>,
+    <https://meta.linked.archi/financial-architecture/reference-data>, <https://meta.linked.archi/financial-architecture/shapes>,
+    <https://meta.linked.archi/financial-architecture/tax>, <https://meta.linked.archi/iso12207>,
+    <https://meta.linked.archi/iso15288>, <https://meta.linked.archi/iso25010>, <https://meta.linked.archi/iso25011>,
+    <https://meta.linked.archi/iso25012>, <https://meta.linked.archi/iso42010>, <https://meta.linked.archi/iso42020>,
+    <https://meta.linked.archi/leanix/crossmappings>, <https://meta.linked.archi/leanix/deliverable-templates>,
+    <https://meta.linked.archi/leanix/metamodel>, <https://meta.linked.archi/leanix/notation>,
+    <https://meta.linked.archi/leanix/onto>, <https://meta.linked.archi/leanix/shapes>,
+    <https://meta.linked.archi/leanix/tax>, <https://meta.linked.archi/leanix/v3/metamodel>,
+    <https://meta.linked.archi/leanix/v3/notation>, <https://meta.linked.archi/leanix/v3/onto>,
+    <https://meta.linked.archi/leanix/v3/tax>, <https://meta.linked.archi/leanix/viewpoints>,
+    <https://meta.linked.archi/ml-systems/metamodel>, <https://meta.linked.archi/ml-systems/onto>,
+    <https://meta.linked.archi/ml-systems/quality-attributes>, <https://meta.linked.archi/ml-systems/shapes>,
+    <https://meta.linked.archi/ml-systems/tax>, <https://meta.linked.archi/platform-design>,
+    <https://meta.linked.archi/quality-attributes>, <https://meta.linked.archi/ref-arch>,
+    <https://meta.linked.archi/ref-arch/metamodel>, <https://meta.linked.archi/ref-arch/tax>,
+    <https://meta.linked.archi/simple-example>, <https://meta.linked.archi/tactics>, <https://meta.linked.archi/tactics/tax>,
+    <https://meta.linked.archi/tech-radar/metamodel>, <https://meta.linked.archi/tech-radar/onto>,
+    <https://meta.linked.archi/tech-radar/shapes>, <https://meta.linked.archi/tech-radar/tax>,
+    <https://meta.linked.archi/time-framework/crossmappings>, <https://meta.linked.archi/time-framework/derivation>,
+    <https://meta.linked.archi/time-framework/metamodel>, <https://meta.linked.archi/time-framework/onto>,
+    <https://meta.linked.archi/time-framework/shapes>, <https://meta.linked.archi/time-framework/tax>,
+    <https://meta.linked.archi/togaf/crossmappings>, <https://meta.linked.archi/togaf/deliverable-templates>,
+    <https://meta.linked.archi/togaf/metamodel>, <https://meta.linked.archi/togaf/onto>,
+    <https://meta.linked.archi/togaf/shapes>, <https://meta.linked.archi/togaf/tax>, <https://meta.linked.archi/togaf/viewpoints>,
     <https://meta.linked.archi/togaf9/onto>, <https://meta.linked.archi/togaf9/tax>, <https://meta.linked.archi/uaf/crossmappings>,
     <https://meta.linked.archi/uaf/metamodel>, <https://meta.linked.archi/uaf/onto>, <https://meta.linked.archi/uaf/shapes>,
     <https://meta.linked.archi/uaf/tax>, <https://meta.linked.archi/uaf/viewpoints>, <https://meta.linked.archi/uml/metamodel>,
@@ -607,8 +609,8 @@ iterative decision processes."""@en;
   dcterms:conformsTo owl:Ontology;
   vann:preferredNamespaceUri "https://meta.linked.archi/arch-decision#";
   vann:preferredNamespacePrefix "ad";
-  owl:versionInfo "0.0.9";
-  dcterms:modified "2026-11-17"^^xsd:date;
+  owl:versionInfo "0.0.10";
+  dcterms:modified "2026-11-22"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -847,6 +849,57 @@ process is modelled next to the architecture it governs."""@en;
       dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
     ] .
 
+<https://meta.linked.archi/archimate/crossmappings-3.2-4.0> a dcat:Dataset;
+  dcterms:title "Linked.Archi ArchiMate 3.2 to 4.0 Version Mappings"@en;
+  dcterms:description """Type-level SKOS mappings from ArchiMate 3.2 (am:) to ArchiMate 4.0 (am4:).
+
+The two versions live in separate namespaces because the 3.2 to 4.0 transition
+breaks the metamodel (see owl:priorVersion on archimate4-onto). These mappings let
+a query written against one version reach models written in the other, and they
+show migration tooling where each 3.2 type goes.
+
+Predicate policy:
+  - skos:exactMatch: concept carried over unchanged in name and scope.
+  - skos:closeMatch: same idea with shifted edges (layer to domain, Path moved to
+    the Common Domain, Collaboration made generic).
+  - skos:broadMatch: per-layer 3.2 concept folded into a generic 4.0 concept
+    (for example BusinessProcess to Process); the 3.2 side is narrower.
+  - skos:relatedMatch: 3.2 concept removed in 4.0 whose migration target differs
+    in kind (Interaction, Gap, Representation).
+
+When migrating a broadMatch, the lost layer information should be kept as
+domain-specific assignment or a specialization; it is not recoverable from the
+mapping alone. Sources: ArchiMate 3.2 vs 4 guide, sections 5 and 6.
+
+Editorial, not normative: The Open Group publishes no machine-readable mapping."""@en;
+  dcterms:conformsTo owl:Ontology;
+  vann:preferredNamespaceUri "https://meta.linked.archi/archimate/crossmappings-3.2-4.0#";
+  vann:preferredNamespacePrefix "amxm";
+  owl:versionInfo "0.1.0";
+  dcterms:modified "2026-12-01"^^xsd:date;
+  dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
+  dcterms:creator [ a foaf:Person;
+      foaf:name "Kalin Maldzhanski"
+    ];
+  dcat:landingPage <https://meta.linked.archi/archimate/crossmappings-3.2-4.0/>;
+  dcat:distribution [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/archimate/crossmappings-3.2-4.0/ontology.jsonld>;
+      dcat:downloadURL <https://meta.linked.archi/archimate/crossmappings-3.2-4.0/ontology.jsonld>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/ld+json>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/archimate/crossmappings-3.2-4.0/ontology.nt>;
+      dcat:downloadURL <https://meta.linked.archi/archimate/crossmappings-3.2-4.0/ontology.nt>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/n-triples>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/archimate/crossmappings-3.2-4.0/ontology.owl>;
+      dcat:downloadURL <https://meta.linked.archi/archimate/crossmappings-3.2-4.0/ontology.owl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/rdf+xml>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/archimate/crossmappings-3.2-4.0/ontology.ttl>;
+      dcat:downloadURL <https://meta.linked.archi/archimate/crossmappings-3.2-4.0/ontology.ttl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
+    ] .
+
 <https://meta.linked.archi/archimate/framework> a dcat:Dataset;
   dcterms:title "ArchiMate — Version-Neutral Framework Identity"@en;
   dcterms:description """The single arch:Framework individual for ArchiMate the
@@ -1067,7 +1120,7 @@ official Open Group document."""@en;
   vann:preferredNamespaceUri "https://meta.linked.archi/archimate3/onto#";
   vann:preferredNamespacePrefix "am";
   owl:versionInfo "3.2";
-  dcterms:modified "2026-10-10"^^xsd:date;
+  dcterms:modified "2026-11-25"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -1101,7 +1154,7 @@ official Open Group document."""@en;
   vann:preferredNamespaceUri "https://meta.linked.archi/archimate3/onto/3.0#";
   vann:preferredNamespacePrefix "am30";
   owl:versionInfo "3.0";
-  dcterms:modified "2019-11-17"^^xsd:date;
+  dcterms:modified "2026-11-25"^^xsd:date;
   dcterms:license <http://creativecommons.org/licenses/by-sa/3.0/>;
   dcterms:creator [ a foaf:Person;
       foaf:name "Kalin Maldzhanski"
@@ -1132,7 +1185,7 @@ official Open Group document."""@en;
   vann:preferredNamespaceUri "https://meta.linked.archi/archimate3/onto/3.1#";
   vann:preferredNamespacePrefix "amate";
   owl:versionInfo "3.1";
-  dcterms:modified "2020-07-27"^^xsd:date;
+  dcterms:modified "2026-11-25"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -1206,7 +1259,7 @@ Or load manually alongside other shapes:
   vann:preferredNamespaceUri "https://meta.linked.archi/archimate3/principle-shapes#";
   vann:preferredNamespacePrefix "ampsh";
   owl:versionInfo "0.1.0";
-  dcterms:modified "2026-11-06"^^xsd:date;
+  dcterms:modified "2026-12-02"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -1224,7 +1277,7 @@ Or load manually alongside other shapes:
 <https://meta.linked.archi/archimate3/questions> a dcat:Dataset;
   dcterms:title "Linked.Archi ArchiMate 3.2 Questions"@en;
   dcterms:description """Questions ArchiMate 3.2 stakeholders ask of a model — impact of change, application
-dependencies, data access, responsibilities, realisation and traceability — and the findings that show where a
+dependencies, data access, responsibilities, realization and traceability — and the findings that show where a
 concern the ArchiMate 3.2 viewpoints frame is not met. Each is executable SPARQL (see arch:ModelQuestion)."""@en;
   dcterms:conformsTo arch:QuestionSet;
   vann:preferredNamespaceUri "https://meta.linked.archi/archimate3/questions#";
@@ -1379,7 +1432,7 @@ relationship instances and unqualified direct triples. Pure SHACL core — no SP
   vann:preferredNamespaceUri "https://meta.linked.archi/archimate3/tax#";
   vann:preferredNamespacePrefix "amtax";
   owl:versionInfo "3.2";
-  dcterms:modified "2025-12-01"^^xsd:date;
+  dcterms:modified "2026-11-29"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -1448,7 +1501,7 @@ shapes, which this document imports, and it adds none of its own:
 4. Relationship endpoint conformance — the endpoints of a relationship drawn on
    a View should themselves be in the viewpoint's palette.
 5. Viewpoint completeness — a viewpoint should declare what it admits, the
-   concerns it frames and which kinds of view realise it.
+   concerns it frames and which kinds of view realize it.
 
 They read the viewpoint definitions from the loaded graph rather than naming any
 viewpoint, and use no ArchiMate term, so core states them once for every language:
@@ -1591,14 +1644,14 @@ Generated from Appendix B (inline style)."""@en;
   dcterms:description """SHACL shapes for validating ArchiMate 4.0 element instances and
 the metamodel patterns the relationship tables cannot express: element names, self-loops
 and cycles of composition and aggregation, a part in one whole only, attribute values,
-junctions joining relationships of one type, and deep specialization chains. Which element
+multiplicity on relationship ends, junctions joining relationships of one type, and deep specialization chains. Which element
 types a relationship may connect is checked by archimate4-relationship-shapes.ttl, generated
 from the specification's relationship tables (Appendix B), and is not repeated here."""@en;
   dcterms:conformsTo <http://www.w3.org/ns/shacl#>;
   vann:preferredNamespaceUri "https://meta.linked.archi/archimate4/element-shapes#";
   vann:preferredNamespacePrefix "am4elsh";
   owl:versionInfo "4.0";
-  dcterms:modified "2026-11-06"^^xsd:date;
+  dcterms:modified "2026-11-27"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -1686,7 +1739,7 @@ document."""@en;
   vann:preferredNamespaceUri "https://meta.linked.archi/archimate4/onto#";
   vann:preferredNamespacePrefix "am4";
   owl:versionInfo "4.0";
-  dcterms:modified "2026-10-10"^^xsd:date;
+  dcterms:modified "2026-11-27"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -1742,7 +1795,7 @@ domain-based structure."""@en;
   vann:preferredNamespaceUri "https://meta.linked.archi/archimate4/principle-shapes#";
   vann:preferredNamespacePrefix "am4psh";
   owl:versionInfo "4.0";
-  dcterms:modified "2026-11-06"^^xsd:date;
+  dcterms:modified "2026-12-02"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -1760,7 +1813,7 @@ domain-based structure."""@en;
 <https://meta.linked.archi/archimate4/questions> a dcat:Dataset;
   dcterms:title "Linked.Archi ArchiMate 4.0 Questions"@en;
   dcterms:description """Questions ArchiMate 4.0 stakeholders ask of a model — impact of change, application
-dependencies, data access, responsibilities, realisation and traceability — and the findings that show where a
+dependencies, data access, responsibilities, realization and traceability — and the findings that show where a
 concern the ArchiMate 4.0 viewpoints frame is not met. Each is executable SPARQL (see arch:ModelQuestion)."""@en;
   dcterms:conformsTo arch:QuestionSet;
   vann:preferredNamespaceUri "https://meta.linked.archi/archimate4/questions#";
@@ -1910,7 +1963,7 @@ unqualified direct triples. Pure SHACL core."""@en;
   vann:preferredNamespaceUri "https://meta.linked.archi/archimate4/tax#";
   vann:preferredNamespacePrefix "am4tax";
   owl:versionInfo "4.0";
-  dcterms:modified "2026-04-29"^^xsd:date;
+  dcterms:modified "2026-11-29"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -1939,7 +1992,7 @@ shapes, which this document imports, and it adds none of its own:
 4. Relationship endpoint conformance — the endpoints of a relationship drawn on
    a View should themselves be in the viewpoint's palette.
 5. Viewpoint completeness — a viewpoint should declare what it admits, the
-   concerns it frames and which kinds of view realise it.
+   concerns it frames and which kinds of view realize it.
 
 They read the viewpoint definitions from the loaded graph rather than naming any
 viewpoint, and use no ArchiMate term, so core states them once for every language:
@@ -2159,8 +2212,8 @@ correspondence is asserted in the catalog itself, through the Linked.Archi
 catalog index (skos:exactMatch and friends against a shared id namespace).
 
 Not mapped, deliberately: bs:Template and bs:Scaffolding (they describe how
-entities are created, not the architecture), bs:TechDocsDelegation (documentation
-ownership), and the enumerations for lifecycle, component type and API type,
+entities are created, not the architecture), bs:Location (where the catalog reads
+descriptors from), bs:TechDocsDelegation (documentation ownership), and the enumerations for lifecycle, component type and API type,
 which are reference data rather than concepts."""@en;
   dcterms:conformsTo owl:Ontology;
   vann:preferredNamespaceUri "https://meta.linked.archi/backstage/crossmappings#";
@@ -2277,8 +2330,8 @@ This is not an official Spotify document."""@en;
   dcterms:conformsTo owl:Ontology;
   vann:preferredNamespaceUri "https://meta.linked.archi/backstage/onto#";
   vann:preferredNamespacePrefix "bs";
-  owl:versionInfo "0.5.0";
-  dcterms:modified "2026-08-24"^^xsd:date;
+  owl:versionInfo "0.6.0";
+  dcterms:modified "2026-11-22"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -2348,9 +2401,10 @@ This is not an official Spotify document."""@en;
 <https://meta.linked.archi/backstage/shapes> a dcat:Dataset;
   dcterms:title "Linked.Archi Backstage SHACL Shapes"@en;
   dcterms:description """SHACL shapes for validating Backstage catalog data. Imports
-core-shapes for base QualifiedRelationship validation. Adds Backstage-specific domain/range
-constraints per relationship type, the Backstage naming rule, and the value-set constraints for the
-lifecycle, API visibility and status level vocabularies.
+core-shapes for base QualifiedRelationship validation. Adds, per relationship type, the pairs of kinds
+it relates, listed as ArchiMate's relationship shapes list theirs, and per kind the targets its direct
+triples may reach; the Backstage naming rule; and the value-set constraints for the lifecycle, API
+visibility, status level and location presence vocabularies.
 
 The value-set shapes are load-bearing rather than belt-and-braces: the ontology declares those
 vocabularies as DD-23 named individuals with no owl:oneOf, so nothing constrains membership if these
@@ -2425,8 +2479,8 @@ lifecycle portfolio. Each viewpoint maps to a common Backstage use case."""@en;
 types (Node, SpecialNode, GroupNode) and three qualified relationship types (Association,
 Aggregation, Connection), built directly on the core ontology. It is deliberately small, yet
 enough for examples of meaningful restrictions and inference rules. Connection is the generic
-relationship: it relates any two elements, of any language, so Basic added beside another
-language lets a modeller relate what that language has no relationship for. The manifest
+relationship among Basic's elements: it relates any two of them. Between a Basic element and an
+element of another language, the core's relationship types are used. The manifest
 https://meta.linked.archi/basic/metamodel#Basic ties it to its taxonomy, its presentation
 contexts and its two notation sets. Version 0.1.0 is the initial release of these element and
 relationship patterns."""@en;
@@ -3476,8 +3530,10 @@ generation and diagram rendering."""@en;
 <https://meta.linked.archi/c4/shapes> a dcat:Dataset;
   dcterms:title "Linked.Archi C4 Model SHACL Shapes"@en;
   dcterms:description """SHACL shapes for validating C4 model data. Covers the abstract C4 model
-relationships (Using, ContainerContainment, ComponentContainment). For Structurizr deployment
-shapes, see structurizr-shapes.ttl."""@en;
+relationships (Using, ContainerContainment, ComponentContainment) as ArchiMate's relationship shapes do:
+for each relationship type the pairs of element types it relates, and for each element type the targets
+its direct triples may reach. Using also relates the Structurizr extension's deployment and
+infrastructure nodes. For Structurizr deployment shapes, see structurizr-shapes.ttl."""@en;
   dcterms:conformsTo <http://www.w3.org/ns/shacl#>;
   vann:preferredNamespaceUri "https://meta.linked.archi/c4/shapes#";
   vann:preferredNamespacePrefix "c4sh";
@@ -3539,8 +3595,10 @@ via the c4: namespace."""@en;
 
 <https://meta.linked.archi/c4/structurizr-shapes> a dcat:Dataset;
   dcterms:title "Linked.Archi Structurizr SHACL Shapes"@en;
-  dcterms:description """SHACL shapes for validating Structurizr deployment model data.
-Imports c4-shapes for base C4 model validation."""@en;
+  dcterms:description """SHACL shapes for validating Structurizr deployment model data, as
+ArchiMate's relationship shapes do: the pairs the Deployment relationship relates, and the targets each
+element type's direct triples may reach. Imports c4-shapes for base C4 model validation, whose Using shape
+covers the deployment and infrastructure nodes too."""@en;
   dcterms:conformsTo <http://www.w3.org/ns/shacl#>;
   vann:preferredNamespaceUri "https://meta.linked.archi/c4/structurizr-shapes#";
   vann:preferredNamespacePrefix "structsh";
@@ -3676,8 +3734,8 @@ Trademarked names (UML, BPMN, ArchiMate, TOGAF, etc.) referenced herein are prop
   dcterms:conformsTo owl:Ontology;
   vann:preferredNamespaceUri "https://meta.linked.archi/core#";
   vann:preferredNamespacePrefix "arch";
-  owl:versionInfo "0.6.0";
-  dcterms:modified "2026-11-16"^^xsd:date;
+  owl:versionInfo "0.8.0";
+  dcterms:modified "2026-11-27"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -3724,6 +3782,40 @@ are defined with their language or framework."""@en;
       dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
     ] .
 
+<https://meta.linked.archi/core-notation> a dcat:Dataset;
+  dcterms:title "Linked.Archi Core Visual Notation"@en;
+  dcterms:description """The visual notation of the core's own relationship types, which relate any
+two model concepts that no loaded language relates (DD-40). No metamodel manifest names it: it applies
+whatever the language, so a tool loads it with the core, as it loads core-shapes, and consults its notation
+set after the default sets of every loaded metamodel — the last fallback layer of the lookup in the Visual
+Notation Guide. A language's own descriptor for a core class therefore wins over this one.
+
+It describes each of them, so that every tool draws them alike whatever its own defaults:
+arch:Association as a solid line with nothing at either end, as it has no direction; arch:HasPart and
+arch:Refines as a solid line with an open arrowhead at the target — the part, the concept refined; and
+arch:DependsOn as a dashed line with an open arrowhead at the concept depended on, so that it is not taken
+for either (DD-40). Nesting may draw arch:HasPart and arch:Refines instead of a line: the part inside the
+whole (arch-vis:nestedEnd arch-vis:TargetEnd), and the refining concept inside the refined one
+(arch-vis:SourceEnd) — a view nested in the box of the element it details. An editor that nests one concept
+in another can then offer to record either."""@en;
+  dcterms:conformsTo <https://meta.linked.archi/core-vis#NotationSet>;
+  vann:preferredNamespaceUri "https://meta.linked.archi/core-notation#";
+  vann:preferredNamespacePrefix "archnot";
+  owl:versionInfo "0.1.0";
+  dcterms:modified "2026-11-22"^^xsd:date;
+  adms:status <http://purl.org/adms/status/UnderDevelopment>;
+  dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
+  dcterms:creator [ a foaf:Person;
+      foaf:name "Kalin Maldzhanski"
+    ];
+  dcat:theme <https://meta.linked.archi/catalog#core>;
+  dcat:landingPage <https://meta.linked.archi/core-notation/>;
+  dcat:distribution [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/core-notation/core-notation.ttl>;
+      dcat:downloadURL <https://meta.linked.archi/core-notation/core-notation.ttl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
+    ] .
+
 <https://meta.linked.archi/core-questions> a dcat:Dataset;
   dcterms:title "Linked.Archi Core Questions"@en;
   dcterms:description """The questions any Linked.Archi model answers, whatever its modelling language:
@@ -3733,7 +3825,7 @@ is. Each is executable SPARQL bound to the concerns it informs (see arch:ModelQu
   vann:preferredNamespaceUri "https://meta.linked.archi/core-questions#";
   vann:preferredNamespacePrefix "archq";
   owl:versionInfo "0.1.0";
-  dcterms:modified "2026-10-27"^^xsd:date;
+  dcterms:modified "2026-11-22"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -3765,8 +3857,8 @@ so they work for any viewpoint — a language's catalogue, a framework's, or you
   dcterms:conformsTo <http://www.w3.org/ns/shacl#>;
   vann:preferredNamespaceUri "https://meta.linked.archi/core-shapes#";
   vann:preferredNamespacePrefix "archsh";
-  owl:versionInfo "0.4.0";
-  dcterms:modified "2026-11-08"^^xsd:date;
+  owl:versionInfo "0.5.0";
+  dcterms:modified "2026-11-27"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -3813,8 +3905,8 @@ at the type level (default notation for model concepts via NotationSet)."""@en;
   dcterms:conformsTo owl:Ontology;
   vann:preferredNamespaceUri "https://meta.linked.archi/core-vis#";
   vann:preferredNamespacePrefix "arch-vis";
-  owl:versionInfo "0.9";
-  dcterms:modified "2026-11-20"^^xsd:date;
+  owl:versionInfo "0.10";
+  dcterms:modified "2026-11-26"^^xsd:date;
   dcterms:license <http://creativecommons.org/licenses/by-sa/3.0/>;
   dcterms:creator [ a foaf:Person;
       foaf:name "Kalin Maldzhanski"
@@ -3856,8 +3948,8 @@ must belong to exactly one view); the remainder is cardinality and datatype hygi
   dcterms:conformsTo <http://www.w3.org/ns/shacl#>;
   vann:preferredNamespaceUri "https://meta.linked.archi/core-vis-shapes#";
   vann:preferredNamespacePrefix "archvissh";
-  owl:versionInfo "0.5.0";
-  dcterms:modified "2026-11-20"^^xsd:date;
+  owl:versionInfo "0.6.1";
+  dcterms:modified "2026-12-02"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -4845,6 +4937,18 @@ modeling language on top of the Linked.Archi foundation."""@en;
       dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
     ] .
 
+<https://meta.linked.archi/examples/diagram-nesting/> a dcat:Dataset;
+  dcterms:title "Core-vis Nesting Example"@en;
+  dcterms:conformsTo arch:Model;
+  vann:preferredNamespaceUri "https://meta.linked.archi/examples/diagram-nesting/";
+  dcterms:license <https://creativecommons.org/licenses/by/4.0/>;
+  dcat:landingPage <https://meta.linked.archi/examples/diagram-nesting/>;
+  dcat:distribution [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/examples/diagram-nesting/diagram-nesting-example.ttl>;
+      dcat:downloadURL <https://meta.linked.archi/examples/diagram-nesting/diagram-nesting-example.ttl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
+    ] .
+
 <https://meta.linked.archi/examples/diagram/> a dcat:Dataset;
   dcterms:title "Core-vis Diagram Reference Example"@en;
   dcterms:description """Reference instance data for the Linked.Archi diagram
@@ -5549,8 +5653,8 @@ official SAP document."""@en;
   dcterms:conformsTo owl:Ontology;
   vann:preferredNamespaceUri "https://meta.linked.archi/leanix/onto#";
   vann:preferredNamespacePrefix "lmm";
-  owl:versionInfo "4.2.0";
-  dcterms:modified "2026-11-16"^^xsd:date;
+  owl:versionInfo "4.3.0";
+  dcterms:modified "2026-11-22"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -6571,7 +6675,7 @@ core ontology conventions. This is not an official Open Group document."""@en;
   vann:preferredNamespaceUri "https://meta.linked.archi/togaf/onto#";
   vann:preferredNamespacePrefix "togaf";
   owl:versionInfo "10.0";
-  dcterms:modified "2026-05-11"^^xsd:date;
+  dcterms:modified "2026-11-22"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -6681,7 +6785,7 @@ conventions. This is not an official Open Group document."""@en;
   vann:preferredNamespaceUri "https://meta.linked.archi/togaf9/onto#";
   vann:preferredNamespacePrefix "togaf9";
   owl:versionInfo "9.2";
-  dcterms:modified "2026-04-29"^^xsd:date;
+  dcterms:modified "2026-11-22"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -7001,8 +7105,8 @@ specification for semantic architecture modeling."""@en;
   dcterms:conformsTo owl:Ontology;
   vann:preferredNamespaceUri "https://meta.linked.archi/uml/onto#";
   vann:preferredNamespacePrefix "uml";
-  owl:versionInfo "0.3.0";
-  dcterms:modified "2026-08-13"^^xsd:date;
+  owl:versionInfo "0.5.0";
+  dcterms:modified "2026-11-27"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;

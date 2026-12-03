@@ -25,17 +25,17 @@
 # Domain membership is read from the ArchiMate 4.0 domain classes
 # (am4:ApplicationDomainElement …). Every type a question asks about is
 # read as a set, once per query, in two steps — the types under it
-# within each document, then their specialisations in any document —
-# so a model's own specialisation of an ArchiMate type counts where
+# within each document, then their specializations in any document —
+# so a model's own specialization of an ArchiMate type counts where
 # that type does.
 #
 # Relationships are followed along their direct triples. A question
-# that asks what serves, realises, is assigned to or triggers what
+# that asks what serves, realizes, is assigned to or triggers what
 # follows the chains the valid derivation rules follow (DR 2 to DR 8),
 # so it answers the same with the derivations loaded, each then one
 # hop, as without them; but where that walk is too slow on a large
 # model (application dependencies, technology under applications,
-# requirement traceability, unrealised capabilities) a question
+# requirement traceability, unrealized capabilities) a question
 # follows a few fixed steps, and a longer chain only once derived. One
 # that needs the relationship itself (the kind of an access) reads
 # its qualified resource.
@@ -49,7 +49,7 @@
     dcterms:creator               "Kalin Maldzhanski"^^xsd:string ;
     dcterms:title                 "Linked.Archi ArchiMate 4.0 Questions"@en ;
     dcterms:description           '''Questions ArchiMate 4.0 stakeholders ask of a model — impact of change, application
-dependencies, data access, responsibilities, realisation and traceability — and the findings that show where a
+dependencies, data access, responsibilities, realization and traceability — and the findings that show where a
 concern the ArchiMate 4.0 viewpoints frame is not met. Each is executable SPARQL (see arch:ModelQuestion).'''@en ;
     dcterms:created               "2026-10-27"^^xsd:date ;
     dcterms:modified              "2026-10-27"^^xsd:date ;
@@ -72,7 +72,7 @@ concern the ArchiMate 4.0 viewpoints frame is not met. Each is executable SPARQL
     a                             arch:ModelQuestion, sh:SPARQLSelectExecutable ;
     dcterms:identifier            "notation/archimate4/elements-by-domain" ;
     skos:prefLabel                "How is the model spread over the ArchiMate domains?"@en ;
-    dcterms:description           "Elements counted by ArchiMate 4.0 domain, read from the domain classes their types specialise, so specialisations count where they belong."@en ;
+    dcterms:description           "Elements counted by ArchiMate 4.0 domain, read from the domain classes their types specialize, so specializations count where they belong."@en ;
     arch:answers                  "One row per domain, with the number of elements in it."@en ;
     arch:doesNotProve             "Balance. Behaviour of the common domain (process, function, service, event, role …) is counted under am4:CommonDomainElement, because ArchiMate 4.0 gives it no domain of its own."@en ;
     arch:questionStage            arch:OrientationStage ;
@@ -224,7 +224,7 @@ concern the ArchiMate 4.0 viewpoints frame is not met. Each is executable SPARQL
     a                             arch:ModelQuestion, sh:SPARQLSelectExecutable ;
     dcterms:identifier            "notation/archimate4/application-dependencies" ;
     skos:prefLabel                "Which applications depend on which?"@en ;
-    dcterms:description           "Application components that serve, flow to or trigger one another, directly or through a service one realises — itself or through the function assigned to it — and the other is served by. With the derivations loaded, a longer chain the valid rules derive counts too, as one hop."@en ;
+    dcterms:description           "Application components that serve, flow to or trigger one another, directly or through a service one realizes — itself or through the function assigned to it — and the other is served by. With the derivations loaded, a longer chain the valid rules derive counts too, as one hop."@en ;
     arch:answers                  "One row per dependency: the provider, how it provides, the service between where there is one, and the consumer."@en ;
     arch:doesNotProve             "Runtime coupling or data volume. A modelled flow says that information moves, not how much or how often."@en ;
     arch:questionStage            arch:AnalysisStage ;
@@ -367,7 +367,7 @@ concern the ArchiMate 4.0 viewpoints frame is not met. Each is executable SPARQL
     a                             arch:ModelQuestion, sh:SPARQLSelectExecutable ;
     dcterms:identifier            "notation/archimate4/impact-of-change" ;
     skos:prefLabel                "What is affected if this element changes?"@en ;
-    dcterms:description           "Everything that depends on the element, transitively, by ArchiMate's dependency relationships: what it serves, realises or is assigned to, and what accesses it."@en ;
+    dcterms:description           "Everything that depends on the element, transitively, by ArchiMate's dependency relationships: what it serves, realizes or is assigned to, and what accesses it."@en ;
     arch:answers                  "One row per element that depends on the element, directly or through others."@en ;
     arch:doesNotProve             "That each is broken by the change. Dynamic relationships (flow, triggering) and structure (composition, aggregation) are not followed, and a dependency may tolerate the change."@en ;
     arch:questionStage            arch:AnalysisStage ;
@@ -401,10 +401,10 @@ concern the ArchiMate 4.0 viewpoints frame is not met. Each is executable SPARQL
 :capability-realisation
     a                             arch:ModelQuestion, sh:SPARQLSelectExecutable ;
     dcterms:identifier            "notation/archimate4/capability-realisation" ;
-    skos:prefLabel                "What realises each capability?"@en ;
-    dcterms:description           "Capabilities with the behaviour, active structure or resources that realise them. A realisation counts directly or as DR 2 derives it, through structural relationships in line."@en ;
-    arch:answers                  "One row per capability and what realises it; a capability nothing realises appears once, with nothing beside it."@en ;
-    arch:doesNotProve             "Maturity. That a capability is realised says it is delivered somehow, not how well."@en ;
+    skos:prefLabel                "What realizes each capability?"@en ;
+    dcterms:description           "Capabilities with the behaviour, active structure or resources that realize them. A realization counts directly or as DR 2 derives it, through structural relationships in line."@en ;
+    arch:answers                  "One row per capability and what realizes it; a capability nothing realizes appears once, with nothing beside it."@en ;
+    arch:doesNotProve             "Maturity. That a capability is realized says it is delivered somehow, not how well."@en ;
     arch:questionStage            arch:AnalysisStage ;
     arch:questionAddressesConcern am4vp:StrategyDevelopment, am4vp:ArchitectureStrategy ;
     arch:questionTargetsStakeholder am4vp:BusinessArchitect, am4vp:CxO ;
@@ -427,8 +427,8 @@ concern the ArchiMate 4.0 viewpoints frame is not met. Each is executable SPARQL
           }
           ?capability rdf:type ?capabilityType .
           OPTIONAL {
-            # From each realisation, back to the realizer and on to the capability through structural relationships
-            # in line: DR 2 derives the weakest, a realisation.
+            # From each realization, back to the realizer and on to the capability through structural relationships
+            # in line: DR 2 derives the weakest, a realization.
             ?from am4:realizes ?to .
             ?realizer (am4:composedOf|am4:aggregates|am4:assignedTo|am4:realizes)* ?from .
             ?to (am4:composedOf|am4:aggregates|am4:assignedTo|am4:realizes)* ?capability .
@@ -496,10 +496,10 @@ concern the ArchiMate 4.0 viewpoints frame is not met. Each is executable SPARQL
 :requirement-traceability
     a                             arch:ModelQuestion, sh:SPARQLSelectExecutable ;
     dcterms:identifier            "notation/archimate4/requirement-traceability" ;
-    skos:prefLabel                "How does each requirement trace to goals and to the elements that realise it?"@en ;
-    dcterms:description           "Requirements with what realises them, below, and the goals, outcomes and principles they realise or influence, above, as a list of links. With the derivations loaded, a longer chain the valid rules derive counts too, as one hop."@en ;
+    skos:prefLabel                "How does each requirement trace to goals and to the elements that realize it?"@en ;
+    dcterms:description           "Requirements with what realizes them, below, and the goals, outcomes and principles they realize or influence, above, as a list of links. With the derivations loaded, a longer chain the valid rules derive counts too, as one hop."@en ;
     arch:answers                  "One row per traced link: the requirement, the direction, the predicate and the element at the other end."@en ;
-    arch:doesNotProve             "Verification. A realisation relationship is a design claim; it does not show the requirement is met."@en ;
+    arch:doesNotProve             "Verification. A realization relationship is a design claim; it does not show the requirement is met."@en ;
     arch:questionStage            arch:AnalysisStage ;
     arch:questionAddressesConcern am4vp:ArchitectureTactics, am4vp:Motivation ;
     arch:questionTargetsStakeholder am4vp:RequirementsManager, am4vp:BusinessAnalyst ;
@@ -547,9 +547,9 @@ concern the ArchiMate 4.0 viewpoints frame is not met. Each is executable SPARQL
     a                             arch:ModelQuestion, sh:SPARQLSelectExecutable ;
     dcterms:identifier            "notation/archimate4/principle-rationale" ;
     skos:prefLabel                "What motivates each principle, and what does it constrain?"@en ;
-    dcterms:description           "Principles with the elements they relate to in either direction: the drivers and goals behind them, the requirements that realise them."@en ;
+    dcterms:description           "Principles with the elements they relate to in either direction: the drivers and goals behind them, the requirements that realize them."@en ;
     arch:answers                  "One row per relationship between a principle and another element."@en ;
-    arch:doesNotProve             "Compliance. A requirement realising a principle states an intent, not that designs follow it."@en ;
+    arch:doesNotProve             "Compliance. A requirement realizing a principle states an intent, not that designs follow it."@en ;
     arch:questionStage            arch:AnalysisStage ;
     arch:questionAddressesConcern am4vp:ArchitecturePolicies, am4vp:Motivation ;
     arch:questionFitsViewpoint    am4vp:MotivationViewpoint ;
@@ -588,9 +588,9 @@ concern the ArchiMate 4.0 viewpoints frame is not met. Each is executable SPARQL
 :work-package-deliverables
     a                             arch:ModelQuestion, sh:SPARQLSelectExecutable ;
     dcterms:identifier            "notation/archimate4/work-package-deliverables" ;
-    skos:prefLabel                "What does each work package deliver, and what does that realise?"@en ;
-    dcterms:description           "Work packages, the deliverables they realise, and the architecture elements those deliverables realise. A realisation counts directly or as DR 2 derives it, through structural relationships in line."@en ;
-    arch:answers                  "One row per work package, deliverable and element realised."@en ;
+    skos:prefLabel                "What does each work package deliver, and what does that realize?"@en ;
+    dcterms:description           "Work packages, the deliverables they realize, and the architecture elements those deliverables realize. A realization counts directly or as DR 2 derives it, through structural relationships in line."@en ;
+    arch:answers                  "One row per work package, deliverable and element realized."@en ;
     arch:doesNotProve             "Schedule or progress. ArchiMate records what a work package produces, not when."@en ;
     arch:questionStage            arch:AnalysisStage ;
     arch:questionAddressesConcern am4vp:ArchitectureVision, am4vp:ArchitecturePolicies ;
@@ -619,7 +619,7 @@ concern the ArchiMate 4.0 viewpoints frame is not met. Each is executable SPARQL
               { ?deliverableType rdfs:subClassOf* ?askedDeliverable } UNION { GRAPH ?deliverableSpecialisationGraph { ?deliverableType rdfs:subClassOf* ?askedDeliverable } }
             }
           }
-          # Each realisation directly, or as DR 2 derives it through structural relationships in line.
+          # Each realization directly, or as DR 2 derives it through structural relationships in line.
           ?from am4:realizes ?to .
           ?workPackage (am4:composedOf|am4:aggregates|am4:assignedTo|am4:realizes)* ?from .
           ?to (am4:composedOf|am4:aggregates|am4:assignedTo|am4:realizes)* ?deliverable .
@@ -665,7 +665,7 @@ concern the ArchiMate 4.0 viewpoints frame is not met. Each is executable SPARQL
     sh:select """
         SELECT DISTINCT ?change ?element ?label ?type
         WHERE {
-          # Both are plateaus, or a specialisation of one.
+          # Both are plateaus, or a specialization of one.
           FILTER EXISTS {
             ?from rdf:type ?fromType .
             { ?fromType rdfs:subClassOf* am4:Plateau } UNION { GRAPH ?fromGraph { ?fromType rdfs:subClassOf* am4:Plateau } }
@@ -738,10 +738,10 @@ concern the ArchiMate 4.0 viewpoints frame is not met. Each is executable SPARQL
 :unrealised-services
     a                             arch:ModelQuestion, sh:SPARQLSelectExecutable ;
     dcterms:identifier            "notation/archimate4/unrealised-services" ;
-    skos:prefLabel                "Which services does nothing realise?"@en ;
-    dcterms:description           "Services that no behaviour or active structure element realises. A realisation counts directly or as DR 2 derives it, through structural relationships in line."@en ;
-    arch:answers                  "One row per service nothing realises."@en ;
-    arch:doesNotProve             "That the service is not delivered: it may be bought in, or realised in a model that is not loaded."@en ;
+    skos:prefLabel                "Which services does nothing realize?"@en ;
+    dcterms:description           "Services that no behaviour or active structure element realizes. A realization counts directly or as DR 2 derives it, through structural relationships in line."@en ;
+    arch:answers                  "One row per service nothing realizes."@en ;
+    arch:doesNotProve             "That the service is not delivered: it may be bought in, or realized in a model that is not loaded."@en ;
     arch:questionStage            arch:QualityStage ;
     arch:questionAddressesConcern am4vp:Completeness, am4vp:AddedValueOfProcesses ;
     arch:questionFitsViewpoint    am4vp:ServiceRealizationViewpoint, am4vp:ProcessCooperationViewpoint ;
@@ -780,7 +780,7 @@ concern the ArchiMate 4.0 viewpoints frame is not met. Each is executable SPARQL
     a                             arch:ModelQuestion, sh:SPARQLSelectExecutable ;
     dcterms:identifier            "notation/archimate4/applications-without-technology" ;
     skos:prefLabel                "Which application components run on no technology?"@en ;
-    dcterms:description           "Application components that no element of the technology domain serves or realises, directly or by realising a service that serves them. With the derivations loaded, a longer chain the valid rules derive counts too, as one hop."@en ;
+    dcterms:description           "Application components that no element of the technology domain serves or realizes, directly or by realizing a service that serves them. With the derivations loaded, a longer chain the valid rules derive counts too, as one hop."@en ;
     arch:answers                  "One row per application component with no technology under it."@en ;
     arch:doesNotProve             "That it runs nowhere. Where it is hosted may be outside the model, or recorded only in a deployment model that is not loaded."@en ;
     arch:questionStage            arch:QualityStage ;
@@ -884,9 +884,9 @@ concern the ArchiMate 4.0 viewpoints frame is not met. Each is executable SPARQL
 :unrealised-capabilities
     a                             arch:ModelQuestion, sh:SPARQLSelectExecutable ;
     dcterms:identifier            "notation/archimate4/unrealised-capabilities" ;
-    skos:prefLabel                "Which capabilities does nothing realise?"@en ;
-    dcterms:description           "Capabilities realised neither directly nor through any capability they are composed of or aggregate. With the derivations loaded, a longer chain the valid rules derive counts too, as one hop."@en ;
-    arch:answers                  "One row per capability with no realisation anywhere beneath it."@en ;
+    skos:prefLabel                "Which capabilities does nothing realize?"@en ;
+    dcterms:description           "Capabilities realized neither directly nor through any capability they are composed of or aggregate. With the derivations loaded, a longer chain the valid rules derive counts too, as one hop."@en ;
+    arch:answers                  "One row per capability with no realization anywhere beneath it."@en ;
     arch:doesNotProve             "That the enterprise lacks the capability; only that the model does not say what delivers it."@en ;
     arch:questionStage            arch:QualityStage ;
     arch:questionAddressesConcern am4vp:StrategyDevelopment, am4vp:Completeness ;
@@ -926,9 +926,9 @@ concern the ArchiMate 4.0 viewpoints frame is not met. Each is executable SPARQL
 :unrealised-requirements
     a                             arch:ModelQuestion, sh:SPARQLSelectExecutable ;
     dcterms:identifier            "notation/archimate4/unrealised-requirements" ;
-    skos:prefLabel                "Which requirements does no architecture element realise?"@en ;
-    dcterms:description           "Requirements that no element outside the motivation domain realises: realisation by another motivation element does not count. A realisation counts directly or as DR 2 derives it, through structural relationships in line."@en ;
-    arch:answers                  "One row per requirement without a realising design element."@en ;
+    skos:prefLabel                "Which requirements does no architecture element realize?"@en ;
+    dcterms:description           "Requirements that no element outside the motivation domain realizes: realization by another motivation element does not count. A realization counts directly or as DR 2 derives it, through structural relationships in line."@en ;
+    arch:answers                  "One row per requirement without a realizing design element."@en ;
     arch:doesNotProve             "That the requirement is unmet; only that the model does not show what meets it."@en ;
     arch:questionStage            arch:QualityStage ;
     arch:questionAddressesConcern am4vp:ArchitectureTactics, am4vp:Motivation ;
@@ -956,7 +956,7 @@ concern the ArchiMate 4.0 viewpoints frame is not met. Each is executable SPARQL
           }
           ?requirement rdf:type ?requirementType ;
                        arch:inModel ?model .
-          # Realised by a design element: one whose own type is outside the motivation domain.
+          # Realized by a design element: one whose own type is outside the motivation domain.
           MINUS {
             ?from am4:realizes ?to .
             ?realizer (am4:composedOf|am4:aggregates|am4:assignedTo|am4:realizes)* ?from .
@@ -985,8 +985,8 @@ concern the ArchiMate 4.0 viewpoints frame is not met. Each is executable SPARQL
     a                             arch:ModelQuestion, sh:SPARQLSelectExecutable ;
     dcterms:identifier            "notation/archimate4/principles-without-requirements" ;
     skos:prefLabel                "Which principles has no requirement made concrete?"@en ;
-    dcterms:description           "Principles that no requirement realises. A realisation counts directly or as DR 2 derives it, through structural relationships in line."@en ;
-    arch:answers                  "One row per principle no requirement realises."@en ;
+    dcterms:description           "Principles that no requirement realizes. A realization counts directly or as DR 2 derives it, through structural relationships in line."@en ;
+    arch:answers                  "One row per principle no requirement realizes."@en ;
     arch:doesNotProve             "That the principle is ignored. It may be applied by review rather than through stated requirements."@en ;
     arch:questionStage            arch:QualityStage ;
     arch:questionAddressesConcern am4vp:ArchitecturePolicies ;

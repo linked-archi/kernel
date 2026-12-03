@@ -31,7 +31,7 @@ shapes, which this document imports, and it adds none of its own:
 4. Relationship endpoint conformance — the endpoints of a relationship drawn on
    a View should themselves be in the viewpoint's palette.
 5. Viewpoint completeness — a viewpoint should declare what it admits, the
-   concerns it frames and which kinds of view realise it.
+   concerns it frames and which kinds of view realize it.
 
 They read the viewpoint definitions from the loaded graph rather than naming any
 viewpoint, and use no ArchiMate term, so core states them once for every language:

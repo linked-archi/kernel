@@ -732,7 +732,7 @@ mark, which is what tells it from a Concern's noun phrase — as a language-tagg
 # 5. Viewpoint completeness
 #
 # A viewpoint should say which concepts it admits, which concerns it
-# frames and which kinds of view realise it. A viewpoint that frames
+# frames and which kinds of view realize it. A viewpoint that frames
 # no concern is not a viewpoint in the ISO 42010 sense. Not errors —
 # an incomplete viewpoint definition, which is why this is sh:Info.
 #################################################################

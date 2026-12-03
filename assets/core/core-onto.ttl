@@ -824,7 +824,7 @@ what is recorded about them, how sound the description is, and what its views sh
     skos:inScheme   :QuestionStageScheme ;
     skos:notation   "analysis" ;
     skos:prefLabel  "Analysis"@en ;
-    skos:definition "Dependencies, traceability, realisation and the impact of change."@en ;
+    skos:definition "Dependencies, traceability, realization and the impact of change."@en ;
 .
 
 :EnrichmentStage
@@ -1507,7 +1507,7 @@ A baseline architecture describes the implemented, operational reality.'''@en ;
     skos:prefLabel  "Target"@en ;
     skos:altLabel   "To-Be"@en, "Future State"@en ;
     skos:definition '''The desired future state of the architecture — how the system should
-exist after planned changes are realised.'''@en ;
+exist after planned changes are realized.'''@en ;
 .
 
 :Transitional
