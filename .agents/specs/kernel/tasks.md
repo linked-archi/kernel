@@ -102,7 +102,9 @@ For la-gram's upload of several files or a folder as one metamodel whose IRIs re
   `1f36746c…` only `asset-sources.ts`, `interfaces.ts` and `metamodel-loader.ts` differ.
 - [x] Installed in la-gram, its lockfile changing only the archive's integrity: typecheck, 2 358 tests and 113
   browser tests pass.
-- [ ] Metamodel Studio and the workspace install the same archive.
+- [x] Metamodel Studio and the workspace install the same `a2b0665e…` archive. Studio passes 32
+  kernel checks. Workspace passes typecheck, 103 unit tests, production build, 29 host checks
+  and 57 interoperability checks against la-gram `9aa9386`, including the Studio browser extension.
 
 ## A folder's entries as the converters name them — 2026-12-01
 
@@ -125,7 +127,7 @@ still unpublished.
 - [x] Installed in la-gram and Metamodel Studio, each lockfile changing only the archive's integrity. la-gram: its
   import holds the converter's folder statements for one exchange file (167, less the 5 about an element it does
   not import). Studio: its fixtures match, its kernel checks (32) and its 49 tests pass.
-- [ ] The workspace installs the same archive.
+- [x] The workspace installs its successor `a2b0665e…`, which includes the folder entry change.
 
 ## The DD-15 graphs as the converters fill them — 2026-11-30
 
@@ -153,8 +155,8 @@ alias out of the provenance graph. Kept at `0.1.5`, still unpublished.
 - [x] Installed in la-gram and Metamodel Studio in place of `f1a2e60f…`, each lockfile changing only the integrity.
   la-gram: typecheck, 2 291 tests and 109 browser tests; the model of 527 724 triples opened and saved keeps every
   statement in its graph. Studio: its fixtures match, its kernel checks (32) and its 49 tests pass.
-- [ ] The workspace installs the same archive — now the one of *A folder's entries as the converters name them*,
-  which supersedes this one.
+- [x] The workspace installs its successor `a2b0665e…` and verifies folder and provenance graph
+  placement on the 527,724-quad converter model.
 
 ## A large model: validation after an edit, suggestions, one slow principle — 2026-11-30
 
@@ -189,8 +191,8 @@ at `0.1.5`, still unpublished.
   differ.
 - [x] Installed in la-gram and Metamodel Studio, each lockfile changing only the archive's integrity. Studio's kernel
   checks (32) and its 49 tests pass.
-- [ ] The workspace installs the same archive — now the one of *A folder's entries as the converters name them*,
-  which supersedes this one.
+- [x] The workspace installs its successor `a2b0665e…` in the workspace and embedded editor.
+  Opening, cancelling, applying and undoing a diagram move pass on the same converter model.
 - [ ] Recorded (2026-11-30), not started: the core's viewpoint conformance rules evaluate a `MINUS` over the whole
   model — 0.7 s each on that model whatever the nodes validated. In linked-archi-meta.
 - [x] Unloading a metamodel does not read the model back (KReq 3.5, KD-23): `ObservableRdfStore.update` passes an
@@ -777,6 +779,10 @@ K02 API publication, or the PD-17 two-tool gate.
 - **No compiled build:** consumers need a TypeScript-aware bundler or runner (KD-2).
 
 ## Change log
+
+- **2026-12-01. Kernel 0.1.5 release qualification.** Repacked `ae584d7` byte for byte with the
+  archive installed in la-gram. Studio and the workspace now install it, including the rebuilt
+  embedded editor. Typecheck and 960 tests pass. See the [release checklist](../../tasks/npm-release-scope/tasks.md).
 
 - **2026-12-01. A folder's entries as the converters name them (KReq 4.15, KD-26).** `folderEntryIri` names a
   folder's list entry as `PartIri.listItem` does, so la-gram's import of an exchange file's folders writes the
