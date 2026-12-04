@@ -57,6 +57,17 @@ export interface LabelExpressionInfo {
 export interface NodeInfo {
   /** How it looks in each presentation context it has a style for (core-vis 0.7), over {@link appearance}. */
   contextAppearances?: Record<string, Appearance>;
+  /**
+   * The looks for every presentation context of the styles its styles are based on (core-vis 0.11's
+   * `arch-vis:basedOn`): a style set's named style, its concept's saved look — by the based-on style's IRI. With
+   * {@link basedOnContextLooks}, what `drawnLook` fills its own styles in from.
+   */
+  basedOnLooks?: Record<string, Appearance>;
+  /**
+   * Their looks for each presentation context, by the based-on style's IRI, then the context's: a named style's — the
+   * styles of its set based on it, each for a context — its concept's own looks for each (`arch-vis:conceptStyle`).
+   */
+  basedOnContextLooks?: Record<string, Record<string, Appearance>>;
   /** What its label says, as its own style gives it: one expression a presentation context, one for every context. */
   labelExpressions?: LabelExpressionInfo[];
   nodeIri: string;
@@ -122,6 +133,10 @@ export interface FigureColours {
 export interface LinkInfo {
   /** How the line looks in each presentation context it has a style for (core-vis 0.7), over {@link appearance}. */
   contextAppearances?: Record<string, Appearance>;
+  /** The looks its styles are based on, by IRI (core-vis 0.11), as a node's {@link NodeInfo.basedOnLooks}. */
+  basedOnLooks?: Record<string, Appearance>;
+  /** Their looks for each presentation context (core-vis 0.11), as a node's {@link NodeInfo.basedOnContextLooks}. */
+  basedOnContextLooks?: Record<string, Record<string, Appearance>>;
   linkIri: string;
   relationshipIri: string;
   /** What the link starts at: a node, or the link of the relationship it starts at. */
@@ -339,7 +354,10 @@ export interface ViewManager {
    * element's placement, a figure) or a link (a relationship's line, a line
    * from a note), by its IRI. `null` takes a value back to the default. A
    * style it shares, or one another tool wrote as a blank node, is copied to
-   * its own first, so the change is to it alone.
+   * its own first, so the change is to it alone — but a style set's named
+   * style, or its concept's saved look, is based on (core-vis 0.11), so it
+   * keeps following it. `basedOn` names the style its values are taken from
+   * where it sets none; `null` bases it on nothing.
    */
   setAppearance?(viewIri: string, iri: string, changes: AppearanceChanges, context?: string): void;
   /**

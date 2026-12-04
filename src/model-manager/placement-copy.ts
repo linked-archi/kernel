@@ -8,9 +8,14 @@
  * connector between the copied figures, a relationship between the copied placements of its ends, each with
  * its route, its looks and a name moved off its line. The source and the target may be different stores:
  * paste reads a copy's placements through a view manager over the copy and places them in the open view.
+ *
+ * A style based on another (core-vis 0.11) stays based on it where the target may be (`keepsBase`), and is
+ * detached otherwise — the base's looks for each presentation written on the copy's style for it — so that a copy
+ * looks as its original did either way, in every presentation.
  */
 
-import type { Bounds, FigureInfo, Point, ViewManager } from './interfaces.js';
+import { detachedLooks, type LookSources } from './appearance.js';
+import type { Bounds, FigureInfo, LinkInfo, Point, ViewManager } from './interfaces.js';
 
 /**
  * A figure as the target can place it. A reference opens a view of its own model: pasted into a model without
@@ -32,6 +37,13 @@ export interface PlacementCopyOptions {
   concept?: (iri: string) => string;
   /** Every position moved by this much. */
   offset?: Point;
+  /**
+   * Whether a copied style may stay based on `base` (core-vis 0.11's `arch-vis:basedOn`) where the copy draws
+   * `concept` in the target — none for a figure, a reference's view for a reference. Every base is kept when
+   * absent: in the same model, as *Duplicate view* copies. A style that may not is detached — the base's values
+   * written in where it sets none — so the copy looks as the original did.
+   */
+  keepsBase?: (base: string, concept: string | undefined) => boolean;
 }
 
 /** The placements made, by the source placement they copy. */
@@ -53,17 +65,28 @@ export function copyPlacements(
   const moved = (b: Bounds): Bounds => ({ ...b, x: b.x + dx, y: b.y + dy });
   const route = (points: Point[]): Point[] => points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
 
+  const keepsBase = options.keepsBase ?? (() => true);
+  /**
+   * A copy's looks — for every presentation and for each — as the target can take them: still based on their bases,
+   * or with what a base gave written in (`detachedLooks`), its looks for each presentation too.
+   */
+  const copiedLooks = (sources: LookSources, drawn: string | undefined) => detachedLooks(sources, (base) => !keepsBase(base, drawn));
+
   const nodes = source.getNodes(sourceViewIri).filter((node) => !options.nodes || options.nodes.has(node.nodeIri));
   const copies = new Map<string, string>();
   for (const node of nodes) {
     const figure = placeable(node.figure, target);
+    // The concept the copy draws in the target: what a base of its concept's own may be (`keepsBase`).
+    const drawn = figure ? (figure.kind === 'reference' ? figure.view : undefined) : concept(node.elementIri);
+    // A figure's look for every presentation is in it: copied with it, based on what it was or detached.
+    const looks = copiedLooks({ ...node, appearance: figure ?? node.appearance }, drawn);
     const copied = figure
-      ? target.addFigure!(targetViewIri, { ...figure, bounds: moved(node.bounds) })
+      ? target.addFigure!(targetViewIri, { ...figure, basedOn: undefined, ...looks.appearance, bounds: moved(node.bounds) })
       : target.addElementToView(targetViewIri, concept(node.elementIri), moved(node.bounds), { another: true });
     copies.set(node.nodeIri, copied);
     // Looking as it did: a figure's appearance is copied with it; its label saying what it said.
-    if (node.appearance) target.setAppearance!(targetViewIri, copied, node.appearance);
-    for (const [context, look] of Object.entries(node.contextAppearances ?? {})) target.setAppearance!(targetViewIri, copied, look, context);
+    if (!figure && looks.appearance) target.setAppearance!(targetViewIri, copied, looks.appearance);
+    for (const [context, look] of Object.entries(looks.contextAppearances ?? {})) target.setAppearance!(targetViewIri, copied, look, context);
     for (const label of node.labelExpressions ?? []) target.setLabelExpression!(targetViewIri, copied, label.context, label.expression);
     if (node.zOrder) target.setNodeZOrder?.(targetViewIri, copied, node.zOrder);
   }
@@ -73,6 +96,12 @@ export function copyPlacements(
   }
 
   const linkCopies = new Map<string, string>();
+  /** A line's looks — for every presentation and for each — on its copy, drawing `drawn` (none for a line from a note). */
+  const copyLinkLooks = (link: LinkInfo, copied: string, drawn: string | undefined) => {
+    const looks = copiedLooks(link, drawn);
+    if (looks.appearance) target.setAppearance!(targetViewIri, copied, looks.appearance);
+    for (const [context, look] of Object.entries(looks.contextAppearances ?? {})) target.setAppearance!(targetViewIri, copied, look, context);
+  };
   let pending = source.getLinks(sourceViewIri).filter((link) => !options.links || options.links.has(link.linkIri));
   for (;;) {
     const waiting = pending.filter((link) => {
@@ -85,8 +114,7 @@ export function copyPlacements(
           sourceNodeIri && targetNodeIri ? target.addConnector!(targetViewIri, { sourceNodeIri, targetNodeIri }, route(link.waypoints)) : undefined;
         if (!copied) return false;
         linkCopies.set(link.linkIri, copied);
-        if (link.appearance) target.setAppearance!(targetViewIri, copied, link.appearance);
-        for (const [context, look] of Object.entries(link.contextAppearances ?? {})) target.setAppearance!(targetViewIri, copied, look, context);
+        copyLinkLooks(link, copied, undefined);
         if (link.text) target.setConnectorText!(targetViewIri, copied, link.text);
         if (link.label) target.setLinkLabel!(targetViewIri, copied, moved(link.label));
         return false;
@@ -103,8 +131,7 @@ export function copyPlacements(
       );
       if (!copied) return true;
       linkCopies.set(link.linkIri, copied);
-      if (link.appearance) target.setAppearance!(targetViewIri, copied, link.appearance);
-      for (const [context, look] of Object.entries(link.contextAppearances ?? {})) target.setAppearance!(targetViewIri, copied, look, context);
+      copyLinkLooks(link, copied, concept(link.relationshipIri));
       // A name moved off the middle of its line stays where it was put.
       if (link.label) target.setLinkLabel!(targetViewIri, copied, moved(link.label));
       return false;

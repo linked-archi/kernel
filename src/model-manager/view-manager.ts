@@ -82,12 +82,15 @@ import { collectRelationshipQuads, relationshipsTouching } from './cascade.js';
 import {
   APPEARANCE_KEYS,
   APPEARANCE_PREDICATES,
-  appearanceObject,
+  STYLE_KEYS,
   appearanceOrNone,
   appearanceValue,
+  lookValues,
   type Appearance,
   type AppearanceChanges,
 } from './appearance.js';
+import { conceptStyleQuads } from './concept-styles.js';
+import { appearanceTerm, baseContextLooks } from './style-values.js';
 import type {
   Bounds,
   FigureColours,
@@ -286,7 +289,8 @@ export class OxigraphViewManager implements ViewManager {
 
   collectViewQuads(viewIri: string): Quad[] {
     const view = nn(viewIri);
-    const quads: Quad[] = [...this.read(view, null, null)];
+    // Its own triples, and its own looks (core-vis 0.11), which its references were drawn with.
+    const quads: Quad[] = [...this.read(view, null, null), ...conceptStyleQuads(this.store, viewIri)];
     // Everything drawn in it, with its routes…
     for (const node of this.read(null, T.visView, view)) {
       quads.push(...this.subjectQuads(node.subject));
@@ -378,8 +382,8 @@ export class OxigraphViewManager implements ViewManager {
     const [parentNode] = figure.parentIri ? this.nodeIrisFor(viewIri, figure.parentIri) : [];
     if (parentNode && parentNode !== nodeIri) quads.push(triple(node, T.inNode, nn(parentNode)));
     this.store.addQuads(quads);
-    // How it looks, as a copied view's figure does.
-    const appearance = appearanceOrNone(Object.fromEntries(APPEARANCE_KEYS.map((key) => [key, figure[key]])) as Appearance);
+    // How it looks, as a copied view's figure does — and the style it is based on (core-vis 0.11).
+    const appearance = appearanceOrNone(Object.fromEntries(STYLE_KEYS.map((key) => [key, figure[key]])) as Appearance);
     if (appearance) this.setAppearance(viewIri, nodeIri, appearance);
     return nodeIri;
   }
@@ -786,6 +790,8 @@ export class OxigraphViewManager implements ViewManager {
     return {
       nodeIri: node.value,
       elementIri,
+      // What it is drawn from besides its own styles: what they are based on.
+      ...this.inheritedLooks(node),
       ...(zOrder ? { zOrder } : {}),
       ...(labelExpressions.length > 0 ? { labelExpressions } : {}),
       ...(contextAppearances ? { contextAppearances } : {}),
@@ -821,6 +827,7 @@ export class OxigraphViewManager implements ViewManager {
     return {
       ...(appearance ? { appearance } : {}),
       ...(contextAppearances ? { contextAppearances } : {}),
+      ...this.inheritedLooks(link),
       ...(text ? { text } : {}),
       linkIri: link.value,
       relationshipIri,
@@ -967,7 +974,8 @@ export class OxigraphViewManager implements ViewManager {
     // A node or a link of this view, named by its own IRI.
     if (!this.objects(subject, T.visView).includes(viewIri)) return;
     if (!this.readNode(subject) && !this.objects(subject, T.rdfType).includes(IRI.Link)) return;
-    const keys = APPEARANCE_KEYS.filter((key) => changes[key] !== undefined);
+    // Its look's values, and the style it is based on (core-vis 0.11): a set's named style, its concept's own look.
+    const keys = STYLE_KEYS.filter((key) => changes[key] !== undefined);
     if (keys.length === 0) return;
     // A line's text put somewhere else along it: no longer where it was moved by hand.
     const current = context ? this.contextAppearancesOf(subject)?.[context] : this.appearanceOf(subject);
@@ -979,22 +987,11 @@ export class OxigraphViewManager implements ViewManager {
     for (const key of keys) {
       const predicate = nn(APPEARANCE_PREDICATES[key]);
       const value = changes[key];
-      const object = value === null || value === undefined ? undefined : appearanceObject(key, value);
+      const term = value === null || value === undefined ? undefined : appearanceTerm(key, value);
       // A value that is not one of the key's — a picture's address that is none — changes nothing.
-      if (value !== null && !object) continue;
+      if (value !== null && !term) continue;
       this.remove(this.read(style, predicate));
-      if (!object) continue;
-      const term =
-        'iri' in object
-          ? nn(object.iri)
-          : 'integer' in object
-            ? DataFactory.literal(String(object.integer), nn(NAMESPACES.xsd + 'integer'))
-            : 'uri' in object
-              ? DataFactory.literal(object.uri, nn(NAMESPACES.xsd + 'anyURI'))
-              : 'boolean' in object
-                ? DataFactory.literal(String(object.boolean), nn(NAMESPACES.xsd + 'boolean'))
-                : DataFactory.literal(object.string);
-      this.store.addQuads([triple(style, predicate, term)]);
+      if (term) this.store.addQuads([triple(style, predicate, term)]);
     }
     // Nothing left to say — but what it is, and the context it is for: no such style at all.
     if (this.read(style).every((q) => q.predicate.value === IRI.rdfType || q.predicate.value === IRI.inPresentationContext)) {
@@ -1035,6 +1032,33 @@ export class OxigraphViewManager implements ViewManager {
       if (context && look) looks[context] = look;
     }
     return Object.keys(looks).length > 0 ? looks : undefined;
+  }
+
+  /**
+   * What a node or a link is drawn from besides its own styles (core-vis 0.11, `drawnLook`): the looks its styles
+   * are based on, for every presentation context and for each, by the based-on style's IRI — a style set's named
+   * style and its looks for each context, its concept's saved look and its looks for each. A based-on style's own
+   * base is not followed: a style is based on one that is based on none (core-vis-shapes 0.7.0), so there is no
+   * chain to read, nor a loop.
+   */
+  private inheritedLooks(subject: Term): Pick<NodeInfo, 'basedOnLooks' | 'basedOnContextLooks'> {
+    const basedOnLooks: Record<string, Appearance> = {};
+    const basedOnContextLooks: Record<string, Record<string, Appearance>> = {};
+    const seen = new Set<string>();
+    for (const q of this.read(subject as NamedNode, T.visStyle)) {
+      for (const base of this.read(q.object as NamedNode, T.basedOn)) {
+        if (base.object.termType !== 'NamedNode' || seen.has(base.object.value)) continue;
+        seen.add(base.object.value);
+        const look = appearanceOrNone(lookValues(this.appearanceOfStyle(base.object)));
+        if (look) basedOnLooks[base.object.value] = look;
+        const forContexts = baseContextLooks(this.store, base.object);
+        if (forContexts) basedOnContextLooks[base.object.value] = forContexts;
+      }
+    }
+    return {
+      ...(Object.keys(basedOnLooks).length > 0 ? { basedOnLooks } : {}),
+      ...(Object.keys(basedOnContextLooks).length > 0 ? { basedOnContextLooks } : {}),
+    };
   }
 
   usedImages(): string[] {
@@ -1148,10 +1172,10 @@ export class OxigraphViewManager implements ViewManager {
     return style ? appearanceOrNone(this.appearanceOfStyle(style)) : undefined;
   }
 
-  /** What a style says of how its node or link looks. */
+  /** What a style says of how its node or link looks — and the style it is based on (core-vis 0.11). */
   private appearanceOfStyle(style: Term): Appearance {
     const appearance: Record<string, unknown> = {};
-    for (const key of APPEARANCE_KEYS) {
+    for (const key of STYLE_KEYS) {
       const term = this.read(style as NamedNode, nn(APPEARANCE_PREDICATES[key]))[0]?.object;
       const value = term ? appearanceValue(key, term) : undefined;
       if (value !== undefined) appearance[key] = value;
@@ -1177,9 +1201,22 @@ export class OxigraphViewManager implements ViewManager {
     if (current.length === 1 && this.isOwnStyle(subject.value, current[0]!.object)) return current[0]!.object as NamedNode;
     const own = nn(this.styleIriOf(subject.value));
     const quads: Quad[] = [triple(subject, T.visStyle, own), triple(own, T.rdfType, T.Style)];
+    // One base at most: a style is based on one style (core-vis 0.11).
+    let based = false;
     for (const q of current) {
+      // A style set's named style, or its concept's saved look, is not copied but based on: so it keeps following it.
+      if (this.isBase(subject, q.object)) {
+        if (!based) quads.push(triple(own, T.basedOn, q.object));
+        based = true;
+        continue;
+      }
       for (const said of this.read(q.object)) {
-        if (said.predicate.value !== IRI.rdfType) quads.push(triple(own, said.predicate as NamedNode, said.object));
+        if (said.predicate.value === IRI.rdfType) continue;
+        if (said.predicate.value === IRI.basedOn) {
+          if (based) continue;
+          based = true;
+        }
+        quads.push(triple(own, said.predicate as NamedNode, said.object));
       }
     }
     // What it replaces goes: a blank style only it used, and one named as its own — not a style others share.
@@ -1189,6 +1226,21 @@ export class OxigraphViewManager implements ViewManager {
     this.remove([...current, ...replaced]);
     this.store.addQuads(dedupe(quads));
     return own;
+  }
+
+  /**
+   * Whether `style` is one a diagram element's style is based on rather than a copy of (core-vis 0.11): a style
+   * set's named style, or the saved look — for every presentation context — of the concept `subject` draws.
+   */
+  private isBase(subject: Term, style: Term): boolean {
+    if (style.termType !== 'NamedNode') return false;
+    if (this.read(style as NamedNode, T.inStyleSet).length > 0) return true;
+    const concept = this.objects(subject, T.archElement)[0] ?? this.objects(subject, T.archRelationship)[0] ?? this.viewOf(subject);
+    return (
+      concept !== undefined &&
+      this.read(nn(concept), T.conceptStyle, style as NamedNode).length > 0 &&
+      this.read(style as NamedNode, T.inPresentationContext).length === 0
+    );
   }
 
   /** A blank-node style only `style` names — a converter's — whose quads go with what it styles. */

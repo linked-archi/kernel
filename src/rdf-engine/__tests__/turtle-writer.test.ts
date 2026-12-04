@@ -130,6 +130,18 @@ describe('writeTurtle', () => {
     expect(readByN3(ttl)).toEqual(canonical(quads));
   });
 
+  it('writes a style set with its kind’s prefix, its styles relative to @base (core-vis 0.11, R2)', () => {
+    const set = `${NS}styleset/2c9d61f0-8a4e-4b7d-9e31-5f6a7b8c9d0e`;
+    const style = `${set}/style/7e8f9a0b-1c2d-4e3f-8a5b-6c7d8e9f0a1b`;
+    const VIS = 'https://meta.linked.archi/core-vis#';
+    const quads = [...layoutModel(), t(set, `${RDF}type`, `${VIS}StyleSet`), t(style, `${VIS}inStyleSet`, set)];
+    const ttl = writeTurtle(quads, { prefixes: KNOWN, onlyUsed: true, model: MODEL });
+    expect(ttl).toContain(`@prefix mss: <${NS}styleset/>.`);
+    expect(ttl).toContain('mss:2c9d61f0-8a4e-4b7d-9e31-5f6a7b8c9d0e a arch-vis:StyleSet');
+    expect(ttl).toContain('<styleset/2c9d61f0-8a4e-4b7d-9e31-5f6a7b8c9d0e/style/7e8f9a0b-1c2d-4e3f-8a5b-6c7d8e9f0a1b> arch-vis:inStyleSet');
+    expect(readByN3(ttl)).toEqual(canonical(quads));
+  });
+
   it('is read back as written, by N3.js and by Oxigraph (R8)', () => {
     const quads = layoutModel();
     const ttl = writeTurtle(quads, { prefixes: KNOWN, onlyUsed: true, model: MODEL });

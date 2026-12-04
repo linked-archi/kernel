@@ -44,27 +44,27 @@ it and add it again. [npm trusted publishing](https://docs.npmjs.com/trusted-pub
 
 ## Each release
 
-For `0.1.6`:
+For `0.1.7`:
 
 1. **Assets as the site has them.** `npm run sync-assets -- --check --online` lists nothing as differing; else
    `npm run sync-assets`, and commit what it changed.
-2. **The version**, on a branch from an up-to-date `main`: `npm version 0.1.6 --no-git-tag-version`, then
+2. **The version**, on a branch from an up-to-date `main`: `npm version 0.1.7 --no-git-tag-version`, then
    `npm run typecheck && npm test`, a commit, and the merge into `main` once the workflow's checks pass.
-3. **The tag**, on `main`, pulled: `node -p 'require("./package.json").version'` says `0.1.6`; then
-   `git tag -a v0.1.6 -m "Release kernel 0.1.6"` and `git push origin v0.1.6`.
+3. **The tag**, on `main`, pulled: `node -p 'require("./package.json").version'` says `0.1.7`; then
+   `git tag -a v0.1.7 -m "Release kernel 0.1.7"` and `git push origin v0.1.7`.
 4. **The run's approval.** In *Actions*, the run waits at `npm` for the environment's reviewer: *Review
    deployments*, then approve. `package`'s summary gives the file's SHA-256 and integrity.
 5. **npm's approval**, with two-factor authentication: the package's *Staged Packages* tab on npmjs.com,
    *Approve*; or `npm stage list @linked.archi/kernel` for its id, then `npm stage approve <stage-id>`. Until
-   then `npm install @linked.archi/kernel@0.1.6` finds nothing.
-6. **Checked:** `npm view @linked.archi/kernel@0.1.6 dist.integrity` says the integrity of `package`'s
+   then `npm install @linked.archi/kernel@0.1.7` finds nothing.
+6. **Checked:** `npm view @linked.archi/kernel@0.1.7 dist.integrity` says the integrity of `package`'s
    summary, and the version's page on npmjs.com shows its provenance.
 7. **The consumers**, each its own change: la-gram (`package.json` and its packages' peers), Metamodel Studio
-   (`devDependencies`) and the workspace (`vendor/`, from `npm pack @linked.archi/kernel@0.1.6`) name `0.1.6`
+   (`devDependencies`) and the workspace (`vendor/`, from `npm pack @linked.archi/kernel@0.1.7`) name `0.1.7`
    exactly, and their lockfiles the registry's integrity. Each installs clean (`npm ci`) and runs its checks.
 
 ```console
-$ npm view @linked.archi/kernel@0.1.6 dist.integrity
+$ npm view @linked.archi/kernel@0.1.7 dist.integrity
 sha512-…
 ```
 

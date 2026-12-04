@@ -1,6 +1,6 @@
 {
   "name": "@linked.archi/kernel",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "The Linked.Archi model kernel: metamodel loading, permitted relationships, IRIs, model changes, diff and merge, SHACL validation and canonical Turtle, shared by la-gram and the Linked.Archi workspace.",
   "license": "Apache-2.0",
   "repository": {
@@ -42,6 +42,7 @@
     "./model-manager/appearance.js": "./src/model-manager/appearance.ts",
     "./model-manager/cascade.js": "./src/model-manager/cascade.ts",
     "./model-manager/clipboard.js": "./src/model-manager/clipboard.ts",
+    "./model-manager/concept-styles.js": "./src/model-manager/concept-styles.ts",
     "./model-manager/context-names.js": "./src/model-manager/context-names.ts",
     "./model-manager/custom-properties.js": "./src/model-manager/custom-properties.ts",
     "./model-manager/derivations.js": "./src/model-manager/derivations.ts",
@@ -76,6 +77,8 @@
     "./model-manager/resource-edits.js": "./src/model-manager/resource-edits.ts",
     "./model-manager/short-hash.js": "./src/model-manager/short-hash.ts",
     "./model-manager/snapshot-lines.js": "./src/model-manager/snapshot-lines.ts",
+    "./model-manager/style-sets.js": "./src/model-manager/style-sets.ts",
+    "./model-manager/style-values.js": "./src/model-manager/style-values.ts",
     "./model-manager/version-history.js": "./src/model-manager/version-history.ts",
     "./model-manager/view-from-results.js": "./src/model-manager/view-from-results.ts",
     "./model-manager/view-manager.js": "./src/model-manager/view-manager.ts",

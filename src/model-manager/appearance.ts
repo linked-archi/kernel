@@ -25,6 +25,15 @@
  * | `imagePosition` | `arch-vis:imagePosition` (0.7) | where: an `arch-vis:IconPlacement` — `TopLeft` … `BottomRight`, or `Fill` |
  * | `iconSymbol` | `arch-vis:iconSymbol` | a placement's own picture in place of its notation's glyph — with `IconCentric`, drawn as the figure; an `xsd:anyURI` as `image` |
  * | `useElementPicture` | `arch-vis:useElementPicture` (0.8) | `true`: its icon is its element's picture for the presentation shown — its badge in box-with-badge, its figure in icon mode; an `xsd:boolean` |
+ * | `basedOn` | `arch-vis:basedOn` (0.11) | the style its values are taken from where it sets none — a style set's named style, or its concept's own look — by IRI |
+ *
+ * ## Looks to share, and a concept's own (core-vis 0.11)
+ *
+ * `basedOn` is not a value of the look but where the values it does not set come from, so it is one of the
+ * {@link STYLE_KEYS} — what a style says — and none of the {@link APPEARANCE_KEYS}, the look's values. A
+ * diagram element is drawn with {@link drawnLook}: value by value, its style for the presentation shown, then
+ * the style that one is based on; its style for every presentation, then the style that one is based on; its
+ * concept's own look for the presentation shown — and, under all of them, its notation.
  *
  * ## A colour's alpha
  *
@@ -131,6 +140,12 @@ export interface Appearance {
   iconSymbol?: string;
   /** Its icon is its element's picture for the presentation shown — its badge, or its figure — followed, not copied (core-vis 0.8). */
   useElementPicture?: boolean;
+  /**
+   * The style it takes its values from where it sets none, followed as that one changes (core-vis 0.11): a style
+   * set's named style, or the look for every presentation of the concept it draws — by IRI. Not a value of the
+   * look: in {@link STYLE_KEYS}, not in {@link APPEARANCE_KEYS}.
+   */
+  basedOn?: string;
 }
 
 export type AppearanceKey = keyof Appearance;
@@ -138,7 +153,7 @@ export type AppearanceKey = keyof Appearance;
 /** Changes to an appearance: a value sets it, `null` takes it back to the default, absent leaves it. */
 export type AppearanceChanges = { [K in AppearanceKey]?: Appearance[K] | null };
 
-/** The keys, in the order the Appearance tab lists them. */
+/** A look's values, in the order the Appearance tab lists them — not `basedOn`, which says where they come from. */
 export const APPEARANCE_KEYS: readonly AppearanceKey[] = [
   'fillColor',
   'gradient',
@@ -163,6 +178,9 @@ export const APPEARANCE_KEYS: readonly AppearanceKey[] = [
   'iconSymbol',
   'useElementPicture',
 ];
+
+/** What a style says: its look's values, and the style it is based on (core-vis 0.11). */
+export const STYLE_KEYS: readonly AppearanceKey[] = [...APPEARANCE_KEYS, 'basedOn'];
 
 const ENUMERATIONS = {
   borderStyle: { SolidLine: VIS + 'SolidLine', DashedLine: VIS + 'DashedLine', DottedLine: VIS + 'DottedLine' },
@@ -201,6 +219,7 @@ export const APPEARANCE_PREDICATES: Record<AppearanceKey, string> = {
   imagePosition: VIS + 'imagePosition',
   iconSymbol: VIS + 'iconSymbol',
   useElementPicture: VIS + 'useElementPicture',
+  basedOn: VIS + 'basedOn',
 };
 
 /** How a value is written: an enumeration's member (an IRI), an integer, a boolean, or a string. */
@@ -213,7 +232,7 @@ export function appearanceObject(
     const iri = (ENUMERATIONS[key] as Record<string, string>)[String(value)];
     return iri ? { iri } : undefined;
   }
-  if (key === 'shapeType') {
+  if (key === 'shapeType' || key === 'basedOn') {
     const iri = String(value).trim();
     return /^[a-z][\w+.-]*:/i.test(iri) ? { iri } : undefined;
   }
@@ -240,7 +259,7 @@ export function appearanceValue<K extends AppearanceKey>(key: K, term: { termTyp
     const members = ENUMERATIONS[key] as Record<string, string>;
     return Object.keys(members).find((member) => members[member] === value) as Appearance[K] | undefined;
   }
-  if (key === 'shapeType') return (term.termType === 'NamedNode' ? value : undefined) as Appearance[K] | undefined;
+  if (key === 'shapeType' || key === 'basedOn') return (term.termType === 'NamedNode' ? value : undefined) as Appearance[K] | undefined;
   if (key === 'lineWidth' || key === 'fontSize') {
     const n = Number(value);
     return (Number.isFinite(n) && n > 0 ? n : undefined) as Appearance[K] | undefined;
@@ -364,9 +383,9 @@ function round3(n: number): number {
   return Math.round(n * 1000) / 1000;
 }
 
-/** Whether two appearances say the same. */
+/** Whether two appearances say the same — the style each is based on too. */
 export function sameAppearance(a: Appearance | undefined, b: Appearance | undefined): boolean {
-  return APPEARANCE_KEYS.every((key) => (a?.[key] ?? undefined) === (b?.[key] ?? undefined));
+  return STYLE_KEYS.every((key) => (a?.[key] ?? undefined) === (b?.[key] ?? undefined));
 }
 
 /** The look a style — a notation's, a thing's own — says, from whatever of the keys it has. */
@@ -383,7 +402,112 @@ export function lookOf(style: object | undefined): Appearance {
   return look as Appearance;
 }
 
-/** An appearance with nothing set is none. */
+/** An appearance with nothing set is none — one based on a style says something. */
 export function appearanceOrNone(appearance: Appearance): Appearance | undefined {
-  return APPEARANCE_KEYS.some((key) => appearance[key] !== undefined) ? appearance : undefined;
+  return STYLE_KEYS.some((key) => appearance[key] !== undefined) ? appearance : undefined;
+}
+
+/** A look's values alone: what `appearance` sets of the {@link APPEARANCE_KEYS}, without the style it is based on. */
+export function lookValues(appearance: Appearance | undefined): Appearance {
+  const values: Record<string, unknown> = {};
+  for (const key of APPEARANCE_KEYS) if (appearance?.[key] !== undefined) values[key] = appearance[key];
+  return values as Appearance;
+}
+
+/**
+ * What a style says once it is no longer based on another (core-vis 0.11's detaching): its own values, and the
+ * values of the style it was based on where it sets none — so it looks as it did — with no `basedOn`.
+ */
+export function detachedLook(appearance: Appearance, base: Appearance | undefined): Appearance {
+  return { ...lookValues(base), ...lookValues(appearance) };
+}
+
+/** What a diagram element is drawn from, besides its notation: as a node's or a link's info gives it. */
+export interface LookSources {
+  /** Its style for every presentation context. */
+  appearance?: Appearance;
+  /** Its style for each presentation context it has one for. */
+  contextAppearances?: Record<string, Appearance>;
+  /** The looks for every presentation context of the styles its styles are based on (`basedOn`), by their IRIs. */
+  basedOnLooks?: Record<string, Appearance>;
+  /**
+   * Their looks for each presentation context (core-vis 0.11), by the based-on style's IRI, then the context's: a
+   * named style's — the styles of its set based on it, each for a context — or its concept's own looks for each.
+   */
+  basedOnContextLooks?: Record<string, Record<string, Appearance>>;
+}
+
+/**
+ * What a style based on `base` takes from it, drawn for `context`: the base's look for that context over its look
+ * for every context — for no context, the latter alone. Empty for no base.
+ */
+export function baseLook(sources: LookSources, base: string | undefined, context?: string): Appearance {
+  if (!base) return {};
+  return { ...lookValues(sources.basedOnLooks?.[base]), ...lookValues(context ? sources.basedOnContextLooks?.[base]?.[context] : undefined) };
+}
+
+/**
+ * The look a diagram element is drawn with for `context` — or for no presentation context — over its notation,
+ * which the caller draws under it (core-vis 0.11's order, `arch-vis:style`). Value by value, the first that
+ * says it:
+ *
+ * 1. its style for `context`; then the style that one is based on, its look for `context`, then for every context;
+ * 2. its style for every context; then the style that one is based on, the same way ({@link baseLook}).
+ *
+ * A named style, or its concept's own look, is drawn only where one of its styles is based on it. `undefined` when
+ * nothing sets a value. Never `basedOn`: what it names is read already.
+ */
+export function drawnLook(sources: LookSources, context?: string): Appearance | undefined {
+  const own = sources.appearance;
+  const forContext = context ? sources.contextAppearances?.[context] : undefined;
+  // From the last to win to the first: each layer's values over those under it.
+  const layers = [baseLook(sources, own?.basedOn, context), own, baseLook(sources, forContext?.basedOn, context), forContext];
+  const look: Record<string, unknown> = {};
+  for (const layer of layers) Object.assign(look, lookValues(layer));
+  return appearanceOrNone(look as Appearance);
+}
+
+/**
+ * A diagram element's styles with the bases `detach` says go — given the base and the context the style is for, none
+ * for every context — written into them (meta's DD-47), so that it is drawn as before for every presentation context:
+ * a style based on one takes its values where it sets none — for a
+ * context, the base's look for that context first ({@link baseLook}) — and is based on nothing. The base of its
+ * style for every context gives its looks for each context to its style for that context, made where it has none,
+ * wherever nothing drawn before them there sets the value. What a paste into another model, which does not have the
+ * style, writes (`placement-copy.ts`), and what deleting a style writes in the store (`style-values.ts`'
+ * `detachAllChange`).
+ */
+export function detachedLooks(
+  sources: LookSources,
+  detach: (base: string, context: string | undefined) => boolean,
+): { appearance?: Appearance; contextAppearances?: Record<string, Appearance> } {
+  const own = sources.appearance;
+  const goesEvery = own?.basedOn && detach(own.basedOn, undefined) ? own.basedOn : undefined;
+  const appearance = goesEvery ? appearanceOrNone(detachedLook(own!, baseLook(sources, goesEvery))) : own;
+  const ownValues = lookValues(own);
+  const contextIris = new Set([
+    ...Object.keys(sources.contextAppearances ?? {}),
+    ...(goesEvery ? Object.keys(sources.basedOnContextLooks?.[goesEvery] ?? {}) : []),
+  ]);
+  const contextAppearances: Record<string, Appearance> = {};
+  for (const context of [...contextIris].sort()) {
+    const style = sources.contextAppearances?.[context];
+    const goes = style?.basedOn && detach(style.basedOn, context) ? style.basedOn : undefined;
+    const look: Record<string, unknown> = goes ? { ...baseLook(sources, goes, context), ...lookValues(style) } : { ...style };
+    // What its style for every context took from its base for this context, where nothing before it says it.
+    if (goesEvery) {
+      const kept = goes ? {} : baseLook(sources, style?.basedOn, context);
+      const given = lookValues(sources.basedOnContextLooks?.[goesEvery]?.[context]);
+      for (const key of APPEARANCE_KEYS) {
+        if (given[key] === undefined || look[key] !== undefined || kept[key] !== undefined || ownValues[key] !== undefined) continue;
+        look[key] = given[key];
+      }
+    }
+    const result = appearanceOrNone(look as Appearance);
+    if (result) contextAppearances[context] = result;
+  }
+  return {
+    ...(appearance ? { appearance } : {}),
+    ...(Object.keys(contextAppearances).length > 0 ? { contextAppearances } : {}),
+  };
 }

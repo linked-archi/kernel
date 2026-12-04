@@ -3,7 +3,7 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { DataFactory, Parser } from 'n3';
-import type { NamedNode } from '@rdfjs/types';
+import type { NamedNode, Quad } from '@rdfjs/types';
 import { OxigraphRdfStore } from '../../rdf-engine/rdf-store.js';
 import { ObservableRdfStore } from '../../rdf-engine/observable-store.js';
 import { NAMESPACES } from '../../rdf-engine/namespaces.js';
@@ -13,6 +13,8 @@ import { OxigraphViewManager } from '../view-manager.js';
 import { applyFolderChange, moveToFolder, newFolder } from '../folders.js';
 import { snapshotOf } from '../version-history.js';
 import { IRI, T, langLiteral, nn, triple } from '../vocabulary.js';
+import { conceptStyleChange } from '../concept-styles.js';
+import { namedStyleChange, namedStyleLookIri, newNamedStyleChange, newStyleSetChange } from '../style-sets.js';
 import {
   copyConcepts,
   copyFromView,
@@ -329,6 +331,83 @@ describe('into another model (R9)', () => {
       { iri: thing, reason: 'unknown-type' },
       { iri: r3, reason: 'end-left-out' },
     ]);
+  });
+});
+
+describe('a style based on another (core-vis 0.11; meta’s DD-47)', () => {
+  let strategic: string;
+  let set: string;
+  let saved: string;
+  let copy: ClipboardFragment;
+  const apply = (change: { remove: Quad[]; add: Quad[] }) => {
+    if (change.remove.length > 0) store.removeQuads(change.remove);
+    if (change.add.length > 0) store.addQuads(change.add);
+  };
+  beforeEach(() => {
+    const made = newStyleSetChange(store, MODEL, 'Looks');
+    apply(made);
+    set = made.iri;
+    const style = newNamedStyleChange(set, 'Strategic', { fillColor: '#ffd600', lineWidth: 3 });
+    apply(style);
+    strategic = style.iri;
+    apply(conceptStyleChange(store, b, undefined, { fillColor: '#1b5e20' }));
+    saved = `${b}/style`;
+    deps.views.setAppearance!(v1, nodeOf(v1, a), { lineWidth: 1, basedOn: strategic });
+    deps.views.setAppearance!(v1, nodeOf(v1, b), { basedOn: saved });
+    copy = copyFromView(store, deps.views, source(v1), [nodeOf(v1, a), nodeOf(v1, b)]);
+  });
+
+  it('is copied with what it is based on, which a paste writes in where it may not stay based on it', () => {
+    const held = new Set(copy.quads.map((q) => q.subject.value));
+    expect(held.has(strategic)).toBe(true);
+    expect(held.has(saved)).toBe(true);
+    // Not the set itself: a paste never makes one.
+    expect(held.has(set)).toBe(false);
+  });
+
+  it('into another view of the model: still based on the set’s style and on the concept’s saved look', () => {
+    pasteFragment(deps, copy, { modelIri: MODEL, viewIri: v2 });
+    expect(deps.views.getNode(v2, a)?.appearance).toEqual({ lineWidth: 1, basedOn: strategic });
+    expect(deps.views.getNode(v2, b)?.appearance).toEqual({ basedOn: saved });
+  });
+
+  it('into the same view, as copies: still based on the set’s style; the copy has no saved look, so it takes its values', () => {
+    const result = pasteFragment(deps, copy, { modelIri: MODEL, viewIri: v1 });
+    const placed = result.nodes.map((n) => deps.views.getNode(v1, n)!);
+    const ofA = placed.find((n) => n.elementIri === result.copied.get(a))!;
+    const ofB = placed.find((n) => n.elementIri === result.copied.get(b))!;
+    expect(ofA.appearance).toEqual({ lineWidth: 1, basedOn: strategic });
+    expect(ofB.appearance).toEqual({ fillColor: '#1b5e20' });
+  });
+
+  it('into another model, with looks for a presentation: written in for that presentation too', () => {
+    const EXECUTIVE = 'https://example.org/contexts#Executive';
+    apply(namedStyleChange(store, strategic, { fillColor: '#d93025' }, EXECUTIVE));
+    apply(conceptStyleChange(store, b, EXECUTIVE, { fontColor: '#ffffff' }));
+    const withLooks = copyFromView(store, deps.views, source(v1), [nodeOf(v1, a), nodeOf(v1, b)]);
+    const held = new Set(withLooks.quads.map((q) => q.subject.value));
+    expect(held.has(namedStyleLookIri(strategic, EXECUTIVE))).toBe(true);
+    const otherView = deps.views.createView('Diagram', undefined, { modelIri: OTHER_MODEL }).value;
+    const pasted = pasteFragment(deps, withLooks, { modelIri: OTHER_MODEL, viewIri: otherView }).nodes.map((n) => deps.views.getNode(otherView, n)!);
+    expect(pasted.map((n) => [n.appearance, n.contextAppearances])).toEqual(
+      expect.arrayContaining([
+        [{ fillColor: '#ffd600', lineWidth: 1 }, { [EXECUTIVE]: { fillColor: '#d93025' } }],
+        [{ fillColor: '#1b5e20' }, { [EXECUTIVE]: { fontColor: '#ffffff' } }],
+      ]),
+    );
+    expect(store.getQuads(null, nn(NAMESPACES['arch-vis'] + 'basedOn'), null).filter((q) => q.subject.value.startsWith(otherView))).toEqual([]);
+  });
+
+  it('into another model: the values written in — unless it uses the set too', () => {
+    const otherView = deps.views.createView('Diagram', undefined, { modelIri: OTHER_MODEL }).value;
+    const first = pasteFragment(deps, copy, { modelIri: OTHER_MODEL, viewIri: otherView });
+    const looks = first.nodes.map((n) => deps.views.getNode(otherView, n)!.appearance);
+    expect(looks).toEqual(expect.arrayContaining([{ fillColor: '#ffd600', lineWidth: 1 }, { fillColor: '#1b5e20' }]));
+    store.addQuads([triple(nn(OTHER_MODEL), T.usesStyleSet, nn(set))]);
+    const second = pasteFragment(deps, copy, { modelIri: OTHER_MODEL, viewIri: otherView });
+    expect(second.nodes.map((n) => deps.views.getNode(otherView, n)!.appearance)).toEqual(
+      expect.arrayContaining([{ lineWidth: 1, basedOn: strategic }, { fillColor: '#1b5e20' }]),
+    );
   });
 });
 

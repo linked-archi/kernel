@@ -33,6 +33,7 @@
 import type { NamedNode, Quad, Term } from '@rdfjs/types';
 import type { RdfStore } from '../rdf-engine/interfaces.js';
 import { NAMESPACES } from '../rdf-engine/namespaces.js';
+import { conceptStyleQuads } from './concept-styles.js';
 import { CUSTOM_PROPERTY } from './custom-properties.js';
 import { IRI, T, dedupe, nn, relationshipClassAmong } from './vocabulary.js';
 
@@ -107,11 +108,12 @@ export function relationshipClassOf(store: RdfStore, relationshipIri: string): s
 /**
  * What goes with a diagram element or a concept that nothing else uses: a
  * node's or a link's own styles (`arch-vis:style`, each context's too) and the label expressions they
- * gives (core-vis 0.7), and a concept's SKOS-XL names and pictures (core 0.5.0)
- * — each only when no other subject points at it.
+ * gives (core-vis 0.7), a concept's SKOS-XL names and pictures (core 0.5.0) and its own looks (core-vis 0.11's
+ * `arch-vis:conceptStyle`) — each only when no other subject points at it.
  */
 function ownedQuads(store: RdfStore, subject: Term): Quad[] {
-  const quads: Quad[] = [];
+  // Its own looks: its diagram elements, based on them, go with it too.
+  const quads: Quad[] = [...conceptStyleQuads(store, subject.value)];
   const alone = (predicate: NamedNode, object: Term) => store.getQuads(null, predicate, object as NamedNode).length <= 1;
   for (const style of store.getQuads(subject as NamedNode, T.visStyle)) {
     if (style.object.termType === 'Literal' || !alone(T.visStyle, style.object)) continue;

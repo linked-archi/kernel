@@ -16,7 +16,7 @@
  *
  * ```
  * {ns}model                              the arch:Model
- * {ns}{kind}/{uuid}                      an element, relationship, view or folder
+ * {ns}{kind}/{uuid}                      an element, relationship, view, folder or style set
  * {view}#node-{uuid}  {view}#link-{uuid} a shape drawn in a view, named in the view's IRI
  * {owner}/{part}[/{key}]                 a part: {concept}/name/{context}, {folder}/item/{digest}, …
  * {shape}-{part}[-{key}]                 a shape's part: {node}-style, {link}-points-{i}, {link}-point-{i}, …
@@ -68,8 +68,11 @@ export function uuid(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** Kinds of resource minted in a model's namespace, `{ns}{kind}/{uuid}`. A shape is minted in its view: {@link mintShapeIri}. */
-export type MintKind = 'element' | 'relationship' | 'view' | 'folder';
+/**
+ * Kinds of resource minted in a model's namespace, `{ns}{kind}/{uuid}` — a style set's too (core-vis 0.11's
+ * `arch-vis:StyleSet`, kept in the model). A shape is minted in its view: {@link mintShapeIri}.
+ */
+export type MintKind = 'element' | 'relationship' | 'view' | 'folder' | 'styleset';
 
 /** Kinds of shape drawn in a view. */
 export type ShapeKind = 'node' | 'link';

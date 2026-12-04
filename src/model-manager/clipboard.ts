@@ -27,6 +27,8 @@ import { N3TtlSerializer } from '../rdf-engine/ttl-serializer.js';
 import { NAMESPACES } from '../rdf-engine/namespaces.js';
 import { OxigraphViewManager } from './view-manager.js';
 import { copyPlacements } from './placement-copy.js';
+import { mayBaseOn } from './style-sets.js';
+import { baseContextLookQuads } from './style-values.js';
 import { isFolder, membershipQuads } from './folders.js';
 import { AUTO_LAYOUT } from './grid.js';
 import { quadsOf, snapshotOf } from './version-history.js';
@@ -182,10 +184,11 @@ function conceptQuads(store: RdfStore, iri: string, modelIri: string): Quad[] {
  * named under the placement — `{node}-style`, `{link}-points-0`, `{link}-label` (DD-41, and as la-gram named
  * them before), or `{node}/style`, `{link}/points/0`, `{link}/label` — and through its style, its label
  * expressions, its moved name and its route's cells and points, which may be named otherwise (another
- * tool's, or shared).
+ * tool's, or shared). And the style its style is based on (core-vis 0.11) — a set's named style, its concept's
+ * saved look — whose values a paste writes in where it may not stay based on it; never the set itself.
  */
 function placementQuads(store: RdfStore, placementIri: string): Quad[] {
-  const FOLLOWED = new Set([IRI.visStyle, IRI.labelExpression, IRI.visLabel, IRI.points, IRI.rdfFirst, IRI.rdfRest]);
+  const FOLLOWED = new Set([IRI.visStyle, IRI.labelExpression, IRI.visLabel, IRI.points, IRI.rdfFirst, IRI.rdfRest, IRI.basedOn]);
   const quads: Quad[] = [];
   const seen = new Set<string>();
   const queue: Term[] = [nn(placementIri)];
@@ -205,6 +208,8 @@ function placementQuads(store: RdfStore, placementIri: string): Quad[] {
       if (owned) queue.push(o);
     }
   }
+  // The based-on styles' looks for each presentation context, which a paste writes in with them (core-vis 0.11).
+  for (const q of quads.filter((quad) => quad.predicate.value === IRI.basedOn)) quads.push(...baseContextLookQuads(store, q.object));
   return quads;
 }
 
@@ -519,6 +524,9 @@ export function pasteFragment(deps: PasteDeps, fragment: ClipboardFragment, targ
         links: new Set(links.map((l) => l.linkIri)),
         concept: conceptIn,
         offset,
+        // Based on a style the target has and may be based on — a set it uses, the concept's own look — it stays
+        // so; otherwise the style's values are written in (core-vis 0.11; meta's DD-47).
+        keepsBase: (base, concept) => mayBaseOn(store, target.modelIri, concept, base),
       });
       result.nodes = [...placed.nodes.values()];
       result.links = [...placed.links.values()];

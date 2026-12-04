@@ -17,6 +17,9 @@ import { copyFromView, pasteFragment, type PasteDeps } from '../clipboard.js';
 import { ModelIO } from '../../import-export/model-io.js';
 import { contextNameChange } from '../context-names.js';
 import { pictureChange } from '../element-pictures.js';
+import { conceptStyleChange } from '../concept-styles.js';
+import { layoutReport } from '../iri-conformance.js';
+import { newNamedStyleChange, newStyleSetChange } from '../style-sets.js';
 import { IRI, T, langLiteral, nn, quadKey, triple } from '../vocabulary.js';
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
@@ -259,6 +262,30 @@ describe('what la-gram mints (R11, R12)', () => {
     const all = [...subjects()];
     expect(all.filter((s) => s.split('#').length > 2)).toEqual([]);
     expect(all.filter((s) => s.startsWith(`${view}#`)).every((s) => /#(?:node|link)-[^/]+$/.test(s))).toBe(true);
+  });
+
+  it('names a style set `{ns}styleset/{uuid}`, its styles under it, and a concept’s own looks under the concept (core-vis 0.11)', () => {
+    store.addQuads([triple(nn(MODEL), T.rdfType, T.Model)]);
+    const apply = (change: { remove: Quad[]; add: Quad[] }) => {
+      if (change.remove.length > 0) store.removeQuads(change.remove);
+      if (change.add.length > 0) store.addQuads(change.add);
+    };
+    const a = deps.elements.createElement(`${AM4}ApplicationComponent`, MODEL, { label: 'A' }).value;
+    const set = newStyleSetChange(store, MODEL, 'Looks');
+    apply(set);
+    expect(set.iri).toMatch(new RegExp(`^${NS}styleset/${UUID}$`));
+    const style = newNamedStyleChange(set.iri, 'Strategic', { fillColor: '#ffd600' });
+    apply(style);
+    expect(style.iri).toMatch(new RegExp(`^${set.iri}/style/${UUID}$`));
+    apply(conceptStyleChange(store, a, undefined, { fillColor: '#1b5e20' }));
+    apply(conceptStyleChange(store, a, CONTEXT, { fillColor: '#000000' }));
+    const looks = objects(a, IRI.conceptStyle);
+    expect(looks).toHaveLength(2);
+    expect(looks).toContain(`${a}/style`);
+    expect(looks.find((look) => look !== `${a}/style`)).toMatch(new RegExp(`^${a}/style/[0-9a-f]{8}$`));
+    // In the layout, every one of them: a resource of its own, or a part under its one owner.
+    const report = layoutReport(store.getQuads(null, null, null))!;
+    expect(Object.values(report.iris).flat()).toEqual([]);
   });
 
   it('mints a relationship drawn with no model named in its source’s model’s namespace', () => {

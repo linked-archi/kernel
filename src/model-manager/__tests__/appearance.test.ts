@@ -1,13 +1,21 @@
 import { describe, it, expect } from 'vitest';
 import {
+  APPEARANCE_KEYS,
+  STYLE_KEYS,
   appearanceObject,
+  appearanceOrNone,
   appearanceValue,
+  baseLook,
   colourAlpha,
   cssColour,
+  detachedLook,
+  detachedLooks,
+  drawnLook,
   fontStyleOf,
   hexColour,
   imageUri,
   lookOf,
+  lookValues,
   parseColour,
   sameAppearance,
   withAlpha,
@@ -103,5 +111,98 @@ describe('an appearance’s values, as core-vis writes them', () => {
     expect(appearanceObject('iconSymbol', 'file:///logo.png')).toBeUndefined();
     expect(appearanceValue('iconSymbol', { termType: 'Literal', value: 'data:image/png;base64,iVBORw0KGgo=' })).toBe('data:image/png;base64,iVBORw0KGgo=');
     expect(lookOf({ iconSymbol: 'https://meta.linked.archi/archimate4/icons/glyphs/actor.svg', fillColor: '#ffffb5' })).toEqual({ fillColor: '#ffffb5' });
+  });
+});
+
+describe('a style based on another (core-vis 0.11)', () => {
+  const STRATEGIC = 'https://example.org/m/styleset/s1/style/strategic';
+  const SAVED = 'https://example.org/m/element/booking/style';
+  const EXECUTIVE = 'https://example.org/contexts#Executive';
+  const DEVELOPER = 'https://example.org/contexts#Developer';
+
+  it('names the style it is based on by IRI — a style that says it, not a value of the look', () => {
+    expect(appearanceObject('basedOn', STRATEGIC)).toEqual({ iri: STRATEGIC });
+    expect(appearanceObject('basedOn', 'not an IRI')).toBeUndefined();
+    expect(appearanceValue('basedOn', { termType: 'NamedNode', value: STRATEGIC })).toBe(STRATEGIC);
+    expect(appearanceValue('basedOn', { termType: 'Literal', value: STRATEGIC })).toBeUndefined();
+    expect(STYLE_KEYS).toEqual([...APPEARANCE_KEYS, 'basedOn']);
+    expect(APPEARANCE_KEYS).not.toContain('basedOn');
+    // A notation's look never has one; a style based on one says something; two based on different ones differ.
+    expect(lookOf({ fillColor: '#ffffb5', basedOn: STRATEGIC })).toEqual({ fillColor: '#ffffb5' });
+    expect(appearanceOrNone({ basedOn: STRATEGIC })).toEqual({ basedOn: STRATEGIC });
+    expect(sameAppearance({ basedOn: STRATEGIC }, { basedOn: SAVED })).toBe(false);
+    expect(lookValues({ fillColor: '#ffffb5', basedOn: STRATEGIC })).toEqual({ fillColor: '#ffffb5' });
+  });
+
+  it('is drawn value by value: its style for the context, then its base’s look for the context and for every context; its style for every context, then its base, the same way', () => {
+    const sources = {
+      appearance: { lineWidth: 2, basedOn: SAVED },
+      contextAppearances: { [EXECUTIVE]: { fontStyle: 'bold', basedOn: STRATEGIC } },
+      basedOnLooks: {
+        [SAVED]: { fillColor: '#1b5e20', lineWidth: 4, fontColor: '#ffffff' },
+        [STRATEGIC]: { fillColor: '#ffd600', fontStyle: 'italic', textPosition: 'top' as const },
+      },
+      basedOnContextLooks: {
+        [STRATEGIC]: { [EXECUTIVE]: { textPosition: 'bottom' as const } },
+        [SAVED]: { [EXECUTIVE]: { fontName: 'Georgia', lineWidth: 6 }, [DEVELOPER]: { fontColor: '#00ff00' } },
+      },
+    };
+    expect(drawnLook(sources, EXECUTIVE)).toEqual({
+      fontStyle: 'bold', // 1: its style for the context
+      textPosition: 'bottom', // 1: the style that one is based on, its look for the context…
+      fillColor: '#ffd600', // …then for every context
+      lineWidth: 2, // 2: its style for every context, over its base's look for the context
+      fontName: 'Georgia', // 2: the style that one is based on, its look for the context…
+      fontColor: '#ffffff', // …then for every context
+    });
+    // Drawn for another context: its style for every context, then its base for that context and for every one.
+    expect(drawnLook(sources, DEVELOPER)).toEqual({ lineWidth: 2, fillColor: '#1b5e20', fontColor: '#00ff00' });
+    // For none: its style for every context, then its base for every context.
+    expect(drawnLook(sources)).toEqual({ lineWidth: 2, fillColor: '#1b5e20', fontColor: '#ffffff' });
+    expect(baseLook(sources, SAVED, EXECUTIVE)).toEqual({ fillColor: '#1b5e20', lineWidth: 6, fontColor: '#ffffff', fontName: 'Georgia' });
+    expect(baseLook(sources, undefined, EXECUTIVE)).toEqual({});
+    // A base that is not there gives nothing; nothing at all is no look.
+    expect(drawnLook({ appearance: { basedOn: STRATEGIC } })).toBeUndefined();
+    expect(drawnLook({}, EXECUTIVE)).toBeUndefined();
+  });
+
+  it('detached, it keeps its own values and takes its base’s where it sets none', () => {
+    expect(detachedLook({ lineWidth: 2, basedOn: SAVED }, { fillColor: '#1b5e20', lineWidth: 4 })).toEqual({ fillColor: '#1b5e20', lineWidth: 2 });
+    expect(detachedLook({ basedOn: SAVED }, undefined)).toEqual({});
+  });
+
+  it('detached from its bases, a diagram element is drawn as it was for every context: their looks for each written on its style for it', () => {
+    const sources = {
+      appearance: { lineWidth: 2, basedOn: SAVED },
+      contextAppearances: { [EXECUTIVE]: { fontStyle: 'bold', basedOn: STRATEGIC } },
+      basedOnLooks: {
+        [SAVED]: { fillColor: '#1b5e20', lineWidth: 4 },
+        [STRATEGIC]: { fillColor: '#ffd600' },
+      },
+      basedOnContextLooks: {
+        [SAVED]: { [EXECUTIVE]: { fillColor: '#000000', fontName: 'Georgia', lineWidth: 6 }, [DEVELOPER]: { fontColor: '#00ff00' } },
+      },
+    };
+    const contexts = [undefined, EXECUTIVE, DEVELOPER, 'https://example.org/contexts#Other'];
+    const same = (after: ReturnType<typeof detachedLooks>) => {
+      for (const context of contexts) expect(drawnLook({ ...sources, ...after }, context), context ?? 'no context').toEqual(drawnLook(sources, context));
+    };
+    // Its style for every context detached: its base's looks for each go to its style for that context, under what
+    // is drawn before them there — its style for executives keeps its own base, which gives the fill.
+    const fromSaved = detachedLooks(sources, (base, context) => base === SAVED && context === undefined);
+    expect(fromSaved).toEqual({
+      appearance: { fillColor: '#1b5e20', lineWidth: 2 },
+      contextAppearances: {
+        [DEVELOPER]: { fontColor: '#00ff00' },
+        [EXECUTIVE]: { fontStyle: 'bold', basedOn: STRATEGIC, fontName: 'Georgia' },
+      },
+    });
+    same(fromSaved);
+    // Both detached, as from another model's paste: based on nothing, drawn the same.
+    const fromBoth = detachedLooks(sources, () => true);
+    expect(fromBoth.contextAppearances?.[EXECUTIVE]).toEqual({ fillColor: '#ffd600', fontStyle: 'bold', fontName: 'Georgia' });
+    same(fromBoth);
+    // Nothing detached: as it was.
+    expect(detachedLooks(sources, () => false)).toEqual({ appearance: sources.appearance, contextAppearances: sources.contextAppearances });
   });
 });
