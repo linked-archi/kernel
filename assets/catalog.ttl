@@ -14,7 +14,7 @@
   dcterms:language <http://id.loc.gov/vocabulary/iso639-1/en>;
   dcterms:license <https://creativecommons.org/licenses/by/4.0/>;
   dcterms:issued "2024-06-01"^^xsd:date;
-  dcterms:modified "2026-12-02"^^xsd:date;
+  dcterms:modified "2026-12-04"^^xsd:date;
   dcterms:publisher <https://linked.archi>;
   foaf:homepage <https://meta.linked.archi/>;
   dcat:themeTaxonomy <https://meta.linked.archi/catalog#themes>;
@@ -28,27 +28,26 @@
     <https://meta.linked.archi/arch-decision/metamodel>, <https://meta.linked.archi/arch-decision/tax>,
     <https://meta.linked.archi/arch-processes>, <https://meta.linked.archi/arch-processes-shapes>,
     <https://meta.linked.archi/arch-processes/metamodel>, <https://meta.linked.archi/arch-processes/tax>,
-    <https://meta.linked.archi/archimate/crossmappings-3.2-4.0>, <https://meta.linked.archi/archimate/framework>,
-    <https://meta.linked.archi/archimate3/deliverable-templates>, <https://meta.linked.archi/archimate3/derivation>,
-    <https://meta.linked.archi/archimate3/element-shapes>, <https://meta.linked.archi/archimate3/metamodel>,
-    <https://meta.linked.archi/archimate3/notation>, <https://meta.linked.archi/archimate3/onto>,
-    <https://meta.linked.archi/archimate3/onto/3.0>, <https://meta.linked.archi/archimate3/onto/3.1>,
-    <https://meta.linked.archi/archimate3/presentation-contexts>, <https://meta.linked.archi/archimate3/principle-shapes>,
-    <https://meta.linked.archi/archimate3/questions>, <https://meta.linked.archi/archimate3/reference-data>,
-    <https://meta.linked.archi/archimate3/reference-models>, <https://meta.linked.archi/archimate3/relationship-tables>,
-    <https://meta.linked.archi/archimate3/shapes>, <https://meta.linked.archi/archimate3/tax>,
-    <https://meta.linked.archi/archimate3/tax/3.0>, <https://meta.linked.archi/archimate3/tax/3.1>,
-    <https://meta.linked.archi/archimate3/viewpoint-shapes>, <https://meta.linked.archi/archimate3/viewpoints>,
-    <https://meta.linked.archi/archimate4/deliverable-templates>, <https://meta.linked.archi/archimate4/derivation>,
-    <https://meta.linked.archi/archimate4/element-shapes>, <https://meta.linked.archi/archimate4/metamodel>,
-    <https://meta.linked.archi/archimate4/notation>, <https://meta.linked.archi/archimate4/onto>,
-    <https://meta.linked.archi/archimate4/presentation-contexts>, <https://meta.linked.archi/archimate4/principle-shapes>,
-    <https://meta.linked.archi/archimate4/questions>, <https://meta.linked.archi/archimate4/reference-data>,
-    <https://meta.linked.archi/archimate4/reference-models>, <https://meta.linked.archi/archimate4/relationship-tables>,
-    <https://meta.linked.archi/archimate4/shapes>, <https://meta.linked.archi/archimate4/tax>,
-    <https://meta.linked.archi/archimate4/viewpoint-shapes>, <https://meta.linked.archi/archimate4/viewpoints>,
-    <https://meta.linked.archi/atam/metamodel>, <https://meta.linked.archi/atam/onto>,
-    <https://meta.linked.archi/atam/shapes>, <https://meta.linked.archi/atam/tax>, <https://meta.linked.archi/backstage/crossmappings>,
+    <https://meta.linked.archi/archimate/framework>, <https://meta.linked.archi/archimate3/deliverable-templates>,
+    <https://meta.linked.archi/archimate3/derivation>, <https://meta.linked.archi/archimate3/element-shapes>,
+    <https://meta.linked.archi/archimate3/metamodel>, <https://meta.linked.archi/archimate3/notation>,
+    <https://meta.linked.archi/archimate3/onto>, <https://meta.linked.archi/archimate3/onto/3.0>,
+    <https://meta.linked.archi/archimate3/onto/3.1>, <https://meta.linked.archi/archimate3/presentation-contexts>,
+    <https://meta.linked.archi/archimate3/principle-shapes>, <https://meta.linked.archi/archimate3/questions>,
+    <https://meta.linked.archi/archimate3/reference-data>, <https://meta.linked.archi/archimate3/reference-models>,
+    <https://meta.linked.archi/archimate3/relationship-tables>, <https://meta.linked.archi/archimate3/shapes>,
+    <https://meta.linked.archi/archimate3/tax>, <https://meta.linked.archi/archimate3/tax/3.0>,
+    <https://meta.linked.archi/archimate3/tax/3.1>, <https://meta.linked.archi/archimate3/viewpoint-shapes>,
+    <https://meta.linked.archi/archimate3/viewpoints>, <https://meta.linked.archi/archimate4/deliverable-templates>,
+    <https://meta.linked.archi/archimate4/derivation>, <https://meta.linked.archi/archimate4/element-shapes>,
+    <https://meta.linked.archi/archimate4/metamodel>, <https://meta.linked.archi/archimate4/notation>,
+    <https://meta.linked.archi/archimate4/onto>, <https://meta.linked.archi/archimate4/presentation-contexts>,
+    <https://meta.linked.archi/archimate4/principle-shapes>, <https://meta.linked.archi/archimate4/questions>,
+    <https://meta.linked.archi/archimate4/reference-data>, <https://meta.linked.archi/archimate4/reference-models>,
+    <https://meta.linked.archi/archimate4/relationship-tables>, <https://meta.linked.archi/archimate4/shapes>,
+    <https://meta.linked.archi/archimate4/tax>, <https://meta.linked.archi/archimate4/viewpoint-shapes>,
+    <https://meta.linked.archi/archimate4/viewpoints>, <https://meta.linked.archi/atam/metamodel>,
+    <https://meta.linked.archi/atam/onto>, <https://meta.linked.archi/atam/shapes>, <https://meta.linked.archi/atam/tax>,
     <https://meta.linked.archi/backstage/deliverable-templates>, <https://meta.linked.archi/backstage/metamodel>,
     <https://meta.linked.archi/backstage/notation>, <https://meta.linked.archi/backstage/onto>,
     <https://meta.linked.archi/backstage/presentation-contexts>, <https://meta.linked.archi/backstage/reference-data>,
@@ -60,8 +59,7 @@
     <https://meta.linked.archi/bmc/onto>, <https://meta.linked.archi/bpmn-lite/metamodel>,
     <https://meta.linked.archi/bpmn-lite/notation>, <https://meta.linked.archi/bpmn-lite/onto>,
     <https://meta.linked.archi/bpmn-lite/shapes>, <https://meta.linked.archi/bpmn-lite/tax>,
-    <https://meta.linked.archi/bpmn/crossmappings>, <https://meta.linked.archi/bpmn/dc>,
-    <https://meta.linked.archi/bpmn/dc-shapes>, <https://meta.linked.archi/bpmn/deliverable-templates>,
+    <https://meta.linked.archi/bpmn/dc>, <https://meta.linked.archi/bpmn/dc-shapes>, <https://meta.linked.archi/bpmn/deliverable-templates>,
     <https://meta.linked.archi/bpmn/di>, <https://meta.linked.archi/bpmn/di-core>, <https://meta.linked.archi/bpmn/di-core-shapes>,
     <https://meta.linked.archi/bpmn/di-shapes>, <https://meta.linked.archi/bpmn/infra>,
     <https://meta.linked.archi/bpmn/infra-shapes>, <https://meta.linked.archi/bpmn/metamodel>,
@@ -78,9 +76,14 @@
     <https://meta.linked.archi/core-deliverable-templates>, <https://meta.linked.archi/core-notation>,
     <https://meta.linked.archi/core-questions>, <https://meta.linked.archi/core-shapes>,
     <https://meta.linked.archi/core-viewpoints>, <https://meta.linked.archi/core-vis>,
-    <https://meta.linked.archi/core-vis-shapes>, <https://meta.linked.archi/dodaf/metamodel>,
-    <https://meta.linked.archi/dodaf/onto>, <https://meta.linked.archi/dodaf/shapes>,
-    <https://meta.linked.archi/dodaf/tax>, <https://meta.linked.archi/dodaf/viewpoints>,
+    <https://meta.linked.archi/core-vis-shapes>, <https://meta.linked.archi/crossmappings/archimate3-archimate4>,
+    <https://meta.linked.archi/crossmappings/backstage-archimate>, <https://meta.linked.archi/crossmappings/bpmn-archimate>,
+    <https://meta.linked.archi/crossmappings/leanix-archimate>, <https://meta.linked.archi/crossmappings/time-archimate>,
+    <https://meta.linked.archi/crossmappings/time-backstage>, <https://meta.linked.archi/crossmappings/time-togaf>,
+    <https://meta.linked.archi/crossmappings/togaf-archimate>, <https://meta.linked.archi/crossmappings/togaf-uaf>,
+    <https://meta.linked.archi/crossmappings/uaf-archimate>, <https://meta.linked.archi/crossmappings/uaf-dodaf>,
+    <https://meta.linked.archi/dodaf/metamodel>, <https://meta.linked.archi/dodaf/onto>,
+    <https://meta.linked.archi/dodaf/shapes>, <https://meta.linked.archi/dodaf/tax>, <https://meta.linked.archi/dodaf/viewpoints>,
     <https://meta.linked.archi/ea-service/metamodel>, <https://meta.linked.archi/ea-service/onto>,
     <https://meta.linked.archi/ea-service/reference-data>, <https://meta.linked.archi/ea-service/shapes>,
     <https://meta.linked.archi/ea-service/tax>, <https://meta.linked.archi/eaonapage/deliverable-templates>,
@@ -100,35 +103,35 @@
     <https://meta.linked.archi/examples/diagram-nesting/>, <https://meta.linked.archi/examples/diagram/>,
     <https://meta.linked.archi/examples/labels/>, <https://meta.linked.archi/examples/leanix-docs-example/>,
     <https://meta.linked.archi/examples/meridian/>, <https://meta.linked.archi/examples/nordfreight/>,
-    <https://meta.linked.archi/examples/payflow/>, <https://meta.linked.archi/examples/uml/>,
+    <https://meta.linked.archi/examples/payflow/>, <https://meta.linked.archi/examples/styles-invalid/>,
+    <https://meta.linked.archi/examples/styles/>, <https://meta.linked.archi/examples/uml/>,
     <https://meta.linked.archi/financial-architecture/metamodel>, <https://meta.linked.archi/financial-architecture/onto>,
     <https://meta.linked.archi/financial-architecture/reference-data>, <https://meta.linked.archi/financial-architecture/shapes>,
     <https://meta.linked.archi/financial-architecture/tax>, <https://meta.linked.archi/iso12207>,
     <https://meta.linked.archi/iso15288>, <https://meta.linked.archi/iso25010>, <https://meta.linked.archi/iso25011>,
     <https://meta.linked.archi/iso25012>, <https://meta.linked.archi/iso42010>, <https://meta.linked.archi/iso42020>,
-    <https://meta.linked.archi/leanix/crossmappings>, <https://meta.linked.archi/leanix/deliverable-templates>,
-    <https://meta.linked.archi/leanix/metamodel>, <https://meta.linked.archi/leanix/notation>,
-    <https://meta.linked.archi/leanix/onto>, <https://meta.linked.archi/leanix/shapes>,
-    <https://meta.linked.archi/leanix/tax>, <https://meta.linked.archi/leanix/v3/metamodel>,
-    <https://meta.linked.archi/leanix/v3/notation>, <https://meta.linked.archi/leanix/v3/onto>,
-    <https://meta.linked.archi/leanix/v3/tax>, <https://meta.linked.archi/leanix/viewpoints>,
-    <https://meta.linked.archi/ml-systems/metamodel>, <https://meta.linked.archi/ml-systems/onto>,
-    <https://meta.linked.archi/ml-systems/quality-attributes>, <https://meta.linked.archi/ml-systems/shapes>,
-    <https://meta.linked.archi/ml-systems/tax>, <https://meta.linked.archi/platform-design>,
-    <https://meta.linked.archi/quality-attributes>, <https://meta.linked.archi/ref-arch>,
-    <https://meta.linked.archi/ref-arch/metamodel>, <https://meta.linked.archi/ref-arch/tax>,
-    <https://meta.linked.archi/simple-example>, <https://meta.linked.archi/tactics>, <https://meta.linked.archi/tactics/tax>,
-    <https://meta.linked.archi/tech-radar/metamodel>, <https://meta.linked.archi/tech-radar/onto>,
-    <https://meta.linked.archi/tech-radar/shapes>, <https://meta.linked.archi/tech-radar/tax>,
-    <https://meta.linked.archi/time-framework/crossmappings>, <https://meta.linked.archi/time-framework/derivation>,
+    <https://meta.linked.archi/leanix/deliverable-templates>, <https://meta.linked.archi/leanix/metamodel>,
+    <https://meta.linked.archi/leanix/notation>, <https://meta.linked.archi/leanix/onto>,
+    <https://meta.linked.archi/leanix/shapes>, <https://meta.linked.archi/leanix/tax>,
+    <https://meta.linked.archi/leanix/v3/metamodel>, <https://meta.linked.archi/leanix/v3/notation>,
+    <https://meta.linked.archi/leanix/v3/onto>, <https://meta.linked.archi/leanix/v3/tax>,
+    <https://meta.linked.archi/leanix/viewpoints>, <https://meta.linked.archi/ml-systems/metamodel>,
+    <https://meta.linked.archi/ml-systems/onto>, <https://meta.linked.archi/ml-systems/quality-attributes>,
+    <https://meta.linked.archi/ml-systems/shapes>, <https://meta.linked.archi/ml-systems/tax>,
+    <https://meta.linked.archi/platform-design>, <https://meta.linked.archi/quality-attributes>,
+    <https://meta.linked.archi/ref-arch>, <https://meta.linked.archi/ref-arch/metamodel>,
+    <https://meta.linked.archi/ref-arch/tax>, <https://meta.linked.archi/simple-example>,
+    <https://meta.linked.archi/tactics>, <https://meta.linked.archi/tactics/tax>, <https://meta.linked.archi/tech-radar/metamodel>,
+    <https://meta.linked.archi/tech-radar/onto>, <https://meta.linked.archi/tech-radar/shapes>,
+    <https://meta.linked.archi/tech-radar/tax>, <https://meta.linked.archi/time-framework/derivation>,
     <https://meta.linked.archi/time-framework/metamodel>, <https://meta.linked.archi/time-framework/onto>,
     <https://meta.linked.archi/time-framework/shapes>, <https://meta.linked.archi/time-framework/tax>,
-    <https://meta.linked.archi/togaf/crossmappings>, <https://meta.linked.archi/togaf/deliverable-templates>,
-    <https://meta.linked.archi/togaf/metamodel>, <https://meta.linked.archi/togaf/onto>,
-    <https://meta.linked.archi/togaf/shapes>, <https://meta.linked.archi/togaf/tax>, <https://meta.linked.archi/togaf/viewpoints>,
-    <https://meta.linked.archi/togaf9/onto>, <https://meta.linked.archi/togaf9/tax>, <https://meta.linked.archi/uaf/crossmappings>,
-    <https://meta.linked.archi/uaf/metamodel>, <https://meta.linked.archi/uaf/onto>, <https://meta.linked.archi/uaf/shapes>,
-    <https://meta.linked.archi/uaf/tax>, <https://meta.linked.archi/uaf/viewpoints>, <https://meta.linked.archi/uml/metamodel>,
+    <https://meta.linked.archi/togaf/deliverable-templates>, <https://meta.linked.archi/togaf/metamodel>,
+    <https://meta.linked.archi/togaf/onto>, <https://meta.linked.archi/togaf/shapes>,
+    <https://meta.linked.archi/togaf/tax>, <https://meta.linked.archi/togaf/viewpoints>,
+    <https://meta.linked.archi/togaf9/onto>, <https://meta.linked.archi/togaf9/tax>, <https://meta.linked.archi/uaf/metamodel>,
+    <https://meta.linked.archi/uaf/onto>, <https://meta.linked.archi/uaf/shapes>, <https://meta.linked.archi/uaf/tax>,
+    <https://meta.linked.archi/uaf/viewpoints>, <https://meta.linked.archi/uml/metamodel>,
     <https://meta.linked.archi/uml/notation>, <https://meta.linked.archi/uml/onto>, <https://meta.linked.archi/uml/publication-shapes>,
     <https://meta.linked.archi/uml/shapes>, <https://meta.linked.archi/uml/tax>, <https://meta.linked.archi/uml/viewpoints>,
     <https://meta.linked.archi/zachman/deliverable-templates>, <https://meta.linked.archi/zachman/metamodel>,
@@ -142,8 +145,8 @@
   skos:prefLabel "Sections of the Linked.Archi catalogue"@en;
   skos:hasTopConcept <https://meta.linked.archi/catalog#core>, <https://meta.linked.archi/catalog#extensions>,
     <https://meta.linked.archi/catalog#languages>, <https://meta.linked.archi/catalog#frameworks>,
-    <https://meta.linked.archi/catalog#standards>, <https://meta.linked.archi/catalog#examples>,
-    <https://meta.linked.archi/catalog#example-models> .
+    <https://meta.linked.archi/catalog#standards>, <https://meta.linked.archi/catalog#crossmappings>,
+    <https://meta.linked.archi/catalog#examples>, <https://meta.linked.archi/catalog#example-models> .
 
 <https://meta.linked.archi/catalog#core> a skos:Concept;
   skos:prefLabel "Core"@en;
@@ -172,6 +175,12 @@
 <https://meta.linked.archi/catalog#standards> a skos:Concept;
   skos:prefLabel "Standards Alignment"@en;
   skos:notation "standards";
+  skos:inScheme <https://meta.linked.archi/catalog#themes>;
+  skos:topConceptOf <https://meta.linked.archi/catalog#themes> .
+
+<https://meta.linked.archi/catalog#crossmappings> a skos:Concept;
+  skos:prefLabel "Cross-Language Mappings"@en;
+  skos:notation "crossmappings";
   skos:inScheme <https://meta.linked.archi/catalog#themes>;
   skos:topConceptOf <https://meta.linked.archi/catalog#themes> .
 
@@ -849,57 +858,6 @@ process is modelled next to the architecture it governs."""@en;
       dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
     ] .
 
-<https://meta.linked.archi/archimate/crossmappings-3.2-4.0> a dcat:Dataset;
-  dcterms:title "Linked.Archi ArchiMate 3.2 to 4.0 Version Mappings"@en;
-  dcterms:description """Type-level SKOS mappings from ArchiMate 3.2 (am:) to ArchiMate 4.0 (am4:).
-
-The two versions live in separate namespaces because the 3.2 to 4.0 transition
-breaks the metamodel (see owl:priorVersion on archimate4-onto). These mappings let
-a query written against one version reach models written in the other, and they
-show migration tooling where each 3.2 type goes.
-
-Predicate policy:
-  - skos:exactMatch: concept carried over unchanged in name and scope.
-  - skos:closeMatch: same idea with shifted edges (layer to domain, Path moved to
-    the Common Domain, Collaboration made generic).
-  - skos:broadMatch: per-layer 3.2 concept folded into a generic 4.0 concept
-    (for example BusinessProcess to Process); the 3.2 side is narrower.
-  - skos:relatedMatch: 3.2 concept removed in 4.0 whose migration target differs
-    in kind (Interaction, Gap, Representation).
-
-When migrating a broadMatch, the lost layer information should be kept as
-domain-specific assignment or a specialization; it is not recoverable from the
-mapping alone. Sources: ArchiMate 3.2 vs 4 guide, sections 5 and 6.
-
-Editorial, not normative: The Open Group publishes no machine-readable mapping."""@en;
-  dcterms:conformsTo owl:Ontology;
-  vann:preferredNamespaceUri "https://meta.linked.archi/archimate/crossmappings-3.2-4.0#";
-  vann:preferredNamespacePrefix "amxm";
-  owl:versionInfo "0.1.0";
-  dcterms:modified "2026-12-01"^^xsd:date;
-  dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
-  dcterms:creator [ a foaf:Person;
-      foaf:name "Kalin Maldzhanski"
-    ];
-  dcat:landingPage <https://meta.linked.archi/archimate/crossmappings-3.2-4.0/>;
-  dcat:distribution [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/archimate/crossmappings-3.2-4.0/ontology.jsonld>;
-      dcat:downloadURL <https://meta.linked.archi/archimate/crossmappings-3.2-4.0/ontology.jsonld>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/application/ld+json>
-    ], [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/archimate/crossmappings-3.2-4.0/ontology.nt>;
-      dcat:downloadURL <https://meta.linked.archi/archimate/crossmappings-3.2-4.0/ontology.nt>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/application/n-triples>
-    ], [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/archimate/crossmappings-3.2-4.0/ontology.owl>;
-      dcat:downloadURL <https://meta.linked.archi/archimate/crossmappings-3.2-4.0/ontology.owl>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/application/rdf+xml>
-    ], [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/archimate/crossmappings-3.2-4.0/ontology.ttl>;
-      dcat:downloadURL <https://meta.linked.archi/archimate/crossmappings-3.2-4.0/ontology.ttl>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
-    ] .
-
 <https://meta.linked.archi/archimate/framework> a dcat:Dataset;
   dcterms:title "ArchiMate — Version-Neutral Framework Identity"@en;
   dcterms:description """The single arch:Framework individual for ArchiMate the
@@ -1065,7 +1023,7 @@ the ArchiMate modeling language definition."""@en;
   vann:preferredNamespaceUri "https://meta.linked.archi/archimate3/metamodel#";
   vann:preferredNamespacePrefix "ammm";
   owl:versionInfo "3.2";
-  dcterms:modified "2025-12-01"^^xsd:date;
+  dcterms:modified "2026-12-03"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -1678,7 +1636,7 @@ the ArchiMate 4.0 modeling language definition."""@en;
   vann:preferredNamespaceUri "https://meta.linked.archi/archimate4/metamodel#";
   vann:preferredNamespacePrefix "am4mm";
   owl:versionInfo "4.0";
-  dcterms:modified "2026-04-29"^^xsd:date;
+  dcterms:modified "2026-12-03"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -2185,64 +2143,6 @@ tradeoff points."""@en;
       dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
     ] .
 
-<https://meta.linked.archi/backstage/crossmappings> a dcat:Dataset;
-  dcterms:title "Linked.Archi Backstage Cross-Language Mappings"@en;
-  dcterms:description """Cross-language SKOS mappings between Backstage Software Catalog kinds and
-relations and ArchiMate modeling language concepts, for both ArchiMate 3.2 and
-ArchiMate 4.0.
-
-These mappings are editorial. Backstage documents its catalog model without
-reference to ArchiMate, and the ArchiMate specification does not mention
-developer portals. The assertions here express semantic proximity based on the
-kind definitions in the Backstage catalog model and the concept definitions in
-the ArchiMate specifications.
-
-The catalog describes software as it is owned and operated: what is deployed,
-who owns it, which APIs it exposes, what infrastructure it needs. ArchiMate
-describes the same estate at an architectural grain. The closest fit is at the
-application layer — a Backstage System and an ArchiMate application component
-are both the unit that architects and owners reason about — so that pair is
-skos:closeMatch. Elsewhere the kinds are deliberately broad (a Resource can be a
-database, a bucket, a server or a cluster; a Domain is any grouping) and the mappings are
-skos:relatedMatch, fanning out to each ArchiMate concept a modeller might choose.
-
-These are type-level statements. They do not say that any particular catalog
-entity corresponds to any particular ArchiMate element; instance-level
-correspondence is asserted in the catalog itself, through the Linked.Archi
-catalog index (skos:exactMatch and friends against a shared id namespace).
-
-Not mapped, deliberately: bs:Template and bs:Scaffolding (they describe how
-entities are created, not the architecture), bs:Location (where the catalog reads
-descriptors from), bs:TechDocsDelegation (documentation ownership), and the enumerations for lifecycle, component type and API type,
-which are reference data rather than concepts."""@en;
-  dcterms:conformsTo owl:Ontology;
-  vann:preferredNamespaceUri "https://meta.linked.archi/backstage/crossmappings#";
-  vann:preferredNamespacePrefix "bsxm";
-  owl:versionInfo "0.1.0";
-  dcterms:modified "2026-09-25"^^xsd:date;
-  dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
-  dcterms:creator [ a foaf:Person;
-      foaf:name "Kalin Maldzhanski"
-    ];
-  dcat:landingPage <https://meta.linked.archi/backstage/crossmappings/>;
-  dcat:distribution [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/backstage/crossmappings/ontology.jsonld>;
-      dcat:downloadURL <https://meta.linked.archi/backstage/crossmappings/ontology.jsonld>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/application/ld+json>
-    ], [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/backstage/crossmappings/ontology.nt>;
-      dcat:downloadURL <https://meta.linked.archi/backstage/crossmappings/ontology.nt>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/application/n-triples>
-    ], [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/backstage/crossmappings/ontology.owl>;
-      dcat:downloadURL <https://meta.linked.archi/backstage/crossmappings/ontology.owl>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/application/rdf+xml>
-    ], [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/backstage/crossmappings/ontology.ttl>;
-      dcat:downloadURL <https://meta.linked.archi/backstage/crossmappings/ontology.ttl>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
-    ] .
-
 <https://meta.linked.archi/backstage/deliverable-templates> a dcat:Dataset;
   dcterms:title "Linked.Archi Backstage Deliverable Templates"@en;
   dcterms:description """Catalogue of deliverable templates for generating architecture
@@ -2283,7 +2183,7 @@ arch:modelConcepts, not this property."""@en;
   vann:preferredNamespaceUri "https://meta.linked.archi/backstage/metamodel#";
   vann:preferredNamespacePrefix "bsmm";
   owl:versionInfo "0.2.0";
-  dcterms:modified "2026-08-24"^^xsd:date;
+  dcterms:modified "2026-12-03"^^xsd:date;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
       foaf:name "Kalin Maldzhanski"
@@ -2857,63 +2757,6 @@ when you intend to query, validate, or reason across BPMN and other models."""@e
       dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
     ] .
 
-<https://meta.linked.archi/bpmn/crossmappings> a dcat:Dataset;
-  dcterms:title "Linked.Archi BPMN Cross-Language Mappings"@en;
-  dcterms:description """Cross-language SKOS mappings between BPMN 2.0.2 concepts and
-ArchiMate modeling language concepts, for both ArchiMate 3.2 and ArchiMate 4.0.
-
-These mappings are editorial. No official document maps BPMN to ArchiMate: the
-ArchiMate specification notes that BPMN can be used to detail business processes
-but defines no element-level correspondence, and the OMG BPMN specification does
-not mention ArchiMate. The assertions here express semantic proximity based on
-the concept definitions in the two specifications.
-
-The dominant predicate is deliberately skos:relatedMatch rather than
-skos:closeMatch, because the two notations model behaviour at different
-granularities and for different purposes. BPMN describes executable control
-flow — order, gateways, message exchange, exception paths. ArchiMate describes
-architectural behaviour and its relationship to structure, and its finest
-behavioural grain is coarser than a BPMN task. A mapping that claimed these
-coincide would overstate what a cross-notation query can conclude.
-
-BPMN Lite reaches these mappings through its own concept-level assertions: each
-bpmnl: class carries skos:exactMatch to its bpmn: counterpart, so a query that
-follows both hops resolves a BPMN Lite type onto the ArchiMate correspondences
-below.
-
-Not mapped, deliberately: bpmn:EventBasedGateway and bpmn:ComplexGateway (no
-ArchiMate construct expresses event-driven or condition-driven routing);
-bpmn:Gateway itself (abstract, with the routing semantics carried by its
-subclasses); and the BPMN serialization and extension machinery, which describes
-documents rather than architecture."""@en;
-  dcterms:conformsTo owl:Ontology;
-  vann:preferredNamespaceUri "https://meta.linked.archi/bpmn/crossmappings#";
-  vann:preferredNamespacePrefix "bpmnxm";
-  owl:versionInfo "0.1.0";
-  dcterms:modified "2026-09-05"^^xsd:date;
-  dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
-  dcterms:creator [ a foaf:Person;
-      foaf:name "Kalin Maldzhanski"
-    ];
-  dcat:landingPage <https://meta.linked.archi/bpmn/crossmappings/>;
-  dcat:distribution [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/bpmn/crossmappings/ontology.jsonld>;
-      dcat:downloadURL <https://meta.linked.archi/bpmn/crossmappings/ontology.jsonld>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/application/ld+json>
-    ], [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/bpmn/crossmappings/ontology.nt>;
-      dcat:downloadURL <https://meta.linked.archi/bpmn/crossmappings/ontology.nt>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/application/n-triples>
-    ], [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/bpmn/crossmappings/ontology.owl>;
-      dcat:downloadURL <https://meta.linked.archi/bpmn/crossmappings/ontology.owl>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/application/rdf+xml>
-    ], [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/bpmn/crossmappings/ontology.ttl>;
-      dcat:downloadURL <https://meta.linked.archi/bpmn/crossmappings/ontology.ttl>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
-    ] .
-
 <https://meta.linked.archi/bpmn/dc> a dcat:Dataset;
   dcterms:title "Linked.Archi DC Ontology (OMG DD/DC)"@en;
   dcterms:description "OWL mapping of the OMG DD Diagram Common (DC) datatypes."@en;
@@ -3166,7 +3009,7 @@ OMG BPMN 2.0.2 specification XMI."""@en;
   vann:preferredNamespaceUri "https://meta.linked.archi/bpmn/metamodel#";
   vann:preferredNamespacePrefix "bpmnmm";
   owl:versionInfo "0.1.0";
-  dcterms:modified "2026-09-05"^^xsd:date;
+  dcterms:modified "2026-12-03"^^xsd:date;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
       foaf:name "Kalin Maldzhanski"
@@ -3735,7 +3578,7 @@ Trademarked names (UML, BPMN, ArchiMate, TOGAF, etc.) referenced herein are prop
   vann:preferredNamespaceUri "https://meta.linked.archi/core#";
   vann:preferredNamespacePrefix "arch";
   owl:versionInfo "0.8.0";
-  dcterms:modified "2026-11-27"^^xsd:date;
+  dcterms:modified "2026-12-04"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -3905,8 +3748,8 @@ at the type level (default notation for model concepts via NotationSet)."""@en;
   dcterms:conformsTo owl:Ontology;
   vann:preferredNamespaceUri "https://meta.linked.archi/core-vis#";
   vann:preferredNamespacePrefix "arch-vis";
-  owl:versionInfo "0.10";
-  dcterms:modified "2026-11-26"^^xsd:date;
+  owl:versionInfo "0.11";
+  dcterms:modified "2026-12-04"^^xsd:date;
   dcterms:license <http://creativecommons.org/licenses/by-sa/3.0/>;
   dcterms:creator [ a foaf:Person;
       foaf:name "Kalin Maldzhanski"
@@ -3935,8 +3778,8 @@ at the type level (default notation for model concepts via NotationSet)."""@en;
   dcterms:title "Linked.Archi Core Visual Notation SHACL Shapes"@en;
   dcterms:description """SHACL shapes for the Linked.Archi diagram and visual notation
 layer (core-vis). Constrains the diagram interchange classes — ArchNode, LabelNode,
-ViewReferenceNode, ContainerNode, Link, Point, PointList — and the type-level notation classes NotationSet,
-VisualNotation and Style.
+ViewReferenceNode, ContainerNode, Link, Point, PointList — the type-level notation classes NotationSet,
+VisualNotation and Style, and the shared styles of a StyleSet and a concept's own look.
 
 Until 0.1.0 the diagram layer had no shapes at all: a validate run loaded the notation's
 own shapes and the core shapes, none of which target a core-vis class, so nothing checked
@@ -3948,8 +3791,8 @@ must belong to exactly one view); the remainder is cardinality and datatype hygi
   dcterms:conformsTo <http://www.w3.org/ns/shacl#>;
   vann:preferredNamespaceUri "https://meta.linked.archi/core-vis-shapes#";
   vann:preferredNamespacePrefix "archvissh";
-  owl:versionInfo "0.6.1";
-  dcterms:modified "2026-12-02"^^xsd:date;
+  owl:versionInfo "0.7.0";
+  dcterms:modified "2026-12-04"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -3960,6 +3803,533 @@ must belong to exactly one view); the remainder is cardinality and datatype hygi
   dcat:distribution [ a dcat:Distribution;
       dcat:accessURL <https://meta.linked.archi/core-vis-shapes/core-vis-shapes.ttl>;
       dcat:downloadURL <https://meta.linked.archi/core-vis-shapes/core-vis-shapes.ttl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
+    ] .
+
+<https://meta.linked.archi/crossmappings/archimate3-archimate4> a dcat:Dataset;
+  dcterms:title "Linked.Archi ArchiMate 3.2 to 4.0 Mappings"@en;
+  dcterms:description """Type-level SKOS mappings from ArchiMate 3.2 (am:) to ArchiMate 4.0 (am4:).
+
+The two versions live in separate namespaces because the 3.2 to 4.0 transition
+breaks the metamodel (see owl:priorVersion on archimate4-onto). These mappings let
+a query written against one version reach models written in the other, and they
+show migration tooling where each 3.2 type goes.
+
+Predicate policy:
+  - skos:exactMatch: concept carried over unchanged in name and scope.
+  - skos:closeMatch: same idea with shifted edges (layer to domain, Path moved to
+    the Common Domain, Collaboration made generic).
+  - skos:broadMatch: per-layer 3.2 concept folded into a generic 4.0 concept
+    (for example BusinessProcess to Process); the 3.2 side is narrower.
+  - skos:relatedMatch: 3.2 concept removed in 4.0 whose migration target differs
+    in kind (Interaction, Gap, Representation).
+
+When migrating a broadMatch, the lost layer information should be kept as
+domain-specific assignment or a specialization; it is not recoverable from the
+mapping alone. Sources: ArchiMate 3.2 vs 4 guide, sections 5 and 6.
+
+Editorial, not normative: The Open Group publishes no machine-readable mapping."""@en;
+  dcterms:conformsTo owl:Ontology;
+  vann:preferredNamespaceUri "https://meta.linked.archi/crossmappings/archimate3-archimate4#";
+  vann:preferredNamespacePrefix "archimate3-archimate4";
+  owl:versionInfo "0.1.0";
+  dcterms:modified "2026-12-03"^^xsd:date;
+  adms:status <http://purl.org/adms/status/UnderDevelopment>;
+  dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
+  dcterms:creator [ a foaf:Person;
+      foaf:name "Kalin Maldzhanski"
+    ];
+  dcat:theme <https://meta.linked.archi/catalog#crossmappings>;
+  dcat:keyword "To ArchiMate"@en;
+  dcat:landingPage <https://meta.linked.archi/crossmappings/archimate3-archimate4/>;
+  dcat:distribution [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/archimate3-archimate4/ontology.jsonld>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/archimate3-archimate4/ontology.jsonld>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/ld+json>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/archimate3-archimate4/ontology.nt>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/archimate3-archimate4/ontology.nt>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/n-triples>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/archimate3-archimate4/ontology.owl>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/archimate3-archimate4/ontology.owl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/rdf+xml>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/archimate3-archimate4/ontology.ttl>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/archimate3-archimate4/ontology.ttl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
+    ] .
+
+<https://meta.linked.archi/crossmappings/backstage-archimate> a dcat:Dataset;
+  dcterms:title "Linked.Archi Backstage to ArchiMate Mappings"@en;
+  dcterms:description """Type-level SKOS mappings from Backstage Software Catalog kinds and relations
+(bs:) to ArchiMate 3.2 (am:) and ArchiMate 4.0 (am4:) concepts.
+
+These mappings are editorial. Backstage documents its catalog model without
+reference to ArchiMate, and the ArchiMate specification does not mention
+developer portals. The assertions here express semantic proximity based on the
+kind definitions in the Backstage catalog model and the concept definitions in
+the ArchiMate specifications.
+
+The catalog describes software as it is owned and operated: what is deployed,
+who owns it, which APIs it exposes, what infrastructure it needs. ArchiMate
+describes the same estate at an architectural grain. The closest fit is at the
+application layer — a Backstage System and an ArchiMate application component
+are both the unit that architects and owners reason about — so that pair is
+skos:closeMatch. Elsewhere the kinds are deliberately broad (a Resource can be a
+database, a bucket, a server or a cluster; a Domain is any grouping) and the mappings are
+skos:relatedMatch, fanning out to each ArchiMate concept a modeller might choose.
+
+These are type-level statements. They do not say that any particular catalog
+entity corresponds to any particular ArchiMate element; instance-level
+correspondence is asserted in the catalog itself, through the Linked.Archi
+catalog index (skos:exactMatch and friends against a shared id namespace).
+
+Not mapped, deliberately: bs:Template and bs:Scaffolding (they describe how
+entities are created, not the architecture), bs:Location (where the catalog reads
+descriptors from), bs:TechDocsDelegation (documentation ownership), and the enumerations for lifecycle, component type and API type,
+which are reference data rather than concepts."""@en;
+  dcterms:conformsTo owl:Ontology;
+  vann:preferredNamespaceUri "https://meta.linked.archi/crossmappings/backstage-archimate#";
+  vann:preferredNamespacePrefix "backstage-archimate";
+  owl:versionInfo "0.1.0";
+  dcterms:modified "2026-12-03"^^xsd:date;
+  adms:status <http://purl.org/adms/status/UnderDevelopment>;
+  dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
+  dcterms:creator [ a foaf:Person;
+      foaf:name "Kalin Maldzhanski"
+    ];
+  dcat:theme <https://meta.linked.archi/catalog#crossmappings>;
+  dcat:keyword "To ArchiMate"@en;
+  dcat:landingPage <https://meta.linked.archi/crossmappings/backstage-archimate/>;
+  dcat:distribution [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/backstage-archimate/ontology.jsonld>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/backstage-archimate/ontology.jsonld>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/ld+json>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/backstage-archimate/ontology.nt>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/backstage-archimate/ontology.nt>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/n-triples>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/backstage-archimate/ontology.owl>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/backstage-archimate/ontology.owl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/rdf+xml>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/backstage-archimate/ontology.ttl>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/backstage-archimate/ontology.ttl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
+    ] .
+
+<https://meta.linked.archi/crossmappings/bpmn-archimate> a dcat:Dataset;
+  dcterms:title "Linked.Archi BPMN to ArchiMate Mappings"@en;
+  dcterms:description """Type-level SKOS mappings from BPMN 2.0.2 concepts (bpmn:) to ArchiMate 3.2
+(am:) and ArchiMate 4.0 (am4:) concepts.
+
+These mappings are editorial. No official document maps BPMN to ArchiMate: the
+ArchiMate specification notes that BPMN can be used to detail business processes
+but defines no element-level correspondence, and the OMG BPMN specification does
+not mention ArchiMate. The assertions here express semantic proximity based on
+the concept definitions in the two specifications.
+
+The dominant predicate is deliberately skos:relatedMatch rather than
+skos:closeMatch, because the two notations model behaviour at different
+granularities and for different purposes. BPMN describes executable control
+flow — order, gateways, message exchange, exception paths. ArchiMate describes
+architectural behaviour and its relationship to structure, and its finest
+behavioural grain is coarser than a BPMN task. A mapping that claimed these
+coincide would overstate what a cross-notation query can conclude.
+
+BPMN Lite reaches these mappings through its own concept-level assertions: each
+bpmnl: class carries skos:exactMatch to its bpmn: counterpart, so a query that
+follows both hops resolves a BPMN Lite type onto the ArchiMate correspondences
+below.
+
+Not mapped, deliberately: bpmn:EventBasedGateway and bpmn:ComplexGateway (no
+ArchiMate construct expresses event-driven or condition-driven routing);
+bpmn:Gateway itself (abstract, with the routing semantics carried by its
+subclasses); and the BPMN serialization and extension machinery, which describes
+documents rather than architecture."""@en;
+  dcterms:conformsTo owl:Ontology;
+  vann:preferredNamespaceUri "https://meta.linked.archi/crossmappings/bpmn-archimate#";
+  vann:preferredNamespacePrefix "bpmn-archimate";
+  owl:versionInfo "0.1.0";
+  dcterms:modified "2026-12-03"^^xsd:date;
+  adms:status <http://purl.org/adms/status/UnderDevelopment>;
+  dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
+  dcterms:creator [ a foaf:Person;
+      foaf:name "Kalin Maldzhanski"
+    ];
+  dcat:theme <https://meta.linked.archi/catalog#crossmappings>;
+  dcat:keyword "To ArchiMate"@en;
+  dcat:landingPage <https://meta.linked.archi/crossmappings/bpmn-archimate/>;
+  dcat:distribution [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/bpmn-archimate/ontology.jsonld>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/bpmn-archimate/ontology.jsonld>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/ld+json>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/bpmn-archimate/ontology.nt>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/bpmn-archimate/ontology.nt>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/n-triples>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/bpmn-archimate/ontology.owl>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/bpmn-archimate/ontology.owl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/rdf+xml>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/bpmn-archimate/ontology.ttl>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/bpmn-archimate/ontology.ttl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
+    ] .
+
+<https://meta.linked.archi/crossmappings/leanix-archimate> a dcat:Dataset;
+  dcterms:title "Linked.Archi LeanIX to ArchiMate Mappings"@en;
+  dcterms:description """Type-level SKOS mappings from SAP LeanIX Meta Model v4 fact sheet types and
+relations (lmm:) to ArchiMate 3.2 (am:) and ArchiMate 4.0 (am4:) concepts.
+
+These mappings are editorial. SAP LeanIX publishes guidance on how its meta
+model relates to enterprise architecture practice, but no normative
+element-level correspondence to ArchiMate, and the ArchiMate specification does
+not mention LeanIX. The assertions here express semantic proximity based on the
+fact sheet definitions in the LeanIX documentation and the concept definitions
+in the ArchiMate specifications.
+
+LeanIX is a portfolio tool: a fact sheet is the unit of inventory, ownership and
+lifecycle, and its relations record support and dependency rather than detailed
+behaviour. Where a fact sheet type and an ArchiMate concept describe the same
+kind of thing at the same grain — Business Capability and Capability, Value
+Stream and Value Stream, Data Object and Data Object — the mapping is
+skos:closeMatch; exactMatch is avoided throughout because each fact sheet type
+carries portfolio semantics (lifecycle, subscriptions, completion) that the
+ArchiMate concept does not. Where LeanIX collapses several ArchiMate concepts
+into one type (Interface, IT Component) the mappings are skos:relatedMatch and
+fan out.
+
+Relation mappings carry a caveat on direction. LeanIX relations are stored on
+the fact sheet that owns them (an application requires an IT component; an IT
+component is part of a platform), which often runs opposite to the ArchiMate
+reading (the IT component serves the application; the platform aggregates the
+component). The SKOS assertions relate the relationship types only; a query that
+translates instances must reverse the direction where the comment says so.
+
+These are type-level statements. Instance-level correspondence is asserted in
+the export's Linked.Archi fact sheet index, against a shared id namespace.
+
+Not mapped, deliberately: lmm:FactSheet (abstract), lmm:BusinessContext
+(broad grouping; its more specific subtypes are mapped), and subscriptions, tags, status and
+lifecycle phases, which are portfolio metadata rather than architecture."""@en;
+  dcterms:conformsTo owl:Ontology;
+  vann:preferredNamespaceUri "https://meta.linked.archi/crossmappings/leanix-archimate#";
+  vann:preferredNamespacePrefix "leanix-archimate";
+  owl:versionInfo "0.1.0";
+  dcterms:modified "2026-12-03"^^xsd:date;
+  adms:status <http://purl.org/adms/status/UnderDevelopment>;
+  dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
+  dcterms:creator [ a foaf:Person;
+      foaf:name "Kalin Maldzhanski"
+    ];
+  dcat:theme <https://meta.linked.archi/catalog#crossmappings>;
+  dcat:keyword "To ArchiMate"@en;
+  dcat:landingPage <https://meta.linked.archi/crossmappings/leanix-archimate/>;
+  dcat:distribution [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/leanix-archimate/ontology.jsonld>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/leanix-archimate/ontology.jsonld>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/ld+json>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/leanix-archimate/ontology.nt>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/leanix-archimate/ontology.nt>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/n-triples>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/leanix-archimate/ontology.owl>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/leanix-archimate/ontology.owl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/rdf+xml>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/leanix-archimate/ontology.ttl>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/leanix-archimate/ontology.ttl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
+    ] .
+
+<https://meta.linked.archi/crossmappings/time-archimate> a dcat:Dataset;
+  dcterms:title "Linked.Archi TIME Framework to ArchiMate Mappings"@en;
+  dcterms:description """Type-level SKOS mappings from TIME framework concepts (timefw:) to
+ArchiMate 3.2 (am:) and ArchiMate 4.0 (am4:) concepts.
+
+These are editorial correspondences — no official mapping exists between the
+Gartner TIME model and ArchiMate. ArchiMate defines no fit-assessment concept:
+TIME extends the architecture graph with portfolio rationalization semantics
+that ArchiMate's metamodel lacks.
+
+Usage: a single application IRI can be multi-typed as both a timefw:Application
+and an am:ApplicationComponent. These mappings document which concepts are interchangeable
+for querying purposes."""@en;
+  dcterms:conformsTo owl:Ontology;
+  vann:preferredNamespaceUri "https://meta.linked.archi/crossmappings/time-archimate#";
+  vann:preferredNamespacePrefix "time-archimate";
+  owl:versionInfo "0.1.0";
+  dcterms:modified "2026-12-03"^^xsd:date;
+  adms:status <http://purl.org/adms/status/UnderDevelopment>;
+  dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
+  dcterms:creator [ a foaf:Person;
+      foaf:name "Kalin Maldzhanski"
+    ];
+  dcat:theme <https://meta.linked.archi/catalog#crossmappings>;
+  dcat:keyword "To ArchiMate"@en;
+  dcat:landingPage <https://meta.linked.archi/crossmappings/time-archimate/>;
+  dcat:distribution [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/time-archimate/ontology.jsonld>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/time-archimate/ontology.jsonld>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/ld+json>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/time-archimate/ontology.nt>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/time-archimate/ontology.nt>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/n-triples>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/time-archimate/ontology.owl>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/time-archimate/ontology.owl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/rdf+xml>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/time-archimate/ontology.ttl>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/time-archimate/ontology.ttl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
+    ] .
+
+<https://meta.linked.archi/crossmappings/time-backstage> a dcat:Dataset;
+  dcterms:title "Linked.Archi TIME Framework to Backstage Mappings"@en;
+  dcterms:description """Type-level SKOS mappings from TIME framework concepts (timefw:) to Backstage
+Software Catalog kinds (bs:).
+
+These are editorial correspondences — no official mapping exists between the
+Gartner TIME model and Backstage.
+
+Usage: a single application IRI can be multi-typed as both a timefw:Application
+and a bs:Component. These mappings document which concepts are interchangeable
+for querying purposes."""@en;
+  dcterms:conformsTo owl:Ontology;
+  vann:preferredNamespaceUri "https://meta.linked.archi/crossmappings/time-backstage#";
+  vann:preferredNamespacePrefix "time-backstage";
+  owl:versionInfo "0.1.0";
+  dcterms:modified "2026-12-03"^^xsd:date;
+  adms:status <http://purl.org/adms/status/UnderDevelopment>;
+  dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
+  dcterms:creator [ a foaf:Person;
+      foaf:name "Kalin Maldzhanski"
+    ];
+  dcat:theme <https://meta.linked.archi/catalog#crossmappings>;
+  dcat:keyword "Between Other Languages"@en;
+  dcat:landingPage <https://meta.linked.archi/crossmappings/time-backstage/>;
+  dcat:distribution [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/time-backstage/ontology.jsonld>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/time-backstage/ontology.jsonld>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/ld+json>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/time-backstage/ontology.nt>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/time-backstage/ontology.nt>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/n-triples>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/time-backstage/ontology.owl>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/time-backstage/ontology.owl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/rdf+xml>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/time-backstage/ontology.ttl>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/time-backstage/ontology.ttl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
+    ] .
+
+<https://meta.linked.archi/crossmappings/time-togaf> a dcat:Dataset;
+  dcterms:title "Linked.Archi TIME Framework to TOGAF Mappings"@en;
+  dcterms:description """Type-level SKOS mappings from TIME framework concepts (timefw:) to TOGAF
+Content Metamodel entity types (togaf:).
+
+These are editorial correspondences — no official mapping exists between the
+Gartner TIME model and TOGAF."""@en;
+  dcterms:conformsTo owl:Ontology;
+  vann:preferredNamespaceUri "https://meta.linked.archi/crossmappings/time-togaf#";
+  vann:preferredNamespacePrefix "time-togaf";
+  owl:versionInfo "0.1.0";
+  dcterms:modified "2026-12-03"^^xsd:date;
+  adms:status <http://purl.org/adms/status/UnderDevelopment>;
+  dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
+  dcterms:creator [ a foaf:Person;
+      foaf:name "Kalin Maldzhanski"
+    ];
+  dcat:theme <https://meta.linked.archi/catalog#crossmappings>;
+  dcat:keyword "Between Other Languages"@en;
+  dcat:landingPage <https://meta.linked.archi/crossmappings/time-togaf/>;
+  dcat:distribution [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/time-togaf/ontology.jsonld>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/time-togaf/ontology.jsonld>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/ld+json>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/time-togaf/ontology.nt>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/time-togaf/ontology.nt>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/n-triples>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/time-togaf/ontology.owl>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/time-togaf/ontology.owl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/rdf+xml>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/time-togaf/ontology.ttl>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/time-togaf/ontology.ttl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
+    ] .
+
+<https://meta.linked.archi/crossmappings/togaf-archimate> a dcat:Dataset;
+  dcterms:title "Linked.Archi TOGAF to ArchiMate Mappings"@en;
+  dcterms:description """Type-level SKOS mappings from the entity types of the TOGAF Standard, 10th
+Edition Content Metamodel (togaf:) to ArchiMate 3.2 (am:) and ArchiMate 4.0
+(am4:) concepts.
+
+The ArchiMate 3.2 mappings follow the official mapping in the ArchiMate 3.x
+specification:
+  The Open Group, \"Mapping of the TOGAF Content Metamodel to ArchiMate\"
+  https://pubs.opengroup.org/architecture/archimate3-doc/ch-Mapping-TOGAF-Content-Metamodel.html
+
+The ArchiMate 4.0 mappings extend it with the updated element names of the 4.0
+\"Hexagonion\" restructuring."""@en;
+  dcterms:conformsTo owl:Ontology;
+  vann:preferredNamespaceUri "https://meta.linked.archi/crossmappings/togaf-archimate#";
+  vann:preferredNamespacePrefix "togaf-archimate";
+  owl:versionInfo "0.1.0";
+  dcterms:modified "2026-12-04"^^xsd:date;
+  adms:status <http://purl.org/adms/status/UnderDevelopment>;
+  dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
+  dcterms:creator [ a foaf:Person;
+      foaf:name "Kalin Maldzhanski"
+    ];
+  dcat:theme <https://meta.linked.archi/catalog#crossmappings>;
+  dcat:keyword "To ArchiMate"@en;
+  dcat:landingPage <https://meta.linked.archi/crossmappings/togaf-archimate/>;
+  dcat:distribution [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/togaf-archimate/ontology.jsonld>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/togaf-archimate/ontology.jsonld>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/ld+json>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/togaf-archimate/ontology.nt>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/togaf-archimate/ontology.nt>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/n-triples>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/togaf-archimate/ontology.owl>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/togaf-archimate/ontology.owl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/rdf+xml>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/togaf-archimate/ontology.ttl>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/togaf-archimate/ontology.ttl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
+    ] .
+
+<https://meta.linked.archi/crossmappings/togaf-uaf> a dcat:Dataset;
+  dcterms:title "Linked.Archi TOGAF to UAF Mappings"@en;
+  dcterms:description """Type-level SKOS mappings between the entity types of the TOGAF Standard,
+10th Edition Content Metamodel (togaf:) and UAF 1.2 concepts (uaf:).
+
+These mappings are editorial: no Open Group or OMG document maps TOGAF to UAF.
+They express semantic proximity based on the concept definitions in the two
+frameworks, and all of them are skos:relatedMatch."""@en;
+  dcterms:conformsTo owl:Ontology;
+  vann:preferredNamespaceUri "https://meta.linked.archi/crossmappings/togaf-uaf#";
+  vann:preferredNamespacePrefix "togaf-uaf";
+  owl:versionInfo "0.1.0";
+  dcterms:modified "2026-12-04"^^xsd:date;
+  adms:status <http://purl.org/adms/status/UnderDevelopment>;
+  dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
+  dcterms:creator [ a foaf:Person;
+      foaf:name "Kalin Maldzhanski"
+    ];
+  dcat:theme <https://meta.linked.archi/catalog#crossmappings>;
+  dcat:keyword "Between Other Languages"@en;
+  dcat:landingPage <https://meta.linked.archi/crossmappings/togaf-uaf/>;
+  dcat:distribution [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/togaf-uaf/ontology.jsonld>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/togaf-uaf/ontology.jsonld>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/ld+json>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/togaf-uaf/ontology.nt>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/togaf-uaf/ontology.nt>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/n-triples>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/togaf-uaf/ontology.owl>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/togaf-uaf/ontology.owl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/rdf+xml>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/togaf-uaf/ontology.ttl>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/togaf-uaf/ontology.ttl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
+    ] .
+
+<https://meta.linked.archi/crossmappings/uaf-archimate> a dcat:Dataset;
+  dcterms:title "Linked.Archi UAF to ArchiMate Mappings"@en;
+  dcterms:description """Type-level SKOS mappings from UAF 1.2 concepts (uaf:) to ArchiMate 3.2 (am:)
+and ArchiMate 4.0 (am4:) concepts.
+
+These mappings are editorial: no OMG or Open Group document maps UAF to
+ArchiMate. They express semantic proximity based on the concept definitions in
+the UAF 1.2 and ArchiMate specifications."""@en;
+  dcterms:conformsTo owl:Ontology;
+  vann:preferredNamespaceUri "https://meta.linked.archi/crossmappings/uaf-archimate#";
+  vann:preferredNamespacePrefix "uaf-archimate";
+  owl:versionInfo "0.1.0";
+  dcterms:modified "2026-12-03"^^xsd:date;
+  adms:status <http://purl.org/adms/status/UnderDevelopment>;
+  dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
+  dcterms:creator [ a foaf:Person;
+      foaf:name "Kalin Maldzhanski"
+    ];
+  dcat:theme <https://meta.linked.archi/catalog#crossmappings>;
+  dcat:keyword "To ArchiMate"@en;
+  dcat:landingPage <https://meta.linked.archi/crossmappings/uaf-archimate/>;
+  dcat:distribution [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/uaf-archimate/ontology.jsonld>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/uaf-archimate/ontology.jsonld>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/ld+json>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/uaf-archimate/ontology.nt>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/uaf-archimate/ontology.nt>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/n-triples>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/uaf-archimate/ontology.owl>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/uaf-archimate/ontology.owl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/rdf+xml>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/uaf-archimate/ontology.ttl>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/uaf-archimate/ontology.ttl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
+    ] .
+
+<https://meta.linked.archi/crossmappings/uaf-dodaf> a dcat:Dataset;
+  dcterms:title "Linked.Archi UAF to DoDAF Mappings"@en;
+  dcterms:description """Type-level SKOS mappings from UAF 1.2 concepts (uaf:) to DoDAF 2.02
+concepts (dodaf:).
+
+UAF supersedes DoDAF. These mappings are derived from the OMG UAF 1.2
+Specification, Appendix A — Traceability (https://www.omg.org/spec/UAF/1.2/),
+whose tables map UAF grid cells and domain model elements to their DoDAF,
+MODAF and NAF equivalents."""@en;
+  dcterms:conformsTo owl:Ontology;
+  vann:preferredNamespaceUri "https://meta.linked.archi/crossmappings/uaf-dodaf#";
+  vann:preferredNamespacePrefix "uaf-dodaf";
+  owl:versionInfo "0.1.0";
+  dcterms:modified "2026-12-03"^^xsd:date;
+  adms:status <http://purl.org/adms/status/UnderDevelopment>;
+  dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
+  dcterms:creator [ a foaf:Person;
+      foaf:name "Kalin Maldzhanski"
+    ];
+  dcat:theme <https://meta.linked.archi/catalog#crossmappings>;
+  dcat:keyword "Between Other Languages"@en;
+  dcat:landingPage <https://meta.linked.archi/crossmappings/uaf-dodaf/>;
+  dcat:distribution [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/uaf-dodaf/ontology.jsonld>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/uaf-dodaf/ontology.jsonld>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/ld+json>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/uaf-dodaf/ontology.nt>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/uaf-dodaf/ontology.nt>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/n-triples>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/uaf-dodaf/ontology.owl>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/uaf-dodaf/ontology.owl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/application/rdf+xml>
+    ], [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/crossmappings/uaf-dodaf/ontology.ttl>;
+      dcat:downloadURL <https://meta.linked.archi/crossmappings/uaf-dodaf/ontology.ttl>;
       dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
     ] .
 
@@ -3976,7 +4346,7 @@ data model that the 8 viewpoints and 52 DoDAF-described Models present."""@en;
   vann:preferredNamespaceUri "https://meta.linked.archi/dodaf/metamodel#";
   vann:preferredNamespacePrefix "dodafmm";
   owl:versionInfo "2.02";
-  dcterms:modified "2026-05-03"^^xsd:date;
+  dcterms:modified "2026-12-03"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -5066,6 +5436,30 @@ repository's doing."""@en;
       dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
     ] .
 
+<https://meta.linked.archi/examples/styles-invalid/> a dcat:Dataset;
+  dcterms:title "Core-vis Styles, Broken"@en;
+  dcterms:conformsTo arch:Model;
+  vann:preferredNamespaceUri "https://meta.linked.archi/examples/styles-invalid/";
+  dcterms:license <https://creativecommons.org/licenses/by/4.0/>;
+  dcat:landingPage <https://meta.linked.archi/examples/styles-invalid/>;
+  dcat:distribution [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/examples/styles-invalid/styles-invalid-example.ttl>;
+      dcat:downloadURL <https://meta.linked.archi/examples/styles-invalid/styles-invalid-example.ttl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
+    ] .
+
+<https://meta.linked.archi/examples/styles/> a dcat:Dataset;
+  dcterms:title "Core-vis Styles Example"@en;
+  dcterms:conformsTo arch:Model;
+  vann:preferredNamespaceUri "https://meta.linked.archi/examples/styles/";
+  dcterms:license <https://creativecommons.org/licenses/by/4.0/>;
+  dcat:landingPage <https://meta.linked.archi/examples/styles/>;
+  dcat:distribution [ a dcat:Distribution;
+      dcat:accessURL <https://meta.linked.archi/examples/styles/styles-example.ttl>;
+      dcat:downloadURL <https://meta.linked.archi/examples/styles/styles-example.ttl>;
+      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
+    ] .
+
 <https://meta.linked.archi/examples/uml/> a dcat:Dataset;
   dcterms:title "UML Reference Example"@en;
   dcterms:description """Reference instance data for the Linked.Archi UML ontology:
@@ -5504,71 +5898,6 @@ architecture evaluation, architecture elaboration, and architecture enablement."
       dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
     ] .
 
-<https://meta.linked.archi/leanix/crossmappings> a dcat:Dataset;
-  dcterms:title "Linked.Archi LeanIX Cross-Language Mappings"@en;
-  dcterms:description """Cross-language SKOS mappings between SAP LeanIX Meta Model v4 fact sheet
-types and relations and ArchiMate modeling language concepts, for both ArchiMate
-3.2 and ArchiMate 4.0.
-
-These mappings are editorial. SAP LeanIX publishes guidance on how its meta
-model relates to enterprise architecture practice, but no normative
-element-level correspondence to ArchiMate, and the ArchiMate specification does
-not mention LeanIX. The assertions here express semantic proximity based on the
-fact sheet definitions in the LeanIX documentation and the concept definitions
-in the ArchiMate specifications.
-
-LeanIX is a portfolio tool: a fact sheet is the unit of inventory, ownership and
-lifecycle, and its relations record support and dependency rather than detailed
-behaviour. Where a fact sheet type and an ArchiMate concept describe the same
-kind of thing at the same grain — Business Capability and Capability, Value
-Stream and Value Stream, Data Object and Data Object — the mapping is
-skos:closeMatch; exactMatch is avoided throughout because each fact sheet type
-carries portfolio semantics (lifecycle, subscriptions, completion) that the
-ArchiMate concept does not. Where LeanIX collapses several ArchiMate concepts
-into one type (Interface, IT Component) the mappings are skos:relatedMatch and
-fan out.
-
-Relation mappings carry a caveat on direction. LeanIX relations are stored on
-the fact sheet that owns them (an application requires an IT component; an IT
-component is part of a platform), which often runs opposite to the ArchiMate
-reading (the IT component serves the application; the platform aggregates the
-component). The SKOS assertions relate the relationship types only; a query that
-translates instances must reverse the direction where the comment says so.
-
-These are type-level statements. Instance-level correspondence is asserted in
-the export's Linked.Archi fact sheet index, against a shared id namespace.
-
-Not mapped, deliberately: lmm:FactSheet (abstract), lmm:BusinessContext
-(broad grouping; its more specific subtypes are mapped), and subscriptions, tags, status and
-lifecycle phases, which are portfolio metadata rather than architecture."""@en;
-  dcterms:conformsTo owl:Ontology;
-  vann:preferredNamespaceUri "https://meta.linked.archi/leanix/crossmappings#";
-  vann:preferredNamespacePrefix "lmmxm";
-  owl:versionInfo "0.2.0";
-  dcterms:modified "2026-11-16"^^xsd:date;
-  dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
-  dcterms:creator [ a foaf:Person;
-      foaf:name "Kalin Maldzhanski"
-    ];
-  dcat:landingPage <https://meta.linked.archi/leanix/crossmappings/>;
-  dcat:distribution [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/leanix/crossmappings/ontology.jsonld>;
-      dcat:downloadURL <https://meta.linked.archi/leanix/crossmappings/ontology.jsonld>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/application/ld+json>
-    ], [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/leanix/crossmappings/ontology.nt>;
-      dcat:downloadURL <https://meta.linked.archi/leanix/crossmappings/ontology.nt>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/application/n-triples>
-    ], [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/leanix/crossmappings/ontology.owl>;
-      dcat:downloadURL <https://meta.linked.archi/leanix/crossmappings/ontology.owl>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/application/rdf+xml>
-    ], [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/leanix/crossmappings/ontology.ttl>;
-      dcat:downloadURL <https://meta.linked.archi/leanix/crossmappings/ontology.ttl>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
-    ] .
-
 <https://meta.linked.archi/leanix/deliverable-templates> a dcat:Dataset;
   dcterms:title "Linked.Archi LeanIX Deliverable Templates"@en;
   dcterms:description "Deliverable template definitions for generating architecture documents from LeanIX models."@en;
@@ -5600,7 +5929,7 @@ which the v3 manifest at leanix/v3/metamodel# points at as well."""@en;
   vann:preferredNamespaceUri "https://meta.linked.archi/leanix/metamodel#";
   vann:preferredNamespacePrefix "lmmmm";
   owl:versionInfo "0.2.0";
-  dcterms:modified "2026-11-16"^^xsd:date;
+  dcterms:modified "2026-12-03"^^xsd:date;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
       foaf:name "Kalin Maldzhanski"
@@ -6375,46 +6704,6 @@ and controlled vocabulary values are valid."""@en;
       dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
     ] .
 
-<https://meta.linked.archi/time-framework/crossmappings> a dcat:Dataset;
-  dcterms:title "Linked.Archi TIME Framework Cross-Language Mappings"@en;
-  dcterms:description """Cross-language SKOS mappings between TIME framework concepts
-and other Linked.Archi modeling languages.
-
-These are editorial correspondences — no official mapping exists between
-the Gartner TIME model and ArchiMate, Backstage, or TOGAF. Mappings express
-semantic proximity based on concept definitions across frameworks.
-
-Usage: a single application IRI can be multi-typed as both a timefw:Application
-and an am:ApplicationComponent (or bs:Component). These mappings document
-which concepts are interchangeable for querying purposes."""@en;
-  dcterms:conformsTo owl:Ontology;
-  vann:preferredNamespaceUri "https://meta.linked.archi/time-framework/crossmappings#";
-  vann:preferredNamespacePrefix "timexm";
-  owl:versionInfo "0.1.0";
-  dcterms:modified "2026-10-11"^^xsd:date;
-  dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
-  dcterms:creator [ a foaf:Person;
-      foaf:name "Kalin Maldzhanski"
-    ];
-  dcat:landingPage <https://meta.linked.archi/time-framework/crossmappings/>;
-  dcat:distribution [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/time-framework/crossmappings/ontology.jsonld>;
-      dcat:downloadURL <https://meta.linked.archi/time-framework/crossmappings/ontology.jsonld>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/application/ld+json>
-    ], [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/time-framework/crossmappings/ontology.nt>;
-      dcat:downloadURL <https://meta.linked.archi/time-framework/crossmappings/ontology.nt>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/application/n-triples>
-    ], [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/time-framework/crossmappings/ontology.owl>;
-      dcat:downloadURL <https://meta.linked.archi/time-framework/crossmappings/ontology.owl>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/application/rdf+xml>
-    ], [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/time-framework/crossmappings/ontology.ttl>;
-      dcat:downloadURL <https://meta.linked.archi/time-framework/crossmappings/ontology.ttl>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
-    ] .
-
 <https://meta.linked.archi/time-framework/derivation> a dcat:Dataset;
   dcterms:title "Linked.Archi TIME Framework Derivation Rules"@en;
   dcterms:description """SHACL Rules (sh:SPARQLRule) implementing disposition movement
@@ -6464,7 +6753,7 @@ a single discoverable resource for application portfolio rationalization."""@en;
   vann:preferredNamespaceUri "https://meta.linked.archi/time-framework/metamodel#";
   vann:preferredNamespacePrefix "timemm";
   owl:versionInfo "0.2.0";
-  dcterms:modified "2026-05-02"^^xsd:date;
+  dcterms:modified "2026-12-03"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -6578,47 +6867,6 @@ This is the SHACL layer of the TIME framework. Use together with:
       dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
     ] .
 
-<https://meta.linked.archi/togaf/crossmappings> a dcat:Dataset;
-  dcterms:title "Linked.Archi TOGAF Cross-Language Mappings"@en;
-  dcterms:description """Cross-language SKOS mappings between TOGAF Content Metamodel
-concepts and ArchiMate modeling language concepts.
-
-TOGAF ↔ ArchiMate mappings are derived from:
-  The Open Group, \"Mapping of the TOGAF Content Metamodel to ArchiMate\"
-  https://pubs.opengroup.org/architecture/archimate3-doc/ch-Mapping-TOGAF-Content-Metamodel.html
-
-This appendix in the ArchiMate 3.x specification provides an official mapping
-between TOGAF Content Metamodel entity types and ArchiMate elements. The
-ArchiMate 4.0 mappings extend this with the updated element names from the
-4.0 \"Hexagonion\" restructuring."""@en;
-  dcterms:conformsTo owl:Ontology;
-  vann:preferredNamespaceUri "https://meta.linked.archi/togaf/crossmappings#";
-  vann:preferredNamespacePrefix "togafxm";
-  owl:versionInfo "0.1.0";
-  dcterms:modified "2026-05-05"^^xsd:date;
-  dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
-  dcterms:creator [ a foaf:Person;
-      foaf:name "Kalin Maldzhanski"
-    ];
-  dcat:landingPage <https://meta.linked.archi/togaf/crossmappings/>;
-  dcat:distribution [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/togaf/crossmappings/ontology.jsonld>;
-      dcat:downloadURL <https://meta.linked.archi/togaf/crossmappings/ontology.jsonld>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/application/ld+json>
-    ], [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/togaf/crossmappings/ontology.nt>;
-      dcat:downloadURL <https://meta.linked.archi/togaf/crossmappings/ontology.nt>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/application/n-triples>
-    ], [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/togaf/crossmappings/ontology.owl>;
-      dcat:downloadURL <https://meta.linked.archi/togaf/crossmappings/ontology.owl>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/application/rdf+xml>
-    ], [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/togaf/crossmappings/ontology.ttl>;
-      dcat:downloadURL <https://meta.linked.archi/togaf/crossmappings/ontology.ttl>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
-    ] .
-
 <https://meta.linked.archi/togaf/deliverable-templates> a dcat:Dataset;
   dcterms:title "Linked.Archi TOGAF Deliverable Templates"@en;
   dcterms:description "Deliverable template definitions for generating architecture documents from TOGAF models."@en;
@@ -6646,7 +6894,7 @@ into a single discoverable resource."""@en;
   vann:preferredNamespaceUri "https://meta.linked.archi/togaf/metamodel#";
   vann:preferredNamespacePrefix "togafmm";
   owl:versionInfo "10.0";
-  dcterms:modified "2026-04-24"^^xsd:date;
+  dcterms:modified "2026-12-03"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -6760,7 +7008,7 @@ Content Framework. Consistent across TOGAF 9.2 (Chapter 31) and TOGAF 10
   vann:preferredNamespaceUri "https://meta.linked.archi/togaf/viewpoints#";
   vann:preferredNamespacePrefix "togvp";
   owl:versionInfo "10.0";
-  dcterms:modified "2026-04-24"^^xsd:date;
+  dcterms:modified "2026-12-04"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -6834,46 +7082,6 @@ conventions. This is not an official Open Group document."""@en;
       dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
     ] .
 
-<https://meta.linked.archi/uaf/crossmappings> a dcat:Dataset;
-  dcterms:title "Linked.Archi UAF Cross-Language Mappings"@en;
-  dcterms:description """Cross-language SKOS mappings between UAF 1.2 concepts and
-other modeling languages in the Linked.Archi knowledge graph.
-
-UAF ↔ DoDAF mappings are derived from the OMG UAF 1.2 Specification,
-Appendix A — Traceability (https://www.omg.org/spec/UAF/1.2/).
-
-UAF ↔ ArchiMate mappings are editorial — no official OMG or Open Group
-document formally maps UAF to ArchiMate. These express semantic proximity
-based on concept definitions. Mappings are provided for both ArchiMate 3.2
-and ArchiMate 4.0."""@en;
-  dcterms:conformsTo owl:Ontology;
-  vann:preferredNamespaceUri "https://meta.linked.archi/uaf/crossmappings#";
-  vann:preferredNamespacePrefix "uafxm";
-  owl:versionInfo "0.2.0";
-  dcterms:modified "2026-05-05"^^xsd:date;
-  dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
-  dcterms:creator [ a foaf:Person;
-      foaf:name "Kalin Maldzhanski"
-    ];
-  dcat:landingPage <https://meta.linked.archi/uaf/crossmappings/>;
-  dcat:distribution [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/uaf/crossmappings/ontology.jsonld>;
-      dcat:downloadURL <https://meta.linked.archi/uaf/crossmappings/ontology.jsonld>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/application/ld+json>
-    ], [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/uaf/crossmappings/ontology.nt>;
-      dcat:downloadURL <https://meta.linked.archi/uaf/crossmappings/ontology.nt>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/application/n-triples>
-    ], [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/uaf/crossmappings/ontology.owl>;
-      dcat:downloadURL <https://meta.linked.archi/uaf/crossmappings/ontology.owl>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/application/rdf+xml>
-    ], [ a dcat:Distribution;
-      dcat:accessURL <https://meta.linked.archi/uaf/crossmappings/ontology.ttl>;
-      dcat:downloadURL <https://meta.linked.archi/uaf/crossmappings/ontology.ttl>;
-      dcat:mediaType <http://www.iana.org/assignments/media-types/text/turtle>
-    ] .
-
 <https://meta.linked.archi/uaf/metamodel> a dcat:Dataset;
   dcterms:title "Linked.Archi UAF Metamodel Definition"@en;
   dcterms:description """Metamodel manifest for the Unified Architecture Framework (UAF) 1.2.
@@ -6888,7 +7096,7 @@ This is not an official OMG document."""@en;
   vann:preferredNamespaceUri "https://meta.linked.archi/uaf/metamodel#";
   vann:preferredNamespacePrefix "uafmm";
   owl:versionInfo "1.2";
-  dcterms:modified "2026-02-01"^^xsd:date;
+  dcterms:modified "2026-12-03"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;

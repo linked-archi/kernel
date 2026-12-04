@@ -23,8 +23,10 @@ and core-vis-shapes 0.7.0 (DD-47, branch `core-vis-0.11-styles`); the handoff is
 - [x] What the kernel writes conforms to core-vis-shapes 0.7.0, SPARQL rules included; what breaks them is reported
   by name. *shared-styles-shapes.test.ts*
 - [x] Version `0.1.7`. Typecheck and 1,002 tests pass.
-- [ ] Meta's branch merged and published, so that `npm run sync-assets -- --check --online` lists nothing; then the
-  release (`RELEASING.md`), and la-gram, Metamodel Studio and the workspace pinned to `0.1.7`.
+- [x] Meta's branch merged and published. `npm run sync-assets -- --online` took the site's catalogue, the core
+  ontology and the ArchiMate manifests (2026-12-04), so `--check --online` lists nothing. Typecheck and 1,012
+  tests pass.
+- [ ] The release (`RELEASING.md`), and la-gram, Metamodel Studio and the workspace pinned to `0.1.7`.
 - [ ] Recorded (2026-12-04), not started: a named style's label expression read through `basedOn`; style sets read
   from a document of their own the model names but does not hold.
 
@@ -37,9 +39,10 @@ From `0.1.6`, a tag `v<version>` releases the kernel, as la-gram's workflow rele
   run's summary) and, on a tag, `npm` (`npm stage publish … --provenance` by trusted publishing, in the
   environment `npm`). The package job's script tried here on `0.1.6`; the workflow parses.
 - [x] `RELEASING.md`: the jobs, the one-time setup, each release, and how `0.1.5` was published by hand.
-- [ ] Once, by a maintainer: the environment `npm` (a required reviewer, the tags `v*`), the ruleset for the tags
+- [x] Once, by a maintainer: the environment `npm` (a required reviewer, the tags `v*`), the ruleset for the tags
   `v*`, and the package's trusted publisher on npm (`linked-archi/kernel`, `kernel.yml`, `npm`).
-- [ ] `0.1.6`, its run's approval and npm's.
+- [x] `0.1.6`, its run's approval and npm's: published on 2026-12-03 by the workflow, through trusted publishing,
+  with provenance.
 
 ## Large models: the model in Oxigraph for SPARQL alone; the validation copy rebuilt — 2026-12-02
 
@@ -98,8 +101,10 @@ published that task's part A and `TechnologyServingBusinessDirectlyShape`'s rewr
     `v0.1.0` does not write;
   - Metamodel Studio, its fixtures refreshed from it: 43 Node tests, 13 Python tests, 31 kernel checks and 18 page
     checks.
-- [ ] Released by the workflow (`RELEASING.md`): the tag `v0.1.6`, both approvals. Then the three name the
-  registry's integrity in their lockfiles, install clean and run their checks again.
+- [x] Released by the workflow (`RELEASING.md`): the tag `v0.1.6`, both approvals; published on 2026-12-03.
+- [ ] The three name the registry's integrity in their lockfiles, install clean and run their checks again.
+  la-gram and Metamodel Studio name it (checked 2026-12-04); the workspace still installs
+  `vendor/linked.archi-kernel-0.1.6.tgz`.
 
 ## A metamodel uploaded as several files or a folder — 2026-12-01
 
@@ -126,9 +131,6 @@ For la-gram's upload of several files or a folder as one metamodel whose IRIs re
   `1f36746c…` only `asset-sources.ts`, `interfaces.ts` and `metamodel-loader.ts` differ.
 - [x] Installed in la-gram, its lockfile changing only the archive's integrity: typecheck, 2 358 tests and 113
   browser tests pass.
-- [x] Metamodel Studio and the workspace install the same `a2b0665e…` archive. Studio passes 32
-  kernel checks. Workspace passes typecheck, 103 unit tests, production build, 29 host checks
-  and 57 interoperability checks against la-gram `9aa9386`, including the Studio browser extension.
 
 ## A folder's entries as the converters name them — 2026-12-01
 
@@ -151,7 +153,6 @@ still unpublished.
 - [x] Installed in la-gram and Metamodel Studio, each lockfile changing only the archive's integrity. la-gram: its
   import holds the converter's folder statements for one exchange file (167, less the 5 about an element it does
   not import). Studio: its fixtures match, its kernel checks (32) and its 49 tests pass.
-- [x] The workspace installs its successor `a2b0665e…`, which includes the folder entry change.
 
 ## The DD-15 graphs as the converters fill them — 2026-11-30
 
@@ -179,8 +180,6 @@ alias out of the provenance graph. Kept at `0.1.5`, still unpublished.
 - [x] Installed in la-gram and Metamodel Studio in place of `f1a2e60f…`, each lockfile changing only the integrity.
   la-gram: typecheck, 2 291 tests and 109 browser tests; the model of 527 724 triples opened and saved keeps every
   statement in its graph. Studio: its fixtures match, its kernel checks (32) and its 49 tests pass.
-- [x] The workspace installs its successor `a2b0665e…` and verifies folder and provenance graph
-  placement on the 527,724-quad converter model.
 
 ## A large model: validation after an edit, suggestions, one slow principle — 2026-11-30
 
@@ -215,8 +214,6 @@ at `0.1.5`, still unpublished.
   differ.
 - [x] Installed in la-gram and Metamodel Studio, each lockfile changing only the archive's integrity. Studio's kernel
   checks (32) and its 49 tests pass.
-- [x] The workspace installs its successor `a2b0665e…` in the workspace and embedded editor.
-  Opening, cancelling, applying and undoing a diagram move pass on the same converter model.
 - [ ] Recorded (2026-11-30), not started: the core's viewpoint conformance rules evaluate a `MINUS` over the whole
   model — 0.7 s each on that model whatever the nodes validated. In linked-archi-meta.
 - [x] Unloading a metamodel does not read the model back (KReq 3.5, KD-23): `ObservableRdfStore.update` passes an
@@ -228,9 +225,9 @@ at `0.1.5`, still unpublished.
 
 - [x] Pack version `0.1.5` as `@linked.archi/kernel`. The publication dry run, typecheck and 923
   unit tests pass. All 275 assets and fixtures match the previous candidate byte for byte.
-- [x] la-gram, the workspace and Metamodel Studio install that exact archive. See the
-  [scope task](../../tasks/npm-release-scope/tasks.md) for the checksum and consumer evidence.
-- [ ] Verify the released package in clean installs after publication.
+- [x] la-gram, the workspace and Metamodel Studio install that exact archive.
+- [x] Published by hand on 2026-12-01, byte for byte the archive the three had installed. Clean installs from the
+  registry are tracked for `0.1.6`, in the 2026-12-02 section.
 
 ## Advice switched off — 2026-11-29
 
@@ -558,8 +555,9 @@ For la-gram's *Suggested for ‹type›* fold in the Properties tab (see `plan.m
   installed la-gram-git checks of two RDF models pass.
 - [x] The owner selected public npm. The publication dry run passes for the exact `6a209139…`
   candidate.
-- [ ] Approve and publish the package, then qualify it in both consumers. Broader Studio API
-  and Kotlin qualification follow separately.
+- [x] Approve and publish the package, then qualify it in both consumers: published by hand on 2026-12-01, after
+  the consumers had qualified the same archive. Broader Studio API and Kotlin qualification follow separately
+  (*Queued for K02*).
 
 ## Stage A pre-release recheck (2026-11-27)
 
@@ -804,6 +802,11 @@ K02 API publication, or the PD-17 two-tool gate.
 
 ## Change log
 
+- **2026-12-04. Assets as the site has them, for `0.1.7`.** The catalogue with the `examples/styles` datasets; the
+  core ontology's note on `arch:crossLanguageMappings`; the ArchiMate 3.2 and 4.0 manifests with their generated
+  cross-language mappings (meta's DD-48), which the metamodel loader does not follow. Typecheck and 1,012 tests
+  pass.
+
 - **2026-12-04. A named style's looks for each presentation, a concept's looks one style (KReq 4.16, KD-33), still
   `0.1.7`.** After la-gram's maintainer tried the first version: a named style has a look for each presentation
   context — `{style}/{hash}`, a style of its set based on it (`namedStyleChange` with a context,
@@ -826,10 +829,6 @@ K02 API publication, or the PD-17 two-tool gate.
   be based on it and writes the values in otherwise. *appearance.test.ts, concept-styles.test.ts,
   style-sets.test.ts, view-manager.test.ts, clipboard.test.ts, iri-layout.test.ts, turtle-writer.test.ts,
   shared-styles-shapes.test.ts*. Typecheck and 1,002 tests pass.
-
-- **2026-12-01. Kernel 0.1.5 release qualification.** Repacked `ae584d7` byte for byte with the
-  archive installed in la-gram. Studio and the workspace now install it, including the rebuilt
-  embedded editor. Typecheck and 960 tests pass. See the [release checklist](../../tasks/npm-release-scope/tasks.md).
 
 - **2026-12-01. A folder's entries as the converters name them (KReq 4.15, KD-26).** `folderEntryIri` names a
   folder's list entry as `PartIri.listItem` does, so la-gram's import of an exchange file's folders writes the

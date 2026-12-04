@@ -34,7 +34,7 @@ Trademarked names (UML, BPMN, ArchiMate, TOGAF, etc.) referenced herein are prop
     '''@en ;
     dcterms:created                                         "2019-03-17"^^xsd:date ;
     dcterms:issued                                          "2019-03-17"^^xsd:date ;
-    dcterms:modified                                        "2026-11-27"^^xsd:date ;
+    dcterms:modified                                        "2026-12-04"^^xsd:date ;
     dcterms:publisher                                            "Linked.Archi"@en, <https://linked.archi> ;
     bibo:status                                             "draft" ;
     owl:versionIRI                                          <https://meta.linked.archi/core#> ;
@@ -2015,13 +2015,16 @@ metamodel's own concepts rather than relating them to another language.
 
 Mappings are editorial judgements, not derivations. Use skos:closeMatch rather than
 skos:exactMatch unless the two concepts genuinely coincide in scope, and expect the weaker
-skos:relatedMatch to be the common case across frameworks whose abstractions differ.'''@en ;
-    skos:example    '''togaf:TOGAFMetamodel
-    arch:crossLanguageMappings <https://meta.linked.archi/togaf/crossmappings#> .
+skos:relatedMatch to be the common case across frameworks whose abstractions differ.
 
-## in togaf-crossmappings.ttl
-togaf:ApplicationComponent skos:closeMatch am4:ApplicationComponent .
-togaf:Capability           skos:relatedMatch am4:Capability .'''@en ;
+Each pair of languages has one mapping document, and the metamodels of both languages link
+to it: the correspondences are written once and found from either side.'''@en ;
+    skos:example    '''togafmm:TOGAF10  arch:crossLanguageMappings <https://meta.linked.archi/crossmappings/togaf-archimate#> .
+am4mm:ArchiMate4 arch:crossLanguageMappings <https://meta.linked.archi/crossmappings/togaf-archimate#> .
+
+## in crossmappings/togaf-archimate.ttl
+togaf:LogicalApplicationComponent skos:closeMatch am4:ApplicationComponent .
+togaf:Capability                  skos:closeMatch am4:Capability .'''@en ;
     rdfs:domain     :Metamodel ;
     rdfs:range      owl:Ontology ;
     skos:broader    :MetamodelingCategory ;
