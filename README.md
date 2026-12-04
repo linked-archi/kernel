@@ -7,6 +7,8 @@ Linked.Archi workspace. Its repository: <https://github.com/linked-archi/kernel>
 - deciding which relationships the shapes permit;
 - minting IRIs;
 - creating, changing and deleting elements, relationships and views with exactly the triples la-gram writes;
+- how diagrams look: a diagram element's own styles, style sets of named styles to share, and a concept's own look
+  (core-vis 0.11);
 - diff and three-way merge;
 - SHACL validation;
 - model questions;

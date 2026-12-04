@@ -618,3 +618,53 @@ Decision confirmed on 2026-12-03.
   taken back.
 - **Why pin after.** The file the workflow packs is the release. A file packed elsewhere, even from the same commit,
   need not be the same bytes, so a lockfile names the registry's.
+
+## KD-33 A style based on another is one more value; what it is drawn from comes with it (2026-12-04, KReq 4.16)
+- **`basedOn` is a key of `Appearance`.** It names the style a diagram element's style takes its values from where it
+  sets none (core-vis 0.11's `arch-vis:basedOn`), and is written, read and copied as the other values are:
+  `setAppearance`, `appearanceOfStyle`, `copyPlacements`, the clipboard. `APPEARANCE_KEYS` stay the look's values,
+  which a notation's look and the Appearance tab's fields are; `STYLE_KEYS` add `basedOn`, for what a style says.
+- **What a node or a link is drawn from comes with it.** `NodeInfo` and `LinkInfo` bring `basedOnLooks`, the looks
+  for every presentation context of the styles their styles are based on, by IRI, and `basedOnContextLooks`, those
+  styles' looks for each context — a named style's, the styles of its set based on it; a concept's saved look's, the
+  concept's looks for each (`baseContextLooks`). `drawnLook(info, context)` gives the look drawn over the notation,
+  value by value: the style for the context, then its base for the context and for every context (`baseLook`); the
+  style for every context, then its base the same way. A base's own base is not read: the shapes allow none but a
+  named style's looks for a context, read through it, so there is no chain and no loop.
+- **The styles no diagram element hangs are pure changes.** `style-sets.ts` and `concept-styles.ts` return
+  `{ remove, add }`, as `context-names.ts` and `element-pictures.ts` do, for the consumer to apply in one undoable
+  step; `style-values.ts` writes and reads a style's values for both, and for `setAppearance`. `styleSetsEditChange`
+  writes a whole edit of the model's sets — la-gram's Settings › Styles — as one.
+- **Detached, never dangling — per diagram element.** Deleting a named style, a set or a concept's look as a whole
+  rewrites each diagram element based on it with `detachedLooks` (`detachAllChange`): each style takes what its base
+  gave it, for a context the base's look there first, and drops `basedOn`; the base of the style for every context
+  gives its looks for each context to the element's style for that context — made where it has none — where nothing
+  drawn before them there sets the value. Element by element, so that one based on two styles deleted together is
+  rewritten once, from what it was. A look emptied by a change is followed to nothing: what was based on it takes no
+  values, and a style left saying nothing goes. A paste keeps `basedOn` where `mayBaseOn` holds in the target — a set
+  the model uses, held in it; the concept's saved look — and detaches otherwise with the same `detachedLooks`: the
+  copy has the base's quads and its looks for each context (`baseContextLookQuads`), which `placementQuads` follows
+  `basedOn` to.
+- **A concept's looks are one style, offered.** Its look for a context is drawn only through its saved look, as a
+  named style's looks for a context are drawn through the style (linked-archi-meta's DD-47). The saved look is what a
+  diagram element is based on, so a look for a context comes with it — saying nothing where it has no values — and it
+  stays while there is one; `deleteConceptLookChange` deletes them together, `removeConceptLookChange` one context's.
+- **A shared style is based on, not copied, when it is a base.** `ownStyle` copies a style a diagram element shares
+  on its first change; one in a set, or its concept's saved look, it bases the new style on instead, so the element
+  keeps following it and no copy says it is in a set.
+- **Names.** `{ns}styleset/{uuid}` (a new `MintKind`, Turtle prefix `{p}ss:`), `{set}/style/{uuid}`,
+  `{set}/style/{uuid}/{hash}` for a style's look for a context, `{concept}/style` and `{concept}/style/{hash}` —
+  added to meta's IRI minting guide first. The layout check reads a set's style, and a style's look for a context, as
+  the set's part by `arch-vis:inStyleSet`, the one part that names its owner.
+
+Decision confirmed on 2026-12-04; the looks for a context of a named style, and a concept's drawn only through its
+saved look, confirmed by la-gram's maintainer the same day.
+- **Why a value, not a field of its own.** A separate `basedOn` beside `appearance` and each of `contextAppearances`
+  would have had every copy — *Duplicate view*, paste, the format painter — learn a second thing to carry, and a
+  missed one would silently drop the link to the standard.
+- **Why bring the looks, not resolve them.** The canvas compares what it drew with what it reads; with the inputs in
+  the node's info, a change to a named style changes every node based on it as read, and the view's cache, cleared by
+  any `arch-vis` write, reads them again. A resolved look alone would hide which value came from where, which the
+  Appearance tab shows.
+- **Why detach.** Removing the values with the style would change every diagram element based on it; keeping
+  `basedOn` to a style that is gone would leave data the shapes report.

@@ -4,6 +4,30 @@
 
 ---
 
+## Looks to share, and a concept's own — 2026-12-04
+
+For la-gram's standard styles and an element's own colour (its Req 3.38–3.41), on linked-archi-meta's core-vis 0.11
+and core-vis-shapes 0.7.0 (DD-47, branch `core-vis-0.11-styles`); the handoff is `.agents/tasks/shared-styles/`.
+
+- [x] Assets from meta's branch (`npm run sync-assets -- --meta`): `core-vis-onto.ttl`, `core-vis-shapes.ttl`.
+- [x] `Appearance.basedOn`, `STYLE_KEYS`, `lookValues`, `detachedLook`, `drawnLook` (KReq 4.16, KD-33).
+  *appearance.test.ts*
+- [x] `style-values.ts`, `concept-styles.ts`, `style-sets.ts`: a style's values, a concept's looks, style sets and
+  their styles as `{ remove, add }` changes; detaching; `mayBaseOn`. *concept-styles.test.ts, style-sets.test.ts*
+- [x] The view manager: `basedOn` written and read, `basedOnLooks` and `conceptLooks` on nodes and links, a named
+  style or a saved look based on rather than copied, a view's looks deleted with it, the cache read again when a
+  look changes. *view-manager.test.ts*
+- [x] Cascade (a concept's looks go with it), *Duplicate view* and paste (kept, or detached), the IRI kind
+  `styleset` with its Turtle prefix and the layout check's parts. *clipboard.test.ts, iri-layout.test.ts,
+  turtle-writer.test.ts*
+- [x] What the kernel writes conforms to core-vis-shapes 0.7.0, SPARQL rules included; what breaks them is reported
+  by name. *shared-styles-shapes.test.ts*
+- [x] Version `0.1.7`. Typecheck and 1,002 tests pass.
+- [ ] Meta's branch merged and published, so that `npm run sync-assets -- --check --online` lists nothing; then the
+  release (`RELEASING.md`), and la-gram, Metamodel Studio and the workspace pinned to `0.1.7`.
+- [ ] Recorded (2026-12-04), not started: a named style's label expression read through `basedOn`; style sets read
+  from a document of their own the model names but does not hold.
+
 ## Released by the workflow — 2026-12-03
 
 From `0.1.6`, a tag `v<version>` releases the kernel, as la-gram's workflow releases la-gram-git (KReq 8.4, KD-32).
@@ -777,6 +801,29 @@ K02 API publication, or the PD-17 two-tool gate.
 - **No compiled build:** consumers need a TypeScript-aware bundler or runner (KD-2).
 
 ## Change log
+
+- **2026-12-04. A named style's looks for each presentation, a concept's looks one style (KReq 4.16, KD-33), still
+  `0.1.7`.** After la-gram's maintainer tried the first version: a named style has a look for each presentation
+  context — `{style}/{hash}`, a style of its set based on it (`namedStyleChange` with a context,
+  `removeNamedStyleLookChange`, `namedStyleLookIri`) — and a concept's looks for a context are drawn only through its
+  saved look, which a look for a context now comes with (`deleteConceptLookChange` for the whole). Nodes and links
+  bring `basedOnContextLooks` in place of `conceptLooks`; `drawnLook` and `baseLook` read a base for the context first.
+  Detaching is per diagram element (`detachedLooks`, `holderLooks`): a base's looks for each context go to the
+  element's style for that context, so nothing drawn changes in any presentation, for deletes and for a paste into
+  another model, whose copy now holds them (`baseContextLookQuads`). `styleSetsEditChange` writes la-gram's
+  Settings › Styles as one change. Assets synced from meta's branch (core-vis-shapes 0.7.0 as changed there).
+  *appearance.test.ts, concept-styles.test.ts, style-sets.test.ts, view-manager.test.ts, clipboard.test.ts,
+  shared-styles-shapes.test.ts*. Typecheck and 1,012 tests pass.
+
+- **2026-12-04. Looks to share, and a concept's own (KReq 4.16, KD-33), version `0.1.7`.** core-vis 0.11's style
+  sets and `arch-vis:basedOn`, and `arch-vis:conceptStyle`: a team's standard looks kept in the model, which a diagram
+  element's style is based on and follows, and an element's own look, for every presentation context — kept for its
+  diagram elements to take — and for each, drawn wherever it is shown. `basedOn` is one more value of a style;
+  nodes and links bring `basedOnLooks` and `conceptLooks`, and `drawnLook` gives the look drawn over the notation.
+  Deleting a named style, a set or a look detaches what is based on it; a paste keeps `basedOn` where the target may
+  be based on it and writes the values in otherwise. *appearance.test.ts, concept-styles.test.ts,
+  style-sets.test.ts, view-manager.test.ts, clipboard.test.ts, iri-layout.test.ts, turtle-writer.test.ts,
+  shared-styles-shapes.test.ts*. Typecheck and 1,002 tests pass.
 
 - **2026-12-01. A folder's entries as the converters name them (KReq 4.15, KD-26).** `folderEntryIri` names a
   folder's list entry as `PartIri.listItem` does, so la-gram's import of an exchange file's folders writes the

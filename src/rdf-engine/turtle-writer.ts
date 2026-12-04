@@ -57,6 +57,7 @@ export const KIND_PREFIXES: ReadonlyArray<readonly [suffix: string, segment: str
   ['r', 'relationship/'],
   ['v', 'view/'],
   ['f', 'folder/'],
+  ['ss', 'styleset/'],
   ['d', 'decision/'],
   ['doc', 'documentation/'],
   ['s', 'stakeholder/'],

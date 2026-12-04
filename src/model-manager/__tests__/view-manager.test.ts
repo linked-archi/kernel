@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { DataFactory } from 'n3';
-import type { NamedNode } from '@rdfjs/types';
+import type { NamedNode, Quad } from '@rdfjs/types';
 import { OxigraphRdfStore } from '../../rdf-engine/rdf-store.js';
 import { OxigraphViewManager, addRelationshipsToView } from '../view-manager.js';
 import { OxigraphElementManager } from '../element-manager.js';
@@ -506,6 +506,34 @@ describe('a view read once, over a store that tells of its writes (Task 22)', ()
     again.pop();
     expect(views.getNodes(view)).toHaveLength(1);
   });
+
+  it('is read again when a look it is drawn from changes: a named style it is based on, its concept’s own look (core-vis 0.11)', async () => {
+    const { store, views, view, a } = await setup();
+    const { newStyleSetChange, newNamedStyleChange, namedStyleChange } = await import('../style-sets.js');
+    const { conceptStyleChange } = await import('../concept-styles.js');
+    const apply = (change: { remove: Quad[]; add: Quad[] }) => {
+      if (change.remove.length > 0) store.removeQuads(change.remove);
+      if (change.add.length > 0) store.addQuads(change.add);
+    };
+    const set = newStyleSetChange(store, 'https://example.org/m/model', 'Looks');
+    apply(set);
+    const style = newNamedStyleChange(set.iri, 'Strategic', { fillColor: '#ffd600' });
+    apply(style);
+    views.setAppearance(view, views.getNode(view, a)!.nodeIri, { basedOn: style.iri });
+    expect(views.getNode(view, a)?.basedOnLooks).toEqual({ [style.iri]: { fillColor: '#ffd600' } });
+    apply(namedStyleChange(store, style.iri, { fillColor: '#ff6f00' }));
+    expect(views.getNode(view, a)?.basedOnLooks).toEqual({ [style.iri]: { fillColor: '#ff6f00' } });
+    // Its look for a context, another style of the set.
+    const EXECUTIVE = 'https://example.org/contexts#Executive';
+    apply(namedStyleChange(store, style.iri, { fillColor: '#000000' }, EXECUTIVE));
+    expect(views.getNode(view, a)?.basedOnContextLooks).toEqual({ [style.iri]: { [EXECUTIVE]: { fillColor: '#000000' } } });
+    // Based on its concept's own look: its look for a context changed.
+    apply(conceptStyleChange(store, a, EXECUTIVE, { fillColor: '#123456' }));
+    views.setAppearance(view, views.getNode(view, a)!.nodeIri, { basedOn: `${a}/style` });
+    expect(views.getNode(view, a)?.basedOnContextLooks).toEqual({ [`${a}/style`]: { [EXECUTIVE]: { fillColor: '#123456' } } });
+    apply(conceptStyleChange(store, a, EXECUTIVE, { fillColor: '#654321' }));
+    expect(views.getNode(view, a)?.basedOnContextLooks).toEqual({ [`${a}/style`]: { [EXECUTIVE]: { fillColor: '#654321' } } });
+  });
 });
 
 describe('a link ending on a link (core-vis 0.6)', () => {
@@ -726,6 +754,25 @@ describe('a reference to another view (core-vis 0.9): a figure standing for the 
     views.removeElementFromView(index, second);
     expect(objects(store, detail, IN_VIEW)).toEqual([]);
     expect(store.getQuads(nn(second), null, null)).toEqual([]);
+  });
+
+  it('is drawn with its view’s own looks, based on its saved one or shown in a context (core-vis 0.11) — which go with the view', async () => {
+    const { conceptStyleChange } = await import('../concept-styles.js');
+    const EXECUTIVE = 'https://example.org/contexts#Executive';
+    for (const [context, fillColor] of [[undefined, '#e3f2fd'], [EXECUTIVE, '#0d47a1']] as const) {
+      const change = conceptStyleChange(store, detail, context, { fillColor });
+      store.addQuads(change.add);
+    }
+    const reference = views.addFigure(index, { kind: 'reference', view: detail, bounds });
+    views.setAppearance(index, reference, { basedOn: `${detail}/style` });
+    expect(views.getNode(index, reference)).toMatchObject({
+      figure: { kind: 'reference', view: detail, basedOn: `${detail}/style` },
+      basedOnLooks: { [`${detail}/style`]: { fillColor: '#e3f2fd' } },
+      basedOnContextLooks: { [`${detail}/style`]: { [EXECUTIVE]: { fillColor: '#0d47a1' } } },
+    });
+    // Deleted, the view takes its looks with it: nothing is left based on them.
+    views.deleteView(detail);
+    expect(store.getQuads(null, null, null).filter((q) => q.subject.value.startsWith(`${detail}/style`))).toEqual([]);
   });
 
   it('goes when the view it opens is deleted, and comes back when the deletion is undone', () => {
@@ -1158,6 +1205,24 @@ describe('how a placement or a line looks: its own style (the Appearance tab)', 
     expect(views.getLinks(view)[0]?.appearance).toEqual({ lineColor: '#1a73e8', lineWidth: 3 });
     views.removeRelationshipFromView(view, link);
     expect(store.getQuads(nn(`${link}-style`), null, null)).toEqual([]);
+  });
+
+  it('a line is drawn with its relationship’s own looks (core-vis 0.11), which go with the relationship', async () => {
+    const { conceptStyleChange } = await import('../concept-styles.js');
+    const EXECUTIVE = 'https://example.org/contexts#Executive';
+    const link = views.addRelationshipToView(view, serving, [], { sourceNodeIri: first })!;
+    for (const [context, lineColor] of [[undefined, '#1a73e8'], [EXECUTIVE, '#7a0019']] as const) {
+      store.addQuads(conceptStyleChange(store, serving, context, { lineColor }).add);
+    }
+    views.setAppearance(view, link, { lineWidth: 2, basedOn: `${serving}/style` });
+    expect(views.getLinks(view)[0]).toMatchObject({
+      appearance: { lineWidth: 2, basedOn: `${serving}/style` },
+      basedOnLooks: { [`${serving}/style`]: { lineColor: '#1a73e8' } },
+      basedOnContextLooks: { [`${serving}/style`]: { [EXECUTIVE]: { lineColor: '#7a0019' } } },
+    });
+    new OxigraphRelationshipManager(store).deleteRelationship(serving);
+    expect(store.getQuads(null, null, null).filter((q) => q.subject.value.startsWith(serving))).toEqual([]);
+    expect(store.getQuads(null, nn(VIS_NS + 'basedOn'), null)).toEqual([]);
   });
 
   it('is copied with its view, placement by placement and line by line; nothing outside the view is written', () => {

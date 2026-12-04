@@ -132,6 +132,16 @@ export const IRI = {
   ViewReferenceNode: VIS + 'ViewReferenceNode',
   visStyle: VIS + 'style',
   Style: VIS + 'Style',
+  /**
+   * Looks to share, and a concept's own (core-vis 0.11): a named set of styles, the set a named style is in, the
+   * sets a model's diagrams take styles from, the style a style takes its values from where it sets none, and a
+   * model concept's own look — one for every presentation context, and one for each.
+   */
+  StyleSet: VIS + 'StyleSet',
+  inStyleSet: VIS + 'inStyleSet',
+  usesStyleSet: VIS + 'usesStyleSet',
+  basedOn: VIS + 'basedOn',
+  conceptStyle: VIS + 'conceptStyle',
   /** What a label says (core-vis 0.7): an `arch-vis:LabelExpression`, its text, the notation set it is for. */
   labelExpression: VIS + 'labelExpression',
   LabelExpression: VIS + 'LabelExpression',

@@ -147,6 +147,37 @@ that I can open and edit it in either tool and lose nothing.
     is named `{folder}/item/{digest}` exactly as the converters' `PartIri.listItem` names it: the digest DD-41's of
     the folder, `item` and the member, each part written as its length, `:`, itself and `;`. The same member in the
     same folder gives the same IRI, whichever tool wrote it, and is one entry however often it is listed (KD-26).
+16. Looks to share, and a concept's own, are kept as core-vis 0.11 says (linked-archi-meta's DD-47), and what the
+    kernel writes of them conforms to core-vis-shapes 0.7.0 (KD-33):
+    - A style set is minted `{ns}styleset/{uuid}`, named, and used by its model (`arch-vis:usesStyleSet`); its
+      styles are `{set}/style/{uuid}`, each named, in the set, for every presentation context and based on no other.
+      A style's look for one context is `{style}/{hash}`: a style of the set, for that context, based on the style,
+      at most one each; made when it is first given a value, gone when emptied. The sets a model uses that it holds
+      are listed by name, each with its styles by name and each style's looks for each context. A set or a style is
+      renamed in a language, its other names kept.
+    - A concept's own look is `{concept}/style` for every presentation context, its saved look, and
+      `{concept}/style/{hash}` for one; at most one each, never based on another style or in a set. A change writes
+      what differs; a look for a context comes with the saved look, saying nothing where it has no values, which
+      stays while there is a look for a context; a look emptied goes. One another tool wrote as a blank node is read,
+      and named so when it changes.
+    - A diagram element's style for every context, or for one, may be based on a style (`arch-vis:basedOn`, written
+      as its other values are): a style of a set its model uses, or its concept's saved look — never a look for one
+      context. A node or a link brings the looks its styles are based on, for every context and for each. Drawn for a
+      context, a value is the first of: its style for the context, then that style's base — its look for the context,
+      then for every context; its style for every context, then that style's base, the same way; and, under them, its
+      notation. A concept's looks are drawn only where a style is based on its saved look. A style a diagram element
+      shared with others is copied on its first change, except one of a set or its concept's saved look, which it is
+      based on instead.
+    - A change to a named style, a saved look or a look for a context of either reaches every diagram element based
+      on it. Deleting a named style, a set or a concept's look as a whole leaves what it gave with the styles based on
+      it — for each context, on the diagram element's style for that context — so nothing drawn changes; several
+      deleted at once are detached together. A look emptied by a change takes nothing from them. A concept's looks go
+      with it when it is deleted, a view's with it.
+    - The sets a model uses are written as edited in one change (*File › Settings… › Styles* in la-gram): sets and
+      styles made, renamed, given their looks and deleted, a set left without a style gone.
+    - *Duplicate view* keeps every `basedOn`. A paste keeps one where the target model uses the set or the concept
+      it draws has that look, and otherwise writes what the base gives in where the style sets none, its looks for
+      each context too: the copy holds them.
 
 ### Requirement 5: Change, diff and merge
 

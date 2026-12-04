@@ -49,7 +49,7 @@ export interface LayoutReport {
 }
 
 /** The kinds of resource with an identity of their own: `{ns}{kind}/{id}` (the guide's kinds table). */
-const KINDS = 'element|relationship|view|folder|decision|documentation|stakeholder|provenance';
+const KINDS = 'element|relationship|view|folder|styleset|decision|documentation|stakeholder|provenance';
 const IN_LAYOUT = new RegExp(`^(?:model(?:/.*)?|graph/[^/#]+|(?:${KINDS})/[^/#].*)$`);
 /**
  * What la-gram minted before DD-41: `{ns}element-{uuid}`, `{ns}node-{uuid}`, and their parts, `{node}-style`;
@@ -64,7 +64,10 @@ const PATH = /^(?:[A-Za-z0-9\-._~!$&'()*+,;=:@/]|%[0-9A-Fa-f]{2}|[^\x00-\x7F])*$
 const FRAGMENT = /^(?:[A-Za-z0-9\-._~!$&'()*+,;=:@/?#]|%[0-9A-Fa-f]{2}|[^\x00-\x7F])*$/;
 
 const VANN_URI = NAMESPACES.vann + 'preferredNamespaceUri';
-/** What names a part from its owner (DD-41's table): `{shape}-style`, `{shape}-label`, `{concept}/name/…`, `{folder}/item/…`. */
+/**
+ * What names a part from its owner (DD-41's table): `{shape}-style`, `{shape}-label`, `{concept}/name/…`,
+ * `{concept}/style/…` (core-vis 0.11), `{folder}/item/…`.
+ */
 const PART_OF = new Set<string>([
   IRI.visStyle,
   IRI.visLabel,
@@ -72,8 +75,11 @@ const PART_OF = new Set<string>([
   IRI.skosxlAltLabel,
   IRI.prefVisNotation,
   IRI.altVisNotation,
+  IRI.conceptStyle,
   ...SCHEMA_ITEM_LIST_ELEMENT.map((t) => t.value),
 ]);
+/** What names its owner from a part: a style set's style says the set it is in, `{set}/style/{id}` (core-vis 0.11). */
+const OWNED_BY = new Set<string>([IRI.inStyleSet]);
 const NODE_TYPES = new Set<string>([IRI.ArchNode, IRI.ContainerNode, IRI.LabelNode, IRI.ViewReferenceNode]);
 /** A shape's fragment in its view: a line's `link-{id}`, a node's `node-{id}`, either for a shape of no known type. */
 const SHAPE_NAME = { link: /^link-[^/#]+$/, node: /^node-[^/#]+$/, either: /^(?:node|link)-[^/#]+$/ };
@@ -115,6 +121,7 @@ export function layoutReport(quads: readonly Quad[]): LayoutReport | undefined {
     else if (p === IRI.rdfFirst) firsts.set(s, o);
     else if (p === IRI.rdfRest) rests.set(s, o);
     if (PART_OF.has(p)) add(owners, o, s);
+    if (OWNED_BY.has(p)) add(owners, s, o);
     if (p === IRI.visLabel) labels.add(o);
   }
   // A route's cells and points are the line's.
