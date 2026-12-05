@@ -11,14 +11,19 @@ name is in, and palettes from one copy of the metamodels. Style sets published a
 expression read through `basedOn` and the element duplicate wait for a later release. `0.1.8` comes out before
 la-gram 0.6.0, which pins it, and rdf2docs 0.2.0, whose renderer is built on it.
 
-- [ ] The three changes committed.
+- [x] The three changes committed, and the version: pull request #1 (`pre-0.1.8`), merged on 2026-12-05.
 - [x] Assets as the site has them: `npm run sync-assets -- --check --online`, in a scratch copy, found 272 unchanged
   and none differing (2026-12-05).
-- [ ] The version by a pull request, the tag `v0.1.8`, the run and the staged version approved (`RELEASING.md`).
+- [x] Released by the workflow on 2026-12-05 from the tag `v0.1.8`, with provenance: SHA-256 `1b5a54f1…`, integrity
+  `sha512-0rNwdCEX…`.
 - [x] The three changes packed and tried in la-gram (124 browser tests; the unit tests but the one test of an element
   placed twice, above) and Metamodel Studio (49 tests, 33 kernel checks, the build), each given the registry's
   `0.1.7` back after (2026-12-05).
-- [ ] la-gram (and its packages' peers), Metamodel Studio, rdf2docs' renderer and the workspace pin it.
+- [x] la-gram (and its packages' peers), Metamodel Studio and rdf2docs' renderer pin it, their checks passing
+  (2026-12-05): la-gram 2,427 unit tests three times over and 124 browser tests, its *view-canvas.test* expecting the
+  first placement by node IRI; Studio 49 tests, 33 kernel checks, 19 page checks, 13 Python tests; rdf2docs 41 tests,
+  its own registration of uploaded files gone, ArchiSurance's palettes 4.2 s → 0.9 s in Chrome.
+- [ ] The workspace pins it, with la-gram's canvas and session 0.6.0 from npm.
 
 ## Palettes from one copy of the metamodels — 2026-12-05
 
@@ -39,9 +44,9 @@ asked for it: rdf2docs' renderer, drawing offline, missed backstage's presentati
 - [x] `UploadedAssetSource` indexes each file by the documents its names are in, after its names and before what it
   types (KReq 3.6, KD-27). The two new tests fail without it. *uploaded-files.test.ts* Typecheck and 1,016 tests
   pass; la-gram's 2,427 unit and 124 browser tests pass on it.
-- [ ] Released with `0.1.8`. Then la-gram's guide lists the new level among the lookup's (*docs-site/guide/
-  metamodels.md*), and rdf2docs' renderer stops registering its notation files under those documents itself
-  (`scripts/la-gram-renderer/renderer.ts`).
+- [x] Released with `0.1.8` (2026-12-05). Then la-gram's guide lists the new level among the lookup's
+  (*docs-site/guide/metamodels.md*), and rdf2docs' renderer stops registering its notation files under those
+  documents itself (`scripts/la-gram-renderer/renderer.ts`).
 
 ## A view read in IRI order — 2026-12-05
 
@@ -54,8 +59,7 @@ lines in the order it reads them, so crossing lines could be drawn the other way
   and its 2,427 unit tests but one: *view-canvas.test*'s element placed twice expects the placement added first to
   keep the element's IRI as its id, and the first is now the first by node IRI, so with random node IRIs it fails
   about half the time (found 2026-12-05). It changes with la-gram's pin of `0.1.8`.
-- [ ] Released as `0.1.8`, later: confirmed on 2026-12-05, once the changes that may join it are known. la-gram and
-  rdf2docs' renderer (`scripts/la-gram-renderer/`) then take it.
+- [x] Released as `0.1.8` on 2026-12-05. la-gram and rdf2docs' renderer (`scripts/la-gram-renderer/`) then take it.
 
 ## Looks to share, and a concept's own — 2026-12-04
 
@@ -859,10 +863,14 @@ K02 API publication, or the PD-17 two-tool gate.
 
 ## Change log
 
+- **2026-12-05. Version `0.1.8`, released by the workflow.** A view read in IRI order, an uploaded file found by the
+  document its name is in, palettes from one copy of the metamodels. SHA-256 `1b5a54f1…`, integrity
+  `sha512-0rNwdCEX…`, with provenance.
+
 - **2026-12-05. Palettes from one copy of the metamodels (KReq 1.9, KD-34), for `0.1.8`.** The observable store
   keeps the named graphs read into an n3 store until one is written to, held weakly (`namedGraphStore()`), and the
   palette generator reads it, where each palette copied every metamodel graph again: 0.4 s of a palette's 0.56 s on
-  ArchiSurance. *rdf-store.test.ts, palette-generator.test.ts* Typecheck and 1,018 tests pass. Not released yet.
+  ArchiSurance. *rdf-store.test.ts, palette-generator.test.ts* Typecheck and 1,018 tests pass. Released in `0.1.8`.
 
 - **2026-12-05. An uploaded file found by the document its name is in (KReq 3.6, KD-27), for `0.1.8`.** A manifest
   names a part by an individual in it, and the loader asks for that individual's document: `<…/presentation-contexts#>`
