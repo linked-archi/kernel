@@ -4,6 +4,17 @@
 
 ---
 
+## A view read in IRI order — 2026-12-05
+
+A store gave a view's nodes and links in the order it was given them, so two stores holding the same view — la-gram's,
+and rdf2docs' renderer's — drew overlapping shapes in different orders where no zOrder is saved (DD-45).
+
+- [x] `getNodes` and `getLinks` in IRI order, by code point; the links then each after the links it ends on. The test
+  fails without it. *view-manager.test.ts* Typecheck and 1,013 tests pass; la-gram's 2,427 unit and 124 browser
+  tests pass on it.
+- [ ] Released as `0.1.8`, later: confirmed on 2026-12-05, once the changes that may join it are known. la-gram and
+  rdf2docs' renderer (`scripts/la-gram-renderer/`) then take it.
+
 ## Looks to share, and a concept's own — 2026-12-04
 
 For la-gram's standard styles and an element's own colour (its Req 3.38–3.41), on linked-archi-meta's core-vis 0.11
@@ -803,6 +814,11 @@ K02 API publication, or the PD-17 two-tool gate.
 - **No compiled build:** consumers need a TypeScript-aware bundler or runner (KD-2).
 
 ## Change log
+
+- **2026-12-05. A view read in IRI order (DD-45), for `0.1.8`.** `getNodes` and `getLinks` give a view's nodes and
+  links in IRI order, the links then each after the links it ends on: a store gives them in the order it was given
+  them, so two stores drew overlapping shapes differently where no zOrder is saved. *view-manager.test.ts* Typecheck
+  and 1,013 tests pass. Not released yet.
 
 - **2026-12-04. Assets as the site has them, for `0.1.7`.** The catalogue with the `examples/styles` datasets; the
   core ontology's note on `arch:crossLanguageMappings`; the ArchiMate 3.2 and 4.0 manifests with their generated
