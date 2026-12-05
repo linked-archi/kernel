@@ -343,6 +343,16 @@ function namespaceOf(iri: string): string {
   return at === -1 ? iri : iri.slice(0, at + 1);
 }
 
+/**
+ * The document the loader asks for an individual named in a manifest, up to and including its `#`
+ * (`documentIriFor`): `<…/presentation-contexts#>` for `bspc:BackstagePresentationContexts`. `null` for an IRI that
+ * is a document itself.
+ */
+function documentOf(iri: string): string | null {
+  const hash = iri.indexOf('#');
+  return hash === -1 || hash === iri.length - 1 ? null : iri.slice(0, hash + 1);
+}
+
 /** Up to and including the last `/` of the IRI without its fragment (`:` for a URN): where its document sits. */
 function baseOf(iri: string): string {
   const hash = iri.indexOf('#');
@@ -391,8 +401,12 @@ interface IndexedFile {
   text: string;
   format: AssetFormat;
   documentIri: string | null;
-  /** Each kept by {@link uploadKey}: what it says it is; what it types; their namespaces. */
+  /**
+   * Each kept by {@link uploadKey}: what it says it is; the documents those names are in, as the loader asks for
+   * them; what it types; their namespaces.
+   */
   names: Set<string>;
+  documents: Set<string>;
   typed: Set<string>;
   namespaces: Set<string>;
 }
@@ -510,6 +524,7 @@ export class UploadedAssetSource implements AssetSource {
         format,
         documentIri,
         names: new Set(names.map(uploadKey)),
+        documents: new Set(names.flatMap((name) => documentOf(name) ?? []).map(uploadKey)),
         typed: new Set(),
         namespaces: new Set(),
       };
@@ -645,11 +660,14 @@ export class UploadedAssetSource implements AssetSource {
     };
   }
 
-  /** The file an IRI stands for: by what files say they are, then what they type, then its namespace (KD-27). */
+  /**
+   * The file an IRI stands for: by what files say they are, then the documents those names are in, then what they
+   * type, then its namespace (KD-27).
+   */
   private find(iri: string): IndexedFile | undefined {
     const key = uploadKey(iri);
     const newestFirst = [...this.batchList].reverse();
-    for (const level of ['names', 'typed', 'namespaces'] as const) {
+    for (const level of ['names', 'documents', 'typed', 'namespaces'] as const) {
       for (const batch of newestFirst) {
         const file = batch.files.find((f) => f[level].has(key));
         if (file) return file;

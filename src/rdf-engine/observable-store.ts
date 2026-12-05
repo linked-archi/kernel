@@ -117,6 +117,7 @@ export class ObservableRdfStore implements RdfStore {
   dispose(): void {
     this.stale = false; this.listeners.clear(); this.writeListeners.clear(); this.stamper = null;
     this.model = new N3Store();
+    this.namedCopy = undefined;
     (this.inner as RdfStore & { dispose?(): void }).dispose?.();
   }
 
@@ -363,10 +364,28 @@ export class ObservableRdfStore implements RdfStore {
 
   private namedList: NamedNode[] | undefined;
 
-  /** A named graph may have been written to: its list is to be read again. */
+  /** A named graph may have been written to: its list, and its copy, are to be read again. */
   private namedChanged(): void {
     this.namedList = undefined;
+    this.namedCopy = undefined;
   }
+
+  /**
+   * The named graphs — the metamodels — read into an n3 store, to read from as the palette does, never to write to
+   * (KD-34). One copy until a named graph is written to: each palette made its own, some 0.4 s for ArchiSurance's
+   * 111,161 metamodel quads, at every presentation switch. Held weakly, since the metamodels' quads in JavaScript are
+   * some 100 MB: the collector may take it between palettes, and it is then made again.
+   */
+  namedGraphStore(): N3Store {
+    const held = this.namedCopy?.deref();
+    if (held) return held;
+    const copy = new N3Store();
+    copy.addQuads(this.namedGraphQuads() as never);
+    this.namedCopy = new WeakRef(copy);
+    return copy;
+  }
+
+  private namedCopy: WeakRef<N3Store> | undefined;
 
   /** Every quad of the named graphs: the metamodels. */
   namedGraphQuads(): Quad[] {

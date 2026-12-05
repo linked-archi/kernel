@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeEach, beforeAll } from 'vitest';
+import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
 import { N3TtlParser } from '../../rdf-engine/ttl-parser.js';
 import { OxigraphRdfStore } from '../../rdf-engine/rdf-store.js';
+import { ObservableRdfStore } from '../../rdf-engine/observable-store.js';
 import { NAMESPACES } from '../../rdf-engine/namespaces.js';
 import { N3MetamodelLoader } from '../metamodel-loader.js';
 import { SparqlPaletteGenerator } from '../palette-generator.js';
@@ -1198,5 +1199,36 @@ describe('relationship categories come from the dimension that names the most re
       ['Composition', 'Structural'],
       ['Usage', 'Relationship Type'],
     ]);
+  });
+});
+
+describe('palettes over the observable store: one copy of the metamodels while none of their graphs changes (KD-34)', () => {
+  it('reads the metamodel graphs once for palettes in a row, and again after one of them is written to', async () => {
+    const store = new ObservableRdfStore(new OxigraphRdfStore());
+    await new N3MetamodelLoader(new N3TtlParser(), store).loadMetamodel(TEST_METAMODEL);
+    const reads = vi.spyOn(store, 'namedGraphQuads');
+    const elements = (p: PaletteDefinition) => p.elementGroups.flatMap((g) => g.elements);
+
+    new SparqlPaletteGenerator(store).generatePalette(ONTOLOGY_IRI);
+    const byLayer = new SparqlPaletteGenerator(store).generatePalette(ONTOLOGY_IRI, { axisIri: BY_LAYER });
+    expect(reads).toHaveBeenCalledTimes(1);
+    expect(byLayer.activeAxisIri).toBe(BY_LAYER);
+    expect(elements(byLayer).map((e) => e.iri)).toContain(EX + 'Process');
+
+    // The model's edits leave the metamodels as they were.
+    store.load('<https://example.org/model#a> <http://www.w3.org/2000/01/rdf-schema#label> "A" .', { format: 'application/n-triples' });
+    new SparqlPaletteGenerator(store).generatePalette(ONTOLOGY_IRI);
+    expect(reads).toHaveBeenCalledTimes(1);
+
+    // A metamodel's graph written to: the next palette reads them again, and has what was added.
+    store.load(`
+      @prefix ex: <${EX}> .
+      @prefix skos: <${NAMESPACES.skos}> .
+      ex:Process skos:prefLabel "Processus"@fr .
+    `, { format: 'text/turtle', graph: 'urn:labels' });
+    const french = new SparqlPaletteGenerator(store).generatePalette(ONTOLOGY_IRI, { preferredLanguage: 'fr' });
+    expect(reads).toHaveBeenCalledTimes(2);
+    expect(elements(french).find((e) => e.iri === EX + 'Process')?.label).toBe('Processus');
+    reads.mockRestore();
   });
 });

@@ -70,6 +70,17 @@ function acmeFolder(): UploadedFile[] {
   ];
 }
 
+/** A language the kernel does not bundle, as published: its presentation contexts' file names its scheme alone. */
+function backstageContexts(): UploadedFile {
+  return {
+    path: 'backstage/backstage-presentation-contexts.ttl',
+    text: `${PREFIXES}
+      @prefix bspc: <https://meta.linked.archi/backstage/presentation-contexts#> .
+      bspc:BackstagePresentationContexts a skos:ConceptScheme .
+      bspc:OwnerContext a skos:Concept ; skos:inScheme bspc:BackstagePresentationContexts .`,
+  };
+}
+
 /** A remote source that records what it is asked, and never has anything. */
 function countingRemote(): RemoteAssetSource & { asked: string[] } {
   const asked: string[] = [];
@@ -120,6 +131,27 @@ describe('UploadedAssetSource.addFiles', () => {
     // The manifest by its arch:Metamodel, and by its document.
     expect((await uploads.fetch('https://acme.example/ea/metamodel#'))?.location).toBe('acme/metamodel.ttl');
     expect(await uploads.fetch('https://acme.example/ea/elsewhere#')).toBeNull();
+  });
+
+  it('finds a file by the document its name is in, as the loader asks for an individual a manifest names', async () => {
+    const uploads = new UploadedAssetSource();
+    // A published language's file that names its scheme alone: what it types under the published site is not indexed.
+    uploads.addFiles([backstageContexts()]);
+
+    expect(await uploads.fetch('https://meta.linked.archi/backstage/presentation-contexts#')).toMatchObject({
+      documentIri: 'https://meta.linked.archi/backstage/presentation-contexts#BackstagePresentationContexts',
+      location: 'backstage/backstage-presentation-contexts.ttl',
+    });
+  });
+
+  it('prefers a file that says it is a document to one whose name is in that document', async () => {
+    const uploads = new UploadedAssetSource();
+    uploads.addFiles([
+      { path: 'a-scheme.ttl', text: `${PREFIXES} <https://acme.example/tax#Scheme> a skos:ConceptScheme .` },
+      { path: 'b-tax.ttl', text: `${PREFIXES} <https://acme.example/tax#> a owl:Ontology .` },
+    ]);
+    expect((await uploads.fetch('https://acme.example/tax#'))?.location).toBe('b-tax.ttl');
+    expect((await uploads.fetch('https://acme.example/tax#Scheme'))?.location).toBe('a-scheme.ttl');
   });
 
   it('does not stand for a vocabulary a file only mentions', async () => {
@@ -253,6 +285,35 @@ describe('N3MetamodelLoader with an uploaded folder', () => {
     expect(loaded.assets.find((a) => a.role === 'shapes')).toMatchObject({
       outcome: 'unavailable',
       message: 'Not among the uploaded files: <https://acme.example/ea/shapes#>',
+    });
+    expect(remote.asked).toEqual([]);
+  });
+
+  it('loads a part a manifest names by an individual from the file that names it, without asking the network', async () => {
+    const uploads = new UploadedAssetSource();
+    uploads.addFiles([
+      {
+        path: 'backstage/backstage-metamodel.ttl',
+        text: `${PREFIXES}
+          <https://meta.linked.archi/backstage/metamodel#> a owl:Ontology .
+          <https://meta.linked.archi/backstage/metamodel#BackstageCatalog> a arch:Metamodel ;
+            arch:presentationContextScheme <https://meta.linked.archi/backstage/presentation-contexts#BackstagePresentationContexts> .`,
+      },
+      backstageContexts(),
+    ]);
+    const remote = countingRemote();
+    const loader = new N3MetamodelLoader(
+      new N3TtlParser(),
+      new OxigraphRdfStore(),
+      new ChainedAssetSource([uploads, new BundledAssetSource(), remote]),
+    );
+
+    const loaded = await loader.loadMetamodelByIri('https://meta.linked.archi/backstage/metamodel#BackstageCatalog');
+
+    expect(loaded.assets.find((a) => a.role === 'presentationContexts')).toMatchObject({
+      outcome: 'loaded',
+      documentIri: 'https://meta.linked.archi/backstage/presentation-contexts#BackstagePresentationContexts',
+      location: 'backstage/backstage-presentation-contexts.ttl',
     });
     expect(remote.asked).toEqual([]);
   });

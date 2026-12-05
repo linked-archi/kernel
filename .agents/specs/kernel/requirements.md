@@ -32,6 +32,8 @@ that I can open and edit it in either tool and lose nothing.
 8. The same work, done again and again in one process, does not fault the store: no segmentation fault and no
    *memory access out of bounds* (Oxigraph 0.5.13, KD-31). A term Oxigraph accepted is not made again to check a later
    write.
+9. Palettes made one after another read the metamodels from one copy while none of their graphs is written to: a
+   presentation switch, or a palette for each presentation context, does not copy the metamodels again (KD-34).
 
 ### Requirement 2: Where it runs
 
@@ -57,8 +59,9 @@ that I can open and edit it in either tool and lose nothing.
 6. Files a user gives may be several at once — a folder — whose IRIs resolve nowhere. All of them are read before any
    is looked up, so their order does not matter. Each RDF file is found by every IRI it can be referred to by: what it
    says it is (`owl:Ontology`, `owl:versionIRI`, `skos:ConceptScheme`, `arch:Metamodel`), with or without a trailing
-   `#` or `/`; failing that, what it types, then their namespace — under the upload's own bases, never the published
-   site's. It loads into the graph named by its own name, and its status names its path. An upload reports, file by
+   `#` or `/`; failing that, the document such a name is in, as a manifest refers to an individual in it
+   (`<…/presentation-contexts#>` for `…/presentation-contexts#BackstagePresentationContexts`); failing that, what it
+   types, then their namespace — under the upload's own bases, never the published site's. It loads into the graph named by its own name, and its status names its path. An upload reports, file by
    file, what it read, kept, left out and could not read, the files that declare a model, the metamodels declared and
    two files saying they are one IRI; the first by path is used, and a later upload stands in for an earlier (KD-27).
 7. An IRI under the base of an uploaded manifest that came with another of its documents, and that no uploaded file

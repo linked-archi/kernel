@@ -4,14 +4,56 @@
 
 ---
 
+## 0.1.8 — planned 2026-12-05
+
+Decision confirmed on 2026-12-05: `0.1.8` holds a view read in IRI order, an uploaded file found by the document its
+name is in, and palettes from one copy of the metamodels. Style sets published apart, a named style's label
+expression read through `basedOn` and the element duplicate wait for a later release. `0.1.8` comes out before
+la-gram 0.6.0, which pins it, and rdf2docs 0.2.0, whose renderer is built on it.
+
+- [ ] The three changes committed.
+- [x] Assets as the site has them: `npm run sync-assets -- --check --online`, in a scratch copy, found 272 unchanged
+  and none differing (2026-12-05).
+- [ ] The version by a pull request, the tag `v0.1.8`, the run and the staged version approved (`RELEASING.md`).
+- [x] The three changes packed and tried in la-gram (124 browser tests; the unit tests but the one test of an element
+  placed twice, above) and Metamodel Studio (49 tests, 33 kernel checks, the build), each given the registry's
+  `0.1.7` back after (2026-12-05).
+- [ ] la-gram (and its packages' peers), Metamodel Studio, rdf2docs' renderer and the workspace pin it.
+
+## Palettes from one copy of the metamodels — 2026-12-05
+
+A palette read every metamodel graph out of the store into a store of its own, for each palette: on ArchiSurance's
+111,161 metamodel quads, about 0.4 s of a palette's 0.56 s. rdf2docs draws for nine presentation contexts, nine
+copies; la-gram's presentation switch makes one each time (its *Queued next*, recorded 2026-12-01).
+
+- [x] The observable store keeps one copy of its named graphs until one is written to, held weakly, and the palette
+  generator reads it (KReq 1.9, KD-34). The two tests fail without it. *rdf-store.test.ts, palette-generator.test.ts*
+  Typecheck and 1,018 tests pass. Nine palettes for ArchiSurance: 5.1 s, now 1.2 s (Node).
+
+## An uploaded file found by the document its name is in — 2026-12-05
+
+A manifest names a part by an individual in it, and the loader asks for the document that individual is in. Under the
+published site, an upload's file that names its scheme alone was not found by that document, and the network was
+asked for it: rdf2docs' renderer, drawing offline, missed backstage's presentation contexts that way.
+
+- [x] `UploadedAssetSource` indexes each file by the documents its names are in, after its names and before what it
+  types (KReq 3.6, KD-27). The two new tests fail without it. *uploaded-files.test.ts* Typecheck and 1,016 tests
+  pass; la-gram's 2,427 unit and 124 browser tests pass on it.
+- [ ] Released with `0.1.8`. Then la-gram's guide lists the new level among the lookup's (*docs-site/guide/
+  metamodels.md*), and rdf2docs' renderer stops registering its notation files under those documents itself
+  (`scripts/la-gram-renderer/renderer.ts`).
+
 ## A view read in IRI order — 2026-12-05
 
 A store gave a view's nodes and links in the order it was given them, so two stores holding the same view — la-gram's,
-and rdf2docs' renderer's — drew overlapping shapes in different orders where no zOrder is saved (DD-45).
+and rdf2docs' renderer's — gave them differently. la-gram orders the shapes of a place by DD-45 itself, but draws the
+lines in the order it reads them, so crossing lines could be drawn the other way round.
 
 - [x] `getNodes` and `getLinks` in IRI order, by code point; the links then each after the links it ends on. The test
-  fails without it. *view-manager.test.ts* Typecheck and 1,013 tests pass; la-gram's 2,427 unit and 124 browser
-  tests pass on it.
+  fails without it. *view-manager.test.ts* Typecheck and 1,013 tests pass. On it, la-gram's 124 browser tests pass,
+  and its 2,427 unit tests but one: *view-canvas.test*'s element placed twice expects the placement added first to
+  keep the element's IRI as its id, and the first is now the first by node IRI, so with random node IRIs it fails
+  about half the time (found 2026-12-05). It changes with la-gram's pin of `0.1.8`.
 - [ ] Released as `0.1.8`, later: confirmed on 2026-12-05, once the changes that may join it are known. la-gram and
   rdf2docs' renderer (`scripts/la-gram-renderer/`) then take it.
 
@@ -38,8 +80,9 @@ and core-vis-shapes 0.7.0 (DD-47, branch `core-vis-0.11-styles`); the handoff is
   ontology and the ArchiMate manifests (2026-12-04), so `--check --online` lists nothing. Typecheck and 1,012
   tests pass.
 - [x] Released by the workflow on 2026-12-04, with provenance: SHA-256 `b9ca48a8…`, integrity `sha512-Ar71ol/A…`.
-- [ ] la-gram, Metamodel Studio and the workspace pinned to `0.1.7`. la-gram and Studio pin it, their checks
-  passing (2026-12-04, not committed); the workspace takes it with la-gram's canvas and session rebuilt on it.
+- [x] la-gram and Metamodel Studio pinned to `0.1.7` from the registry, their checks passing (2026-12-04); both
+  committed (checked 2026-12-05).
+- [ ] The workspace pinned to the kernel from the registry, with la-gram's canvas and session built on it.
 - [ ] Recorded (2026-12-04), not started: a named style's label expression read through `basedOn`; style sets read
   from a document of their own the model names but does not hold.
 
@@ -115,8 +158,9 @@ published that task's part A and `TechnologyServingBusinessDirectlyShape`'s rewr
   - Metamodel Studio, its fixtures refreshed from it: 43 Node tests, 13 Python tests, 31 kernel checks and 18 page
     checks.
 - [x] Released by the workflow (`RELEASING.md`): the tag `v0.1.6`, both approvals; published on 2026-12-03.
-- [ ] The three name the registry's integrity in their lockfiles, install clean and run their checks again.
-  la-gram and Metamodel Studio name it (checked 2026-12-04); the workspace still installs
+- [x] la-gram and Metamodel Studio name the registry's integrity in their lockfiles (checked 2026-12-04, committed:
+  checked 2026-12-05).
+- [ ] The workspace names it too, installs clean and runs its checks again: it still installs
   `vendor/linked.archi-kernel-0.1.6.tgz`.
 
 ## A metamodel uploaded as several files or a folder — 2026-12-01
@@ -815,10 +859,22 @@ K02 API publication, or the PD-17 two-tool gate.
 
 ## Change log
 
+- **2026-12-05. Palettes from one copy of the metamodels (KReq 1.9, KD-34), for `0.1.8`.** The observable store
+  keeps the named graphs read into an n3 store until one is written to, held weakly (`namedGraphStore()`), and the
+  palette generator reads it, where each palette copied every metamodel graph again: 0.4 s of a palette's 0.56 s on
+  ArchiSurance. *rdf-store.test.ts, palette-generator.test.ts* Typecheck and 1,018 tests pass. Not released yet.
+
+- **2026-12-05. An uploaded file found by the document its name is in (KReq 3.6, KD-27), for `0.1.8`.** A manifest
+  names a part by an individual in it, and the loader asks for that individual's document: `<…/presentation-contexts#>`
+  for `bspc:BackstagePresentationContexts`. `UploadedAssetSource` did not find a file that names its scheme alone by
+  it under the published site, and the network was asked. Each file is now indexed by the documents its names are in
+  too, after its names and before what it types. *uploaded-files.test.ts* Typecheck and 1,016 tests pass. Not
+  released yet.
+
 - **2026-12-05. A view read in IRI order (DD-45), for `0.1.8`.** `getNodes` and `getLinks` give a view's nodes and
   links in IRI order, the links then each after the links it ends on: a store gives them in the order it was given
-  them, so two stores drew overlapping shapes differently where no zOrder is saved. *view-manager.test.ts* Typecheck
-  and 1,013 tests pass. Not released yet.
+  them, and la-gram draws lines in the order it reads them, so two stores drew crossing lines differently.
+  *view-manager.test.ts* Typecheck and 1,013 tests pass. Not released yet.
 
 - **2026-12-04. Assets as the site has them, for `0.1.7`.** The catalogue with the `examples/styles` datasets; the
   core ontology's note on `arch:crossLanguageMappings`; the ArchiMate 3.2 and 4.0 manifests with their generated

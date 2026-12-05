@@ -496,9 +496,10 @@ Decision confirmed on 2026-12-01.
 ## KD-27 An upload is indexed by every IRI each file can be referred to by (2026-12-01, KReq 3.6–3.8)
 
 `UploadedAssetSource.addFiles(files)` takes an upload — `{ path, text? }` each, text for an RDF file, the path alone
-for an image — parses every RDF file once and indexes it at three levels: its *names* (`owl:Ontology`,
-`owl:versionIRI`, `skos:ConceptScheme`, `arch:Metamodel` subjects), the IRIs it types, and their namespaces, each key
-without a trailing `#` or `/`. A lookup tries the IRI registered with `add`, then the levels in order, newest upload
+for an image — parses every RDF file once and indexes it at four levels: its *names* (`owl:Ontology`,
+`owl:versionIRI`, `skos:ConceptScheme`, `arch:Metamodel` subjects), the documents those names are in (up to and
+including their `#`, as the loader asks for an individual a manifest names), the IRIs it types, and their namespaces,
+each key without a trailing `#` or `/`. A lookup tries the IRI registered with `add`, then the levels in order, newest upload
 first, the first file by path within one. What a file types is indexed only under the bases its upload's names are in,
 and never under `https://meta.linked.archi/`. A file's own name — its `owl:Ontology`, else its scheme, else its
 manifest's document, else the namespace most of what it types is in — is the `documentIri` the source answers with,
@@ -507,15 +508,21 @@ and the loader names the graph, the status and its dedup entry after it, with th
 published site, when the upload brought another document under that base; `ChainedAssetSource` skips its remote sources for a claimed IRI, and the loader reports one no source
 provided as *not among the uploaded files*. `resourcePathFor(iri)` maps an icon IRI to an uploaded image: each file's
 name and path, matched from the end segment by segment (extension and fragment dropped), give an IRI base and a
-folder that stand for each other. Decision confirmed on 2026-12-01.
+folder that stand for each other. Decision confirmed on 2026-12-01; the documents a file's names are in, on
+2026-12-05.
 
 - **Why.** A metamodel of one's own is a folder whose IRIs resolve nowhere, and the manifest refers to its parts by
   document (`<…/onto#>`) or by an individual in one (`arch:notationSet acme:Standard`), spelled as the manifest's
   author wrote them. One file at a time, under its `owl:Ontology` as written, missed `<…/onto>` asked for as
   `<…/onto#>`, refused a file naming no ontology, and sent every part not yet uploaded to the network.
-- **Why three levels.** What a file says it is decides; what it types, or the namespace, only where no file says so.
+- **Why these levels.** What a file says it is decides; what it types, or the namespace, only where no file says so.
   Limiting those two to the upload's own bases keeps a file that declares `skos:prefLabel` an annotation property, or
   re-declares `arch:Element`, from standing for SKOS or the core.
+- **Why the documents its names are in.** A manifest names a part by an individual in it
+  (`arch:presentationContextScheme bspc:BackstagePresentationContexts`), and the loader asks for the document that
+  individual is in, `<…/presentation-contexts#>`. A file that names its scheme alone was found by neither on the
+  published site, where what it types is not indexed, and the network was asked for it — offline, in vain. The
+  documents come after the names, so that a file saying it is that document is still the one used.
 - **Why the source names the graph.** Two spellings of one file load it once, into the graph its ontology IRI names,
   as the conventions say. The bundled and remote sources answer with the IRI asked for, so nothing changes for them.
 - **Why a manifest's base, and not the published site's.** Uploading a manifest says the metamodel is here: a part it
@@ -618,6 +625,25 @@ Decision confirmed on 2026-12-03.
   taken back.
 - **Why pin after.** The file the workflow packs is the release. A file packed elsewhere, even from the same commit,
   need not be the same bytes, so a lockfile names the registry's.
+
+## KD-34 The palette reads one copy of the metamodels, kept until one of their graphs changes (2026-12-05, KReq 1.9)
+
+`ObservableRdfStore.namedGraphStore()` gives the named graphs — the metamodels' documents — read into an n3 store, and
+gives the same store again until a named graph is written to: whatever calls `namedChanged()` — a write of a quad in
+a named graph, a load into one, an update — drops it, and the next call makes it again. It holds the copy in a
+`WeakRef`. `SparqlPaletteGenerator` reads it, with the model's own copy beside it (KD-28), where it made a store of
+its own for each palette. The copy is for reading: the palette's readers never write to it. Decision confirmed on
+2026-12-05.
+
+- **Why.** Over ArchiSurance's 111,161 metamodel quads, the copy was about 0.4 s of a palette's 0.56 s: 0.27 s to
+  read the quads out of Oxigraph, one object per term, and 0.13 s to index them. la-gram made one at each
+  presentation switch, most of the time of its workbench tests that switch; rdf2docs made nine for ArchiSurance's
+  nine presentation contexts, 5.1 s, now 1.2 s.
+- **Why weakly.** The copy was not kept because the metamodels' quads in JavaScript cost some 100 MB. Held weakly, it
+  lasts while the collector leaves it: palettes made in one go — rdf2docs' — share it for certain, and la-gram's
+  switches share it until the collector takes it, when it is made again.
+- **Why the store keeps it.** The store knows when a named graph is written to; a generator, made anew by its
+  callers, does not.
 
 ## KD-33 A style based on another is one more value; what it is drawn from comes with it (2026-12-04, KReq 4.16)
 - **`basedOn` is a key of `Appearance`.** It names the style a diagram element's style takes its values from where it
