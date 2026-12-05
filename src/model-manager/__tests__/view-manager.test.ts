@@ -1469,3 +1469,37 @@ describe('a line from a note: a link standing for no relationship', () => {
     expect(store.getQuads(nn(link), null, null)).toEqual([]);
   });
 });
+
+describe('a view read in IRI order, whatever order its store was given it in (DD-45)', () => {
+  it('gives its nodes in IRI order, and its links in IRI order each after the links it ends on, from every store', async () => {
+    const { ObservableRdfStore } = await import('../../rdf-engine/observable-store.js');
+    const modelIri = 'https://example.org/model';
+    const source = new OxigraphRdfStore();
+    const views = new OxigraphViewManager(source);
+    const elements = new OxigraphElementManager(source);
+    const rels = new OxigraphRelationshipManager(source);
+    const [a, b, c] = ['c', 'a', 'b'].map((id) =>
+      elements.createElement('https://example.org/lang#Component', modelIri, { iri: `https://example.org/element/${id}` }).value);
+    const r1 = rels.createQualifiedRelationship({ typeIri: ARCH + 'rel', sourceIri: a, targetIri: b }).iri;
+    const r2 = rels.createQualifiedRelationship({ typeIri: ARCH + 'rel', sourceIri: c, targetIri: r1 }).iri;
+    const r3 = rels.createQualifiedRelationship({ typeIri: ARCH + 'rel', sourceIri: b, targetIri: c }).iri;
+    const v = views.createView('Diagram', undefined, { modelIri }).value;
+    for (const element of [a, b, c]) views.addElementToView(v, element);
+    for (const relationship of [r1, r2, r3]) views.addRelationshipToView(v, relationship);
+    const quads = source.getQuads(null, null, null, null);
+
+    // Stores that keep what they are given in the order given: the view's statements one way, and reversed.
+    const read = (given: Quad[]) => {
+      const store = new ObservableRdfStore(new OxigraphRdfStore());
+      store.addQuads(given);
+      const manager = new OxigraphViewManager(store);
+      return { nodes: manager.getNodes(v).map((n) => n.nodeIri), links: manager.getLinks(v).map((l) => l.relationshipIri) };
+    };
+    const forward = read(quads);
+    expect(read([...quads].reverse())).toEqual(forward);
+    expect(forward.nodes).toEqual([...forward.nodes].sort());
+    expect(forward.links).toHaveLength(3);
+    // r2 ends on r1's line: drawn after it, whatever their IRIs.
+    expect(forward.links.indexOf(r2)).toBeGreaterThan(forward.links.indexOf(r1));
+  });
+});

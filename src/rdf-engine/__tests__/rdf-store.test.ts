@@ -383,6 +383,28 @@ describe('the copy of the model graph', () => {
     expect(store.getQuads()).toHaveLength(3);
   });
 
+  it("the named graphs' copy: one until a named graph is written to, the model's writes aside (KD-34)", async () => {
+    const { store } = await stores();
+    const notation = quad(namedNode('https://ex.org/E'), namedNode('https://ex.org/p'), namedNode('https://ex.org/F'), namedNode('https://ex.org/notation')) as unknown as Quad;
+    store.load('<https://ex.org/C> <https://ex.org/p> <https://ex.org/D> .', { format: 'application/n-triples', graph: 'https://ex.org/meta' });
+    const copy = store.namedGraphStore();
+    expect(copy.size).toBe(1);
+    expect(store.namedGraphStore()).toBe(copy);
+    store.addQuads([makeQuad('https://ex.org/a', 'https://ex.org/p', 'https://ex.org/b')]);
+    expect(store.namedGraphStore()).toBe(copy);
+
+    store.addQuads([notation]);
+    const added = store.namedGraphStore();
+    expect(added).not.toBe(copy);
+    expect(added.size).toBe(2);
+    store.update('DROP SILENT GRAPH <https://ex.org/meta>');
+    expect(store.namedGraphStore().size).toBe(1);
+    store.removeQuads([notation]);
+    expect(store.namedGraphStore().size).toBe(0);
+    store.load('<https://ex.org/G> <https://ex.org/p> <https://ex.org/H> .', { format: 'application/n-triples', graph: 'https://ex.org/meta' });
+    expect(store.namedGraphStore().size).toBe(1);
+  });
+
   it('a literal asked for is found in any of its forms', async () => {
     const { store } = await stores();
     store.addQuads([quad(namedNode('https://ex.org/a'), namedNode('https://ex.org/n'), literal('010', namedNode(XSD + 'int'))) as unknown as Quad]);

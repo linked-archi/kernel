@@ -157,8 +157,9 @@ const UNCATEGORIZED = 'Other';
 /**
  * PaletteGenerator over the metamodel quads held in an {@link RdfStore}.
  *
- * Each `generatePalette` call takes a fresh snapshot of the store, so a palette
- * generated after loading more of the metamodel reflects the addition.
+ * Each `generatePalette` call reads the store as it is, so a palette generated
+ * after loading more of the metamodel reflects the addition: over the observable
+ * store, the copy of the metamodel graphs it keeps until one is written to (KD-34).
  */
 export class SparqlPaletteGenerator implements PaletteGenerator {
   constructor(private store: RdfStore) {}
@@ -300,14 +301,12 @@ export class SparqlPaletteGenerator implements PaletteGenerator {
    * per-document graphs stay visible without special handling.
    */
   private snapshot(): Store {
-    // Over the application's store: the metamodel graphs read into a store, and
-    // the model's copy as it is — not copied into it too (Task 22). Not kept
-    // between palettes: the metamodels' quads held in JavaScript cost 100 MB.
-    const observed = this.store as RdfStore & { modelGraph?(): Store; namedGraphQuads?(): Quad[] };
-    if (observed.modelGraph && observed.namedGraphQuads) {
-      const named = new Store();
-      named.addQuads(observed.namedGraphQuads() as unknown as N3Quad[]);
-      return unionOf(named, observed.modelGraph());
+    // Over the application's store: its copy of the metamodel graphs, one while
+    // none of them is written to (KD-34), and the model's copy as it is — not
+    // copied into it too (Task 22).
+    const observed = this.store as RdfStore & { modelGraph?(): Store; namedGraphStore?(): Store };
+    if (observed.modelGraph && observed.namedGraphStore) {
+      return unionOf(observed.namedGraphStore(), observed.modelGraph());
     }
     const graph = new Store();
     for (const q of this.store.getQuads()) {
