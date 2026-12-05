@@ -162,6 +162,9 @@ const VIEW_KIND_CLASS: Record<ViewKind, string> = {
   Matrix: IRI.Matrix,
 };
 
+/** Two IRIs in code point order, as DD-45 orders nodes whose zOrders tie (`compareDrawingOrder`). */
+const byIri = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
 /** Default size of a node when the caller gives none (the ArchiMate box). */
 const DEFAULT_BOUNDS: Bounds = { x: 0, y: 0, width: 120, height: 55 };
 
@@ -537,6 +540,9 @@ export class OxigraphViewManager implements ViewManager {
       const info = this.readNode(q.subject);
       if (info) nodes.push(info);
     }
+    // In IRI order, as a view is drawn where zOrders tie (DD-45): a store gives them in the order they were loaded
+    // into it, which two stores holding the same view need not share.
+    nodes.sort((a, b) => byIri(a.nodeIri, b.nodeIri));
     this.remember(viewIri, { nodes });
     return nodes.slice();
   }
@@ -674,6 +680,9 @@ export class OxigraphViewManager implements ViewManager {
       const info = this.readLink(q.subject);
       if (info) links.push(info);
     }
+    // In IRI order, each after the links it ends on: the order they are drawn in, one line over another where they
+    // cross, the same whatever order the store was given them in.
+    links.sort((a, b) => byIri(a.linkIri, b.linkIri));
     const ordered = endsFirst(links);
     this.remember(viewIri, { links: ordered });
     return ordered.slice();

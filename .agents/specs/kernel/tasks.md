@@ -26,7 +26,9 @@ and core-vis-shapes 0.7.0 (DD-47, branch `core-vis-0.11-styles`); the handoff is
 - [x] Meta's branch merged and published. `npm run sync-assets -- --online` took the site's catalogue, the core
   ontology and the ArchiMate manifests (2026-12-04), so `--check --online` lists nothing. Typecheck and 1,012
   tests pass.
-- [ ] The release (`RELEASING.md`), and la-gram, Metamodel Studio and the workspace pinned to `0.1.7`.
+- [x] Released by the workflow on 2026-12-04, with provenance: SHA-256 `b9ca48a8…`, integrity `sha512-Ar71ol/A…`.
+- [ ] la-gram, Metamodel Studio and the workspace pinned to `0.1.7`. la-gram and Studio pin it, their checks
+  passing (2026-12-04, not committed); the workspace takes it with la-gram's canvas and session rebuilt on it.
 - [ ] Recorded (2026-12-04), not started: a named style's label expression read through `basedOn`; style sets read
   from a document of their own the model names but does not hold.
 
