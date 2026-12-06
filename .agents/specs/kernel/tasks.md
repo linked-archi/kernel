@@ -23,7 +23,9 @@ la-gram 0.6.0, which pins it, and rdf2docs 0.2.0, whose renderer is built on it.
   (2026-12-05): la-gram 2,427 unit tests three times over and 124 browser tests, its *view-canvas.test* expecting the
   first placement by node IRI; Studio 49 tests, 33 kernel checks, 19 page checks, 13 Python tests; rdf2docs 41 tests,
   its own registration of uploaded files gone, ArchiSurance's palettes 4.2 s → 0.9 s in Chrome.
-- [ ] The workspace pins it, with la-gram's canvas and session 0.6.0 from npm.
+- [x] The workspace pins it, with la-gram's canvas and session 0.6.0 from npm (2026-12-06, on its `main`): 106 unit
+  tests, 29 host checks, 56 interoperability checks with la-gram 0.6.0, and its platform check on Git and RDF4J with
+  la-gram-git 0.1.2.
 
 ## Palettes from one copy of the metamodels — 2026-12-05
 
@@ -86,7 +88,8 @@ and core-vis-shapes 0.7.0 (DD-47, branch `core-vis-0.11-styles`); the handoff is
 - [x] Released by the workflow on 2026-12-04, with provenance: SHA-256 `b9ca48a8…`, integrity `sha512-Ar71ol/A…`.
 - [x] la-gram and Metamodel Studio pinned to `0.1.7` from the registry, their checks passing (2026-12-04); both
   committed (checked 2026-12-05).
-- [ ] The workspace pinned to the kernel from the registry, with la-gram's canvas and session built on it.
+- [x] The workspace pinned to the kernel from the registry, with la-gram's canvas and session built on it: `0.1.8`,
+  with both packages from npm (2026-12-06).
 - [ ] Recorded (2026-12-04), not started: a named style's label expression read through `basedOn`; style sets read
   from a document of their own the model names but does not hold.
 
@@ -164,8 +167,8 @@ published that task's part A and `TechnologyServingBusinessDirectlyShape`'s rewr
 - [x] Released by the workflow (`RELEASING.md`): the tag `v0.1.6`, both approvals; published on 2026-12-03.
 - [x] la-gram and Metamodel Studio name the registry's integrity in their lockfiles (checked 2026-12-04, committed:
   checked 2026-12-05).
-- [ ] The workspace names it too, installs clean and runs its checks again: it still installs
-  `vendor/linked.archi-kernel-0.1.6.tgz`.
+- [x] The workspace names it too, installs clean and runs its checks again: `0.1.8` from the registry, its archive
+  gone from `vendor/` (2026-12-06).
 
 ## A metamodel uploaded as several files or a folder — 2026-12-01
 
