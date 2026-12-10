@@ -32,7 +32,8 @@ import { baseContextLookQuads } from './style-values.js';
 import { isFolder, membershipQuads } from './folders.js';
 import { AUTO_LAYOUT } from './grid.js';
 import { quadsOf, snapshotOf } from './version-history.js';
-import { IRI, T, dedupe, nn, relationshipClassAmong, triple, tripleTerm } from './vocabulary.js';
+import { superClassesIn } from './model-queries.js';
+import { IRI, T, dedupe, elementTypeAmong, nn, relationshipClassAmong, triple, tripleTerm } from './vocabulary.js';
 import type { ElementManager, Point, RelationshipManager, ViewManager } from './interfaces.js';
 
 /** The default graph: the model. */
@@ -128,9 +129,6 @@ const PLACING = new Set([IRI.inView, IRI.inModel, IRI.dctermsIsPartOf]);
 
 /** What a relationship's resource holds as a relationship, rather than as a property. */
 const RELATIONSHIP_STRUCTURE = new Set([IRI.rdfType, IRI.source, IRI.target, IRI.reifies]);
-
-/** Types every element or relationship may carry besides its own. */
-const GENERIC_TYPES = new Set([IRI.Element, IRI.ModelConcept, IRI.QualifiedRelationship]);
 
 // ── Copying ─────────────────────────────────────────────────────────────
 
@@ -349,15 +347,12 @@ export function unknownTypesIn(store: RdfStore, fragment: ClipboardFragment, tar
   const relationships = new Set(fragment.quads.filter((q) => q.predicate.value === IRI.source).map((q) => q.subject.value));
   for (const iri of fragment.concepts) {
     if (relationships.has(iri)) continue;
-    const type = elementTypeAmong(fragment.quads.filter((q) => q.subject.value === iri && q.predicate.value === IRI.rdfType).map((q) => q.object.value));
+    // Its type by the hierarchy the target has, as the paste reads it: never a class beside its own (KReq 4.19).
+    const typesOfIt = fragment.quads.filter((q) => q.subject.value === iri && q.predicate.value === IRI.rdfType).map((q) => q.object.value);
+    const type = elementTypeAmong(typesOfIt, (cls) => superClassesIn(store, cls));
     if (type && !isKnownClass(store, type)) types.add(type);
   }
   return [...types];
-}
-
-/** An element's own type: the first that is not one every element may carry. */
-function elementTypeAmong(types: string[]): string | undefined {
-  return types.find((t) => !GENERIC_TYPES.has(t)) ?? types[0];
 }
 
 /**
@@ -391,6 +386,12 @@ export function pasteFragment(deps: PasteDeps, fragment: ClipboardFragment, targ
     const own = (iri: string) => scratch.getQuads(nn(iri), null, null, MODEL_GRAPH);
     const typesOf = (iri: string) => scratch.getQuads(nn(iri), T.rdfType, null, MODEL_GRAPH).map((q) => q.object.value);
     const endOf = (iri: string, end: NamedNode) => scratch.getQuads(nn(iri), end, null, MODEL_GRAPH)[0]?.object.value;
+    // A relationship's class among the types it was copied with, by the hierarchy the target has: never a class
+    // beside its own, a profile that is no specialization (KReq 4.18).
+    const relationshipClassIn = (iri: string) => relationshipClassAmong(typesOf(iri), (cls) => superClassesIn(store, cls));
+    // An element's type the same way: whether the target knows it, which rule a relationship at it is asked of, the
+    // size it is placed at (KReq 4.19).
+    const elementTypeIn = (iri: string) => elementTypeAmong(typesOf(iri), (cls) => superClassesIn(store, cls));
     const relationshipSet = new Set(fragment.concepts.filter((iri) => endOf(iri, T.source) !== undefined));
     const elementList = fragment.concepts.filter((iri) => !relationshipSet.has(iri));
 
@@ -404,7 +405,7 @@ export function pasteFragment(deps: PasteDeps, fragment: ClipboardFragment, targ
     };
     if (!sameModel) {
       for (const iri of elementList) {
-        const type = elementTypeAmong(typesOf(iri));
+        const type = elementTypeIn(iri);
         if (options.unknownTypes === 'skip' && (!type || !isKnownClass(store, type))) leave(iri, 'unknown-type');
       }
     }
@@ -423,8 +424,8 @@ export function pasteFragment(deps: PasteDeps, fragment: ClipboardFragment, targ
           continue;
         }
         if (!sameModel && !relationshipSet.has(s) && !relationshipSet.has(t)) {
-          const typeIri = relationshipClassAmong(typesOf(iri));
-          const [sourceType, targetType] = [elementTypeAmong(typesOf(s)), elementTypeAmong(typesOf(t))];
+          const typeIri = relationshipClassIn(iri);
+          const [sourceType, targetType] = [elementTypeIn(s), elementTypeIn(t)];
           if (typeIri && sourceType && targetType && isKnownClass(store, sourceType) && isKnownClass(store, targetType)) {
             const permitted = relationships.getValidRelationships(sourceType, targetType).some((r) => r.iri === typeIri);
             if (!permitted) {
@@ -463,7 +464,7 @@ export function pasteFragment(deps: PasteDeps, fragment: ClipboardFragment, targ
       if (!copyIt(iri)) continue;
       if (mode === 'references') result.notes.push({ iri, reason: 'no-longer-in-model' });
       const types = typesOf(iri);
-      const copy = elements.createElement(elementTypeAmong(types) ?? IRI.Element, target.modelIri);
+      const copy = elements.createElement(elementTypeIn(iri) ?? IRI.Element, target.modelIri);
       result.copied.set(iri, copy.value);
       result.elementsCopied++;
       const add = types.map((t) => triple(copy, T.rdfType, nn(t)));
@@ -483,7 +484,7 @@ export function pasteFragment(deps: PasteDeps, fragment: ClipboardFragment, targ
         if (!ready(s) || !ready(t)) return true;
         if (mode === 'references') result.notes.push({ iri, reason: 'no-longer-in-model' });
         const types = typesOf(iri);
-        const typeIri = relationshipClassAmong(types) ?? IRI.QualifiedRelationship;
+        const typeIri = relationshipClassIn(iri) ?? IRI.QualifiedRelationship;
         const stated = scratch.getQuads(nn(iri), T.reifies, null, MODEL_GRAPH).map((q) => q.object).find((o) => o.termType === 'Quad') as Quad | undefined;
         const made = relationships.createQualifiedRelationship!({
           typeIri,
@@ -540,7 +541,7 @@ export function pasteFragment(deps: PasteDeps, fragment: ClipboardFragment, targ
       elementList
         .filter((iri) => !leftOut.has(iri))
         .forEach((iri, i) => {
-          const size = options.sizeOf?.(elementTypeAmong(typesOf(iri)) ?? IRI.Element) ?? { width: AUTO_LAYOUT.width, height: AUTO_LAYOUT.height };
+          const size = options.sizeOf?.(elementTypeIn(iri) ?? IRI.Element) ?? { width: AUTO_LAYOUT.width, height: AUTO_LAYOUT.height };
           const bounds = {
             x: at.x + (i % AUTO_LAYOUT.columns) * AUTO_LAYOUT.dx,
             y: at.y + Math.floor(i / AUTO_LAYOUT.columns) * AUTO_LAYOUT.dy,

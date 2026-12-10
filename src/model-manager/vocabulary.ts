@@ -274,16 +274,54 @@ export function dedupe(quads: Quad[]): Quad[] {
 /** The core's generic types, which a qualified relationship carries beside its class (the converters emit both). */
 const GENERIC_RELATIONSHIP_TYPES = new Set<string>([IRI.QualifiedRelationship, IRI.ModelConcept]);
 
+/** The core's generic types, none an element's own: a converter types an element `arch:Element` and `arch:ModelConcept` besides its type. */
+const GENERIC_ELEMENT_TYPES = new Set<string>([IRI.Element, IRI.ModelConcept, IRI.QualifiedRelationship]);
+
+/**
+ * Of a concept's own types, the most specific of those under `kind`: the one under the most classes, and of equals
+ * the first by IRI, so that the answer is the same in whichever order a store gives the types. Where none is under
+ * `kind`, the same among them all (KD-38).
+ */
+function mostSpecificUnder(own: readonly string[], kind: string, closure: (typeIri: string) => readonly string[]): string | undefined {
+  const above = new Map(own.map((t) => [t, closure(t)] as const));
+  const under = own.filter((t) => above.get(t)!.includes(kind));
+  const depth = (t: string) => above.get(t)!.length;
+  return [...(under.length > 0 ? under : own)].sort((a, b) => depth(b) - depth(a) || (a < b ? -1 : a > b ? 1 : 0))[0];
+}
+
 /**
  * A relationship's class among its types: never a generic core type — a
  * converter types a relationship `arch:QualifiedRelationship` and
  * `arch:ModelConcept` besides its class, in any order — and, given the class
- * hierarchy, the most specific of the rest. Only generic types: the qualified
- * relationship class.
+ * hierarchy, the most specific of those that are relationship classes, under
+ * `arch:QualifiedRelationship`. A relationship may be typed with a class
+ * beside its own — a profile that is no specialization — and that one is never
+ * its class, however many classes it is under (KReq 4.18, KD-38). Where the
+ * hierarchy knows none of them as a relationship class, the most specific of
+ * them all. Of two under as many classes, the first by IRI: with the hierarchy
+ * the answer is the same in whichever order a store gives the types. Only
+ * generic types: the qualified relationship class.
  */
 export function relationshipClassAmong(types: readonly string[], closure?: (typeIri: string) => readonly string[]): string | undefined {
   const own = types.filter((t) => !GENERIC_RELATIONSHIP_TYPES.has(t));
   if (own.length === 0) return types.includes(IRI.QualifiedRelationship) ? IRI.QualifiedRelationship : types[0];
   if (!closure || own.length === 1) return own[0];
-  return [...own].sort((a, b) => closure(b).length - closure(a).length)[0];
+  return mostSpecificUnder(own, IRI.QualifiedRelationship, closure);
+}
+
+/**
+ * An element's type among its types, as a relationship's class is chosen
+ * among its: never a generic core type, and, given the class hierarchy, the
+ * most specific of those that are element types, under `arch:Element`. A class
+ * the element is typed with beside its own — a profile that is no
+ * specialization — is never its type, however many classes it is under
+ * (KReq 4.19, KD-38). Where the hierarchy knows none of them as an element
+ * type, the most specific of them all; of equals, the first by IRI. Without the
+ * hierarchy, the first. Only generic types: `arch:Element`, where it has it.
+ */
+export function elementTypeAmong(types: readonly string[], closure?: (typeIri: string) => readonly string[]): string | undefined {
+  const own = types.filter((t) => !GENERIC_ELEMENT_TYPES.has(t));
+  if (own.length === 0) return types.includes(IRI.Element) ? IRI.Element : types[0];
+  if (!closure || own.length === 1) return own[0];
+  return mostSpecificUnder(own, IRI.Element, closure);
 }

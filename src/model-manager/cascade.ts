@@ -96,9 +96,32 @@ export function qualifiedPointerQuads(store: RdfStore, relationshipIri: string, 
     .filter((q) => isQualifiedPredicate(store, q.predicate.value));
 }
 
-/** The relationship class of a qualified resource: its type other than the core's generic ones. */
+/**
+ * A class and the classes above it, nearest first, from every graph: the walk
+ * `model-queries.ts` has as `superClassesIn`, for this module, which that one
+ * is built on.
+ */
+function classesAbove(store: RdfStore, classIri: string): string[] {
+  const found = [classIri];
+  for (let i = 0; i < found.length; i++) {
+    for (const q of store.getQuads(nn(found[i]!), T.subClassOf)) {
+      if (q.object.termType === 'NamedNode' && !found.includes(q.object.value)) found.push(q.object.value);
+    }
+  }
+  return found;
+}
+
+/**
+ * The relationship class of a qualified resource: its type other than the
+ * core's generic ones. Of several, the most specific that is a relationship
+ * class, as every graph says: a class the relationship is typed with beside
+ * its own — a profile that is no specialization — has no plain predicate, and
+ * taken for its class would leave the relationship's plain triple behind when
+ * it is reconnected, retyped or deleted (KReq 4.18, KD-38). The hierarchy is
+ * read only for a relationship of more than one class.
+ */
 export function relationshipClassOf(store: RdfStore, relationshipIri: string): string | undefined {
-  return relationshipClassAmong(objects(store, nn(relationshipIri), T.rdfType));
+  return relationshipClassAmong(objects(store, nn(relationshipIri), T.rdfType), (cls) => classesAbove(store, cls));
 }
 
 /**

@@ -274,6 +274,44 @@ describe('ModelSession', () => {
     expect(into('urn:z:r1')).toHaveLength(1);
   });
 
+  it('completes a relationship typed with a class beside its own as of its class on adopt, and makes no second one for its triple (KReq 4.18)', () => {
+    // A file of another tool: each serving also typed with a profile that is no specialization, its plain triple
+    // stated, and neither rdf:reifies nor a qualified predicate. A store gives a resource's types in an order of
+    // its own, so several profiles, written before the class and after it by turns, for one at least to come
+    // before the relationship's class.
+    const profiles = ['Audited', 'Critical', 'Interim', 'Leased', 'Planned', 'Seasonal'].map((name) => `urn:w:${name}`);
+    const typed = (i: number, type: string) => quad(namedNode(`urn:w:r${i}`), namedNode(RDF_TYPE), namedNode(type));
+    store.addQuads([
+      quad(namedNode('urn:w:a'), namedNode(RDF_TYPE), namedNode(AM4 + 'ApplicationComponent')),
+      ...profiles.flatMap((profile, i) => [
+        quad(namedNode(profile), namedNode(RDF_TYPE), namedNode(NAMESPACES.owl + 'Class')),
+        quad(namedNode(`urn:w:b${i}`), namedNode(RDF_TYPE), namedNode(AM4 + 'ApplicationComponent')),
+        ...(i % 2 === 0 ? [typed(i, profile), typed(i, AM4 + 'Serving')] : [typed(i, AM4 + 'Serving'), typed(i, profile)]),
+        quad(namedNode(`urn:w:r${i}`), namedNode(ARCH + 'source'), namedNode('urn:w:a')),
+        quad(namedNode(`urn:w:r${i}`), namedNode(ARCH + 'target'), namedNode(`urn:w:b${i}`)),
+        quad(namedNode('urn:w:a'), namedNode(AM4 + 'serves'), namedNode(`urn:w:b${i}`)),
+      ]),
+    ] as never);
+    const first = profiles.map((_, i) => store.getQuads(nn(`urn:w:r${i}`), nn(RDF_TYPE))[0]?.object.value);
+    expect(first.some((type) => type !== AM4 + 'Serving'), 'no profile before the class: the test needs other names').toBe(true);
+
+    session.adopt({ fallbackLabel: 'Profiled' });
+
+    profiles.forEach((profile, i) => {
+      const reified = store.getQuads(nn(`urn:w:r${i}`), nn(RDF_REIFIES)).map((q) => {
+        const t = q.object as unknown as { subject: Term; predicate: Term; object: Term };
+        return [t.subject.value, t.predicate.value, t.object.value];
+      });
+      expect(reified).toEqual([['urn:w:a', AM4 + 'serves', `urn:w:b${i}`]]);
+      expect(store.getQuads(nn('urn:w:a'), null, nn(`urn:w:r${i}`)).map((q) => q.predicate.value)).toEqual([AM4 + 'qualifiedServing']);
+      expect(store.getQuads(nn(`urn:w:r${i}`), nn(RDF_TYPE)).map((q) => q.object.value).sort()).toEqual([AM4 + 'Serving', profile].sort());
+    });
+    // One relationship for each the file has, each a serving: none made a second time for its plain triple.
+    const listed = readModelContents(store, views.getViews()).relationships;
+    expect(listed.map((r) => r.iri).sort()).toEqual(profiles.map((_, i) => `urn:w:r${i}`));
+    expect(new Set(listed.map((r) => r.typeIri))).toEqual(new Set([AM4 + 'Serving']));
+  });
+
   it('makes a relationship resource on adopt for each bare triple a loaded class names, as meta\u2019s rules make it', () => {
     const a = namedNode('urn:bare:a');
     const b = namedNode('urn:bare:b');

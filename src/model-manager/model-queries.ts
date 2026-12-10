@@ -27,7 +27,7 @@ import type { RdfStore } from '../rdf-engine/interfaces.js';
 import { selectLocalizedLiteral } from '../rdf-engine/localized-text.js';
 import { NAMESPACES } from '../rdf-engine/namespaces.js';
 import type { ViewInfo } from './interfaces.js';
-import { IRI, T, humanize, localName, nn, relationshipClassAmong } from './vocabulary.js';
+import { IRI, T, elementTypeAmong, humanize, localName, nn, relationshipClassAmong } from './vocabulary.js';
 import { certaintyNamed, isCertaintyPredicate, isLedTo, ruleOf, type DerivationCertainty } from './derivations.js';
 
 /** What names a concept, in the order {@link labelOf} prefers them. */
@@ -405,8 +405,11 @@ function summarize(
   const { types } = facts;
   if (types.length === 0) return undefined;
   const kind = classify(types, closure, facts.inModel);
-  // The most specific type is the one whose closure is largest.
-  const typeIri = [...types].sort((a, b) => closure(b).length - closure(a).length)[0] ?? IRI.ModelConcept;
+  // Of its types, the most specific that is an element type: never a class beside its own, a profile that is no
+  // specialization, however many classes it is under (KReq 4.19, KD-38). An element whose own type no loaded
+  // metamodel knows is listed, as before, as of `arch:Element`, which it has besides.
+  const own = elementTypeAmong(types, closure) ?? IRI.ModelConcept;
+  const typeIri = kind === 'element' && !closure(own).includes(IRI.Element) ? IRI.Element : own;
   switch (kind) {
     case 'model':
       return { kind, summary: { iri, label: nameOf(iri) } };

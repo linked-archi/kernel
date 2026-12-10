@@ -21,6 +21,7 @@ import {
   fragmentTurtle,
   pasteFragment,
   readFragment,
+  unknownTypesIn,
   writeFragment,
   type ClipboardFragment,
   type PasteDeps,
@@ -431,6 +432,123 @@ describe('into another model, a relationship its rules do not permit (R9)', () =
     expect(result).toMatchObject({ elementsCopied: 2, relationshipsCopied: 0, relationshipsPlaced: 0 });
     expect(result.notes).toEqual([{ iri: r1, reason: 'not-permitted' }]);
     expect(deps.views.getLinks(otherView)).toEqual([]);
+  });
+});
+
+describe('a relationship typed with a class beside its own, a profile that is no specialization (KReq 4.18)', () => {
+  const QUALIFIED_SERVING = `${AM4}qualifiedServing`;
+  // Several: the store gives a resource's types in an order of its own, and one at least comes before its class.
+  const PROFILES = ['Audited', 'Critical', 'Interim', 'Leased', 'Planned', 'Seasonal'].map((name) => `https://model.example.com/kinds#${name}`);
+  const metamodel = nn('https://meta.linked.archi/archimate4/onto');
+  const said = (s: string, p: string, o: string) => DataFactory.quad(nn(s), nn(p), nn(o), metamodel) as never;
+
+  beforeEach(() => {
+    // The language says what a serving is, and that a component may serve one; the profiles are under no relationship class.
+    store.addQuads([
+      said(COMPONENT, IRI.rdfType, NAMESPACES.owl + 'Class'),
+      said(COMPONENT, NAMESPACES.rdfs + 'subClassOf', IRI.Element),
+      said(SERVING, IRI.rdfType, NAMESPACES.owl + 'Class'),
+      said(SERVING, NAMESPACES.rdfs + 'subClassOf', IRI.QualifiedRelationship),
+      said(SERVING, IRI.unqualifiedForm, SERVES),
+      said(SERVING, NAMESPACES.arch + 'domainIncludes', COMPONENT),
+      said(SERVING, NAMESPACES.arch + 'rangeIncludes', COMPONENT),
+      said(QUALIFIED_SERVING, NAMESPACES.rdfs + 'range', SERVING),
+      said(QUALIFIED_SERVING, IRI.unqualifiedForm, SERVES),
+    ]);
+    store.addQuads(PROFILES.flatMap((profile) => [triple(nn(profile), T.rdfType, nn(NAMESPACES.owl + 'Class')), triple(nn(r1), T.rdfType, nn(profile))]));
+  });
+
+  it('is copied as of its class — reached from its source by its class’s property — and of its profiles too', () => {
+    const copy = copyFromView(store, deps.views, source(v1), [nodeOf(v1, a), nodeOf(v1, b)]);
+    const result = pasteFragment(deps, copy, { modelIri: MODEL, viewIri: v1 });
+    expect(result).toMatchObject({ mode: 'copies', relationshipsCopied: 1 });
+    const [a2, b2, r12] = [a, b, r1].map((iri) => result.copied.get(iri)!);
+    expect(deps.relationships.getRelationship(r12)).toMatchObject({ classIri: SERVING, predicateIri: SERVES, sourceIri: a2, targetIri: b2 });
+    expect(objects(a2, QUALIFIED_SERVING)).toEqual([r12]);
+    expect(objects(a2, IRI.hasQualifiedRelationship)).toEqual([]);
+    expect(objects(a2, SERVES)).toEqual([b2]);
+    expect(new Set(objects(r12, IRI.rdfType))).toEqual(new Set([SERVING, ...PROFILES]));
+  });
+
+  it('into another model, is permitted where its class is: not left out for a profile no rule names', () => {
+    expect(deps.relationships.getValidRelationships(COMPONENT, COMPONENT).map((r) => r.iri)).toContain(SERVING);
+    const otherView = deps.views.createView('Diagram', undefined, { modelIri: OTHER_MODEL }).value;
+    const copy = copyFromView(store, deps.views, source(v1), [nodeOf(v1, a), nodeOf(v1, b)]);
+    const result = pasteFragment(deps, copy, { modelIri: OTHER_MODEL, viewIri: otherView });
+    expect(result.notes).toEqual([]);
+    expect(result).toMatchObject({ elementsCopied: 2, relationshipsCopied: 1, relationshipsPlaced: 1 });
+    expect(deps.relationships.getRelationship(result.copied.get(r1)!)).toMatchObject({ classIri: SERVING, predicateIri: SERVES });
+  });
+});
+
+describe('an element typed with a class beside its own, a profile that is no specialization (KReq 4.19)', () => {
+  // Several, and declared nowhere, as in a model they are not in: a store gives a resource's types in an order of its
+  // own, and one at least comes before the element's type.
+  const PROFILES = ['Audited', 'Critical', 'Interim', 'Leased', 'Planned', 'Seasonal'].map((name) => `https://model.example.com/kinds#${name}`);
+  const metamodel = nn('https://meta.linked.archi/archimate4/onto');
+  const said = (s: string, p: string, o: string) => DataFactory.quad(nn(s), nn(p), nn(o), metamodel) as never;
+  /** An element's types in the order the paste reads them: from a store of the copy's statements alone. */
+  const typesAsPasted = (copy: ClipboardFragment, iri: string) => {
+    const scratch = new OxigraphRdfStore();
+    try {
+      scratch.addQuads(copy.quads);
+      return scratch.getQuads(nn(iri), T.rdfType, null).map((q) => q.object.value);
+    } finally {
+      scratch.dispose();
+    }
+  };
+  const profileFirst = (copy: ClipboardFragment) => [a, b].some((iri) => PROFILES.includes(typesAsPasted(copy, iri)[0]!));
+  /** Serving, between two components or only from a service. */
+  const serving = (from: string) => [
+    said(SERVING, IRI.rdfType, NAMESPACES.owl + 'Class'),
+    said(SERVING, NAMESPACES.rdfs + 'subClassOf', IRI.QualifiedRelationship),
+    said(SERVING, IRI.unqualifiedForm, SERVES),
+    said(SERVING, NAMESPACES.arch + 'domainIncludes', from),
+    said(SERVING, NAMESPACES.arch + 'rangeIncludes', COMPONENT),
+  ];
+
+  beforeEach(() => {
+    store.addQuads([said(COMPONENT, IRI.rdfType, NAMESPACES.owl + 'Class'), said(COMPONENT, NAMESPACES.rdfs + 'subClassOf', IRI.Element)]);
+    store.addQuads([a, b].flatMap((iri) => PROFILES.map((profile) => triple(nn(iri), T.rdfType, nn(profile)))));
+  });
+
+  it('into another model, is not asked about for a profile that model does not declare, in whichever order the copy gives its types', () => {
+    const copy = copyFromView(store, deps.views, source(v1), [nodeOf(v1, a), nodeOf(v1, b)]);
+    // The question reads the copy's statements in their order: as given and the other way round, a profile is first in one.
+    for (const quads of [copy.quads, [...copy.quads].reverse()]) expect(unknownTypesIn(store, { ...copy, quads }, OTHER_MODEL)).toEqual([]);
+  });
+
+  it('into another model, is of its type: not left out for a profile that model does not declare', () => {
+    store.addQuads(serving(COMPONENT));
+    const otherView = deps.views.createView('Diagram', undefined, { modelIri: OTHER_MODEL }).value;
+    const copy = copyFromView(store, deps.views, source(v1), [nodeOf(v1, a), nodeOf(v1, b)]);
+    expect(profileFirst(copy), 'no profile before the type: the test needs other names').toBe(true);
+    const result = pasteFragment(deps, copy, { modelIri: OTHER_MODEL, viewIri: otherView }, { unknownTypes: 'skip' });
+    expect(result.notes).toEqual([]);
+    expect(result).toMatchObject({ elementsCopied: 2, relationshipsCopied: 1 });
+    expect(new Set(objects(result.copied.get(a)!, IRI.rdfType))).toEqual(new Set([COMPONENT, ...PROFILES]));
+  });
+
+  it('into another model, a relationship at it is asked of the rules by its type: left out where they do not permit it', () => {
+    store.addQuads(serving(`${AM4}ApplicationService`));
+    expect(deps.relationships.getValidRelationships(COMPONENT, COMPONENT).map((r) => r.iri)).not.toContain(SERVING);
+    const otherView = deps.views.createView('Diagram', undefined, { modelIri: OTHER_MODEL }).value;
+    const copy = copyFromView(store, deps.views, source(v1), [nodeOf(v1, a), nodeOf(v1, b)]);
+    expect(profileFirst(copy), 'no profile before the type: the test needs other names').toBe(true);
+    const result = pasteFragment(deps, copy, { modelIri: OTHER_MODEL, viewIri: otherView });
+    expect(result).toMatchObject({ elementsCopied: 2, relationshipsCopied: 0 });
+    expect(result.notes).toEqual([{ iri: r1, reason: 'not-permitted' }]);
+  });
+
+  it('from the model tree, is placed at the size of its type', () => {
+    const copy = copyConcepts(store, { modelIri: MODEL, metamodelIris: [] }, [a, b]);
+    expect(profileFirst(copy), 'no profile before the type: the test needs other names').toBe(true);
+    const sizeOf = (type: string) => (type === COMPONENT ? { width: 100, height: 40 } : undefined);
+    pasteFragment(deps, copy, { modelIri: MODEL, viewIri: v2 }, { at: { x: 50, y: 60 }, sizeOf });
+    expect(deps.views.getNodes(v2).map((n) => [n.bounds.width, n.bounds.height])).toEqual([
+      [100, 40],
+      [100, 40],
+    ]);
   });
 });
 
