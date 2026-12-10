@@ -17,7 +17,7 @@ import { OxigraphRelationshipManager } from '../relationship-manager.js';
 import { classesOfModel, readModelContents, superClassesIn, typeClosure } from '../model-queries.js';
 import { PropertyCatalog, type PropertySuggestion } from '../property-catalog.js';
 import { relationshipClassOf } from '../cascade.js';
-import { IRI, T, elementTypeAmong, nn, relationshipClassAmong, triple } from '../vocabulary.js';
+import { IRI, T, conceptTypeAmong, elementTypeAmong, nn, relationshipClassAmong, triple } from '../vocabulary.js';
 
 const ARCH = NAMESPACES.arch;
 const LANG = 'https://example.org/lang#';
@@ -458,6 +458,44 @@ describe.each(STORES)('an element typed with a class beside its own (KReq 4.19) 
     // Of a type no loaded metamodel knows: as of arch:Element, which it has besides, as before; never as of its profile.
     expect(listed('loose')).toMatchObject({ typeIri: IRI.Element });
     expect(listed('stray')).toMatchObject({ typeIri: IRI.Element });
+  });
+});
+
+describe.each(STORES)("a concept's properties, where it is typed with classes beside its own (KReq 4.19) — %s", (_name, make) => {
+  it('are headed with its type, not a class beside it, whichever the store gives first', () => {
+    const desk = `${EX}audited-desk`;
+    const store = make(`${BESIDE}${MODEL}${ATTRIBUTES}
+      ex:audited-desk a ${[...PROFILES, 'Roadmap'].map((name) => `ex:${name}`).join(', ')} .
+    `);
+    expect(store.getQuads(nn(desk), T.rdfType, null)[0]?.object.value, 'no profile before the type: the test needs other names').not.toBe(`${LANG}Service`);
+    const catalog = new PropertyCatalog(store, {
+      closure: () => typeClosure(store),
+      prefixes: () => ({ ex: EX, lang: LANG, team: TEAM }),
+      modelNamespace: () => EX,
+    });
+    expect(catalog.suggest(desk).find((s) => s.iri === `${EX}roadmapPhase`)).toMatchObject({ group: 'type', groupLabel: 'For Service' });
+  });
+});
+
+describe("a concept's type, as the model's list gives it (KReq 4.18, 4.19)", () => {
+  const above: Record<string, string[]> = {
+    [`${LANG}Component`]: [`${LANG}Component`, IRI.Element, IRI.ModelConcept],
+    [`${LANG}Serving`]: [`${LANG}Serving`, IRI.QualifiedRelationship, IRI.ModelConcept],
+    [IRI.Element]: [IRI.Element, IRI.ModelConcept],
+    [IRI.QualifiedRelationship]: [IRI.QualifiedRelationship, IRI.ModelConcept],
+    [`${EX}Roadmap`]: [`${EX}Roadmap`, `${EX}Plan`, `${EX}Document`, `${EX}Record`, `${EX}Thing`],
+  };
+  const closure = (type: string) => above[type] ?? [type];
+
+  it("is a relationship's class or an element's type, never a profile beside it", () => {
+    expect(conceptTypeAmong([`${EX}Roadmap`, IRI.QualifiedRelationship, `${LANG}Serving`], closure)).toBe(`${LANG}Serving`);
+    expect(conceptTypeAmong([`${EX}Roadmap`, IRI.Element, `${LANG}Component`], closure)).toBe(`${LANG}Component`);
+  });
+
+  it("is arch:Element for an element of a type no metamodel knows, and a type of its own where it has no arch:Element", () => {
+    expect(conceptTypeAmong([IRI.Element, `${EX}Unknown`, `${EX}Roadmap`], closure)).toBe(IRI.Element);
+    expect(conceptTypeAmong([`${EX}Unknown`, `${EX}Other`], closure)).toBe(`${EX}Other`);
+    expect(conceptTypeAmong([], closure)).toBeUndefined();
   });
 });
 

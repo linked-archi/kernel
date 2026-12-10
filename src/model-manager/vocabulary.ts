@@ -325,3 +325,17 @@ export function elementTypeAmong(types: readonly string[], closure?: (typeIri: s
   if (!closure || own.length === 1) return own[0];
   return mostSpecificUnder(own, IRI.Element, closure);
 }
+
+/**
+ * The type a concept is listed and drawn with, given the class hierarchy: a
+ * relationship's class, else an element's type, each the most specific of its
+ * kind's types (KReq 4.18, 4.19, KD-38). An element whose own type the
+ * hierarchy does not know as an element type is given as of `arch:Element`,
+ * where it has that type, as the model's list has always given it.
+ */
+export function conceptTypeAmong(types: readonly string[], closure: (typeIri: string) => readonly string[]): string | undefined {
+  const all = new Set(types.flatMap((t) => closure(t)));
+  if (all.has(IRI.QualifiedRelationship)) return relationshipClassAmong(types, closure);
+  const own = elementTypeAmong(types, closure);
+  return own !== undefined && all.has(IRI.Element) && !closure(own).includes(IRI.Element) ? IRI.Element : own;
+}

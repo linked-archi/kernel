@@ -187,6 +187,27 @@ describe('the diff by element, in words', () => {
     ]);
   });
 
+  it('given the class hierarchy, names a concept by its type, never by a profile beside it (KReq 4.18, 4.19)', () => {
+    // The profile sorts before the language's types, and is under more classes than they are.
+    const PROFILE = 'https://example.org/kinds#Audited';
+    const later = snapshotOf(
+      new Parser().parse(`
+        @prefix am4: <${AM4}> . @prefix arch: <${ARCH}> . @prefix skos: <${SKOS}> .
+        <${M}billing> a am4:ApplicationComponent, <${PROFILE}> ; skos:prefLabel "Billing"@en .
+        <${M}ledger> a am4:ApplicationComponent ; skos:prefLabel "Ledger"@en .
+        <${M}serves> a am4:Serving, <${PROFILE}> ; arch:source <${M}billing> ; arch:target <${M}ledger> .
+      `) as unknown as Quad[],
+    );
+    const above: Record<string, string[]> = {
+      [AM4 + 'ApplicationComponent']: [AM4 + 'ApplicationComponent', ARCH + 'Element'],
+      [AM4 + 'Serving']: [AM4 + 'Serving', ARCH + 'QualifiedRelationship'],
+      [PROFILE]: [PROFILE, 'https://example.org/kinds#Marked', 'https://example.org/kinds#Kept'],
+    };
+    const lines = markdownOfDiff(diffByElement([], later), { ...words, classesAbove: (iri: string) => above[iri] ?? [iri] }).split('\n');
+    expect(lines).toContain('- ➕ **Billing** _Application Component_ — added');
+    expect(lines.filter((line) => line.startsWith('- ➕ **Serving** Billing → Ledger'))).toHaveLength(1);
+  });
+
   it('at most so many concepts, the rest counted; none at all said so', () => {
     expect(markdownOfDiff(diff, words, 2).split('\n').slice(-2)).toEqual(['', '_… and 5 more._']);
     expect(markdownOfDiff(diffByElement(MODEL, MODEL), words)).toBe('_No changes to the model._');

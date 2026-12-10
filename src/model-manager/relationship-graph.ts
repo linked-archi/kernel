@@ -38,7 +38,7 @@
 import type { Quad } from '@rdfjs/types';
 import type { PrefixMap, RdfStore } from '../rdf-engine/interfaces.js';
 import { NAMESPACES } from '../rdf-engine/namespaces.js';
-import { IRI } from './vocabulary.js';
+import { IRI, conceptTypeAmong } from './vocabulary.js';
 
 /** What to draw. */
 export interface GraphQueryOptions {
@@ -95,13 +95,12 @@ export type TypeChooser = (types: readonly string[]) => string | undefined;
 /** Without the class hierarchy: the first type that is not a core class, else the first. */
 export const notCoreType: TypeChooser = (types) => types.find((t) => !t.startsWith(NAMESPACES.arch)) ?? types[0];
 
-/** With the class hierarchy: the most specific type — the one with the most superclasses — as the model tree takes it. */
+/**
+ * With the class hierarchy: the type the model's list gives a concept, of its kind's types the most specific, never
+ * a class beside its own, a profile that is no specialization (KReq 4.20, KD-38).
+ */
 export function mostSpecificType(closure: (typeIri: string) => readonly string[]): TypeChooser {
-  return (types) => [...types].sort((a, b) => closure(b).length - closure(a).length || notCoreFirst(a, b))[0];
-}
-
-function notCoreFirst(a: string, b: string): number {
-  return Number(a.startsWith(NAMESPACES.arch)) - Number(b.startsWith(NAMESPACES.arch));
+  return (types) => conceptTypeAmong(types, closure);
 }
 
 /** Deepest the graph goes: each level of the query is a nested subquery. */

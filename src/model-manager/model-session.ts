@@ -37,7 +37,7 @@ import {
   readModelNamespace,
   type ModelNamespace,
 } from './model-namespace.js';
-import { IRI, T, dateTimeLiteral, langLiteral, nn, triple, tripleTerm } from './vocabulary.js';
+import { IRI, T, conceptTypeAmong, dateTimeLiteral, langLiteral, nn, triple, tripleTerm } from './vocabulary.js';
 import type { NamedNode } from '@rdfjs/types';
 
 /** The default graph: the model. */
@@ -720,7 +720,8 @@ export class ModelSession {
     }
     for (const [iri, types] of typesOf) {
       const kind = classify(types, closure, true);
-      if (kind === 'element' || kind === 'unclassified') elements.push({ iri, type: types[0] });
+      // Grouped by its type as the model's list gives it, never by a class beside it (KReq 4.20, KD-38).
+      if (kind === 'element' || kind === 'unclassified') elements.push({ iri, type: conceptTypeAmong(types, closure) ?? types[0] });
     }
     elements.sort((a, b) => a.type.localeCompare(b.type) || labelOf(this.store, a.iri).localeCompare(labelOf(this.store, b.iri)));
 

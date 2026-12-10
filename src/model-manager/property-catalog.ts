@@ -71,7 +71,7 @@ import { NAMESPACES } from '../rdf-engine/namespaces.js';
 import type { TypeClosure } from './model-queries.js';
 import { modelQuads } from './model-queries.js';
 import { CUSTOM_PROPERTY, PAIR_NAME, PAIR_VALUE } from './custom-properties.js';
-import { IRI, T, humanize, localName, nn, sentenceCase } from './vocabulary.js';
+import { IRI, T, conceptTypeAmong, humanize, localName, nn, sentenceCase } from './vocabulary.js';
 
 /** Where a suggestion is listed. */
 export type PropertyGroup = 'type' | 'model' | 'documentation' | 'more';
@@ -303,7 +303,9 @@ export class PropertyCatalog {
       .map((q) => q.object.value);
     const closure = this.context.closure();
     const applicable = new Set(types.flatMap((t) => closure(t)));
-    const typeLabel = types[0] ? this.labelOf(types[0]) : 'this concept';
+    // The heading names the concept's type as the model's list does, never a class beside it (KReq 4.20, KD-38).
+    const typeIri = conceptTypeAmong(types, closure);
+    const typeLabel = typeIri ? this.labelOf(typeIri) : 'this concept';
 
     const groupOf = new Map<string, PropertyGroup>();
     const deprecated = (iri: string) =>

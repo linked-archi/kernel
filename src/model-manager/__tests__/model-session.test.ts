@@ -201,6 +201,27 @@ describe('ModelSession', () => {
     expect(contents.relationships.map((r) => r.typeLabel)).toEqual(['Serving']);
   });
 
+  it('lays a model without geometry out grouped by each element’s type, not by a class beside it (KReq 4.19)', () => {
+    // Profiles declared nowhere, that sort before the language's types; several, for one at least to come first.
+    const profiles = ['Audited', 'Critical', 'Interim', 'Leased', 'Planned', 'Seasonal'].map((name) => `https://example.org/kinds#${name}`);
+    store.addQuads([
+      quad(namedNode('urn:g:c'), namedNode(RDF_TYPE), namedNode(AM4 + 'ApplicationComponent')),
+      quad(namedNode('urn:g:c'), namedNode(NAMESPACES.skos + 'prefLabel'), literal('Beta', 'en')),
+      quad(namedNode('urn:g:n'), namedNode(RDF_TYPE), namedNode(AM4 + 'Node')),
+      quad(namedNode('urn:g:n'), namedNode(NAMESPACES.skos + 'prefLabel'), literal('Alpha', 'en')),
+      ...profiles.map((profile) => quad(namedNode('urn:g:n'), namedNode(RDF_TYPE), namedNode(profile))),
+    ] as never);
+    const first = modelQuads(store).find((q) => q.subject.value === 'urn:g:n' && q.predicate.value === RDF_TYPE)?.object.value;
+    expect(profiles.includes(first!), 'no profile before the type: the test needs other names').toBe(true);
+
+    const result = session.adopt({ fallbackLabel: 'Grouped' });
+
+    // The components' group before the nodes', whatever their names.
+    const x = (iri: string) => views.getNodes(result.viewIri).find((n) => n.elementIri === iri)!.bounds.x;
+    expect(result.autoPlaced).toBe(2);
+    expect(x('urn:g:c')).toBeLessThan(x('urn:g:n'));
+  });
+
   it('gives a relationship of an older model the rdf:reifies of its triple on adopt', () => {
     store.addQuads([
       quad(namedNode('urn:y:a'), namedNode(RDF_TYPE), namedNode(AM4 + 'ApplicationComponent')),

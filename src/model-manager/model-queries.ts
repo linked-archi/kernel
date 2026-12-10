@@ -27,7 +27,7 @@ import type { RdfStore } from '../rdf-engine/interfaces.js';
 import { selectLocalizedLiteral } from '../rdf-engine/localized-text.js';
 import { NAMESPACES } from '../rdf-engine/namespaces.js';
 import type { ViewInfo } from './interfaces.js';
-import { IRI, T, elementTypeAmong, humanize, localName, nn, relationshipClassAmong } from './vocabulary.js';
+import { IRI, T, conceptTypeAmong, humanize, localName, nn } from './vocabulary.js';
 import { certaintyNamed, isCertaintyPredicate, isLedTo, ruleOf, type DerivationCertainty } from './derivations.js';
 
 /** What names a concept, in the order {@link labelOf} prefers them. */
@@ -405,11 +405,9 @@ function summarize(
   const { types } = facts;
   if (types.length === 0) return undefined;
   const kind = classify(types, closure, facts.inModel);
-  // Of its types, the most specific that is an element type: never a class beside its own, a profile that is no
-  // specialization, however many classes it is under (KReq 4.19, KD-38). An element whose own type no loaded
-  // metamodel knows is listed, as before, as of `arch:Element`, which it has besides.
-  const own = elementTypeAmong(types, closure) ?? IRI.ModelConcept;
-  const typeIri = kind === 'element' && !closure(own).includes(IRI.Element) ? IRI.Element : own;
+  // Of its kind's types, the most specific: never a class beside its own, a profile that is no specialization,
+  // however many classes it is under (KReq 4.18, 4.19, KD-38).
+  const typeIri = conceptTypeAmong(types, closure) ?? IRI.ModelConcept;
   switch (kind) {
     case 'model':
       return { kind, summary: { iri, label: nameOf(iri) } };
@@ -417,7 +415,6 @@ function summarize(
     case 'unclassified':
       return { kind, summary: { iri, typeIri, typeLabel: typeLabel(typeIri), label: nameOf(iri) } };
     case 'relationship': {
-      const relType = relationshipClassAmong(types, closure) ?? typeIri;
       const sourceIri = facts.ends.get(IRI.source) ?? facts.ends.get(IRI.legacyRelSource);
       const targetIri = facts.ends.get(IRI.target) ?? facts.ends.get(IRI.legacyRelTarget);
       const explicit = facts.names.get(T.prefLabel.value)?.[0]?.value;
@@ -427,8 +424,8 @@ function summarize(
         kind,
         summary: {
           iri,
-          typeIri: relType,
-          typeLabel: typeLabel(relType),
+          typeIri,
+          typeLabel: typeLabel(typeIri),
           label,
           ...(sourceIri ? { sourceIri } : {}),
           ...(targetIri ? { targetIri } : {}),

@@ -10,7 +10,7 @@
 
 import type { ConceptChange, ModelDiff, ShapeChange, ValueChange } from './model-diff.js';
 import { literalValue } from './snapshot-lines.js';
-import { localName } from './vocabulary.js';
+import { conceptTypeAmong, localName } from './vocabulary.js';
 
 /** What the words need from the metamodels. */
 export interface DiffWords {
@@ -18,14 +18,21 @@ export interface DiffWords {
   typeName(iri: string): string;
   /** A property's name: `Name`, `Target`. */
   propertyName(iri: string): string;
+  /** A class and the classes above it, as the metamodels and the model say; given, a concept is shown by its list's type. */
+  classesAbove?(iri: string): readonly string[];
 }
 
 const CORE = 'https://meta.linked.archi/core#';
 const NUMBER_TYPES = new Set(['double', 'decimal', 'float', 'integer', 'int', 'long', 'short', 'boolean'].map((t) => `http://www.w3.org/2001/XMLSchema#${t}`));
 
-/** The type a concept is shown with: its first outside the core vocabulary, else its first. */
-export function shownType(diff: ModelDiff, iri: string): string | undefined {
+/**
+ * The type a concept is shown with. Given the class hierarchy, the one the model's list gives it: of its kind's
+ * types the most specific, never a class beside its own (KReq 4.20, KD-38). Without, its first type outside
+ * the core vocabulary, else its first.
+ */
+export function shownType(diff: ModelDiff, iri: string, classesAbove?: (typeIri: string) => readonly string[]): string | undefined {
   const types = diff.about[iri]?.types ?? [];
+  if (classesAbove) return conceptTypeAmong(types, classesAbove);
   return types.find((t) => !t.startsWith(CORE)) ?? types[0];
 }
 
@@ -33,7 +40,7 @@ export function shownType(diff: ModelDiff, iri: string): string | undefined {
 export function conceptName(diff: ModelDiff, iri: string, words: DiffWords): string {
   const name = diff.about[iri]?.name;
   if (name) return name;
-  const type = shownType(diff, iri);
+  const type = shownType(diff, iri, words.classesAbove?.bind(words));
   return type ? words.typeName(type) : localName(iri) || iri;
 }
 
@@ -124,7 +131,7 @@ export function markdownOfDiff(diff: ModelDiff, words: DiffWords, limit = 100): 
   const sign = { added: '➕', removed: '➖', changed: '✏️' } as const;
   const escape = (text: string) => text.replace(/([\\`*_[\]<>|])/g, '\\$1');
   for (const change of diff.changes.slice(0, limit)) {
-    const type = shownType(diff, change.subject);
+    const type = shownType(diff, change.subject, words.classesAbove?.bind(words));
     const ends = endsText(diff, change, words);
     const edit = editText(change);
     const head = [

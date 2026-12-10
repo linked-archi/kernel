@@ -114,6 +114,31 @@ describe('the relationship graph', () => {
     on.dispose();
   });
 
+  it('with the class hierarchy, draws a concept with a profile beside its type by its type, as the model tree lists it (KReq 4.18, 4.19)', () => {
+    const on = new OxigraphRdfStore();
+    const CORE = NAMESPACES.arch;
+    const PROFILE = M + 'Roadmap';
+    const typed = (id: string, ...types: string[]) =>
+      types.map((t) => quad(namedNode(M + id), namedNode(RDF_TYPE), namedNode(t)) as unknown as Quad);
+    on.addQuads([
+      ...typed('a', L + 'Actor', PROFILE),
+      ...typed('b', PROFILE, L + 'Actor'),
+      ...typed('r', PROFILE, L + 'Serving'),
+      quad(namedNode(M + 'r'), namedNode(SRC), namedNode(M + 'a')) as unknown as Quad,
+      quad(namedNode(M + 'r'), namedNode(TGT), namedNode(M + 'b')) as unknown as Quad,
+    ]);
+    // The profile under more classes than the actor and the serving are: the count alone takes it.
+    const above: Record<string, string[]> = {
+      [L + 'Actor']: [L + 'Actor', CORE + 'Element', CORE + 'ModelConcept'],
+      [L + 'Serving']: [L + 'Serving', CORE + 'QualifiedRelationship', CORE + 'ModelConcept'],
+      [PROFILE]: [PROFILE, M + 'Plan', M + 'Document', M + 'Record', M + 'Thing'],
+    };
+    const g = relationshipGraph(on, { rootIri: M + 'a', depth: 1 }, {}, mostSpecificType((t) => above[t] ?? [t]));
+    expect(g.nodes.map((n) => n.typeIri)).toEqual([L + 'Actor', L + 'Actor']);
+    expect(g.edges.map((e) => e.typeIri)).toEqual([L + 'Serving']);
+    on.dispose();
+  });
+
   it('draws the root alone when it has no relationships', () => {
     const g = graph(2, { root: 'f' });
     expect(g.edges).toEqual([]);
