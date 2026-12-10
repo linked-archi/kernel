@@ -7,8 +7,8 @@ Linked.Archi workspace. Its repository: <https://github.com/linked-archi/kernel>
 - deciding which relationships the shapes permit;
 - minting IRIs;
 - creating, changing and deleting elements, relationships and views with exactly the triples la-gram writes;
-- how diagrams look: a diagram element's own styles, style sets of named styles to share, and a concept's own look
-  (core-vis 0.11);
+- how diagrams look: a diagram element's own styles, style sets of named styles to share, a concept's own look
+  (core-vis 0.11), and a notation based on another (core-vis 0.12);
 - diff and three-way merge;
 - SHACL validation;
 - model questions;
@@ -24,19 +24,13 @@ complete RDF handoffs with la-gram on ArchiMate 4.0, declared ArchiMate 3.2 and 
 
 - **Source:** model modules and assets are maintained here; la-gram holds no independent implementation.
 - **App-dependent tests:** 14 integration tests and their Basic fixture remain in la-gram's `src/__tests__/kernel/`.
-- **History:** the [K01 ancestry check](.agents/tasks/import-from-la-gram/README.md) verifies the 98 inherited
-  la-gram commits and the first kernel commit.
+- **History:** the K01 ancestry check verified the 98 inherited la-gram commits and the first kernel commit.
 - **Public API:** the package export map lists the supported consumer module paths. Application sessions live in
   their consumers. Shared SHACL descriptors and RDF edits are available through the kernel.
 - **Acceptance:** the full E1/A matrix also includes workspace inventory and accessibility. Shared versioned
   persistence and live collaboration have their own acceptance checks.
 
-| To read | Where |
-|---|---|
-| What the kernel guarantees | [`.agents/specs/kernel/requirements.md`](.agents/specs/kernel/requirements.md) |
-| How it is packaged, and why | [`.agents/specs/kernel/design.md`](.agents/specs/kernel/design.md) |
-| What happens next | [`.agents/specs/kernel/plan.md`](.agents/specs/kernel/plan.md) and [`tasks.md`](.agents/specs/kernel/tasks.md) |
-| How to work on it | [`.agents/conventions.md`](.agents/conventions.md) |
+How to work on it is in [`AGENTS.md`](AGENTS.md).
 
 ## Use
 
@@ -59,8 +53,8 @@ publication, both consumers install the same tarball from `npm pack`:
 ```
 
 **Do not link the folder** (`file:../linked-archi-kernel`). The link brings this repository's own `node_modules/`,
-so the consumer gets two copies of n3 and Oxigraph, whose terms and stores do not mix (la-gram's
-`.agents/tasks/kernel-migration/design.md`, KM-DD-2).
+so the consumer gets two copies of n3 and Oxigraph, whose terms and stores do not mix (la-gram's kernel-migration
+decision KM-DD-2).
 
 The package is TypeScript, so each tool compiles it:
 

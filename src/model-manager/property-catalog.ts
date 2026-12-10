@@ -34,6 +34,10 @@
  * `arch:sourceMultiplicity` — the broader one still under *Used in this model*
  * when the model uses it (KD-19).
  *
+ * A property the model declares itself, in its own graph — an attribute of one
+ * of its profiles (KReq 4.17, KD-36) — is offered as a loaded vocabulary's is:
+ * by its domain, for the profile's class and the classes under it.
+ *
  * A property whose domain is some other class is not offered — it does not
  * apply — nor is one its vocabulary deprecates (`owl:deprecated true`, as
  * ArchiMate's `accessType`, replaced by the kinds of access); both can still be
@@ -221,6 +225,12 @@ const NOT_OFFERED_NAMESPACES = [NAMESPACES['arch-vis'], NAMESPACES.sh, NAMESPACE
 
 const GROUP_ORDER: PropertyGroup[] = ['type', 'model', 'documentation', 'more'];
 
+/** What a vocabulary declares a property as: an attribute (its values text), or a link. */
+const PROPERTY_KINDS = {
+  attributes: [NAMESPACES.owl + 'DatatypeProperty', NAMESPACES.owl + 'AnnotationProperty'],
+  all: new Set([NAMESPACES.owl + 'DatatypeProperty', NAMESPACES.owl + 'AnnotationProperty', NAMESPACES.owl + 'ObjectProperty']),
+};
+
 /** What the catalog reads from its surroundings, current at each call. */
 export interface PropertyCatalogContext {
   /** Superclasses (and the class itself) of a class. */
@@ -330,10 +340,11 @@ export class PropertyCatalog {
     }
 
     // Attributes: by domain, or by the classes a vocabulary says they are for (`arch:domainIncludes`, KD-19) — a
-    // language's own attributes say where they apply so, as ArchiMate 4.0's `am4:sourceMultiplicity` does.
-    for (const kind of ['DatatypeProperty', 'AnnotationProperty']) {
-      for (const q of store.getQuads(null, T.rdfType, nn(NAMESPACES.owl + kind))) {
-        if (q.subject.termType !== 'NamedNode' || q.graph.termType === 'DefaultGraph') continue;
+    // language's own attributes say where they apply so, as ArchiMate 4.0's `am4:sourceMultiplicity` does. Whichever
+    // graph declares them: a loaded vocabulary's, or the model's own for a profile of its own (KD-36).
+    for (const kind of PROPERTY_KINDS.attributes) {
+      for (const q of store.getQuads(null, T.rdfType, nn(kind))) {
+        if (q.subject.termType !== 'NamedNode') continue;
         const domains = [
           ...store.getQuads(q.subject as NamedNode, nn(NAMESPACES.rdfs + 'domain')),
           ...store.getQuads(q.subject as NamedNode, nn(NAMESPACES.arch + 'domainIncludes')),
@@ -720,9 +731,15 @@ function isExternalLink(store: RdfStore, p: string, drawn: ReadonlySet<string>):
   return !declared(store, p);
 }
 
-/** Whether a loaded vocabulary — a named graph — says anything of `p`. */
+/**
+ * Whether `p` is declared: a loaded vocabulary — a named graph — says anything of it, or the model declares it a
+ * property of its own, typed so in its graph (KD-36). What the model merely says of a property it uses — a name for
+ * one it made of a custom property — declares nothing.
+ */
 function declared(store: RdfStore, p: string): boolean {
-  return store.getQuads(nn(p), null, null).some((q) => q.graph.termType !== 'DefaultGraph');
+  return store
+    .getQuads(nn(p), null, null)
+    .some((q) => q.graph.termType !== 'DefaultGraph' || (q.predicate.value === IRI.rdfType && PROPERTY_KINDS.all.has(q.object.value)));
 }
 
 /** Whether a property may be offered at all. */

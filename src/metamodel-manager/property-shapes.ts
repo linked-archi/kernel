@@ -1,8 +1,15 @@
-/** Tool-neutral SHACL property descriptors and S01 presentation metadata (KReq 3). */
+/**
+ * Tool-neutral SHACL property descriptors and S01 presentation metadata (KReq 3).
+ *
+ * Read from the loaded metamodels' documents. The shapes a model holds of its own — the attributes of a profile kept
+ * with it (KReq 6.8, KD-36) — are read with them when a caller asks ({@link PropertyShapeOptions.model}), as
+ * `rdf-engine/model-shapes.ts` finds them: never what the model says of a node a loaded document describes.
+ */
 import { DataFactory } from 'n3';
-import type { BlankNode, NamedNode, Term } from '@rdfjs/types';
+import type { BlankNode, NamedNode, Quad, Term } from '@rdfjs/types';
 import type { RdfStore } from '../rdf-engine/interfaces.js';
 import { selectLocalizedLiteral } from '../rdf-engine/localized-text.js';
+import { shapeNodeKey, shapesOfModel } from '../rdf-engine/model-shapes.js';
 import { NAMESPACES } from '../rdf-engine/namespaces.js';
 import { typeClosure, labelOf } from '../model-manager/model-queries.js';
 import { IRI, nn } from '../model-manager/vocabulary.js';
@@ -37,9 +44,24 @@ export interface PropertyShape {
   /** All conjunctive `sh:node` constraints, including anonymous shapes. */
   nodeShapes?: readonly NodeShapeRef[];
   choices: RdfValue[];
+  /**
+   * The value a form starts a new concept's field with (`sh:defaultValue`), a literal or an IRI. Validation makes
+   * nothing of it. Absent when no shape for the path gives one, or when they give different ones — then
+   * `presentationIssues` names `sh:defaultValue`.
+   */
+  defaultValue?: RdfValue;
   languages: string[];
   shapes: string[];
   unsupported: string[];
+}
+
+/** What to read property shapes from. */
+export interface PropertyShapeOptions {
+  /**
+   * Also the shapes the model holds of its own (KReq 6.8): a profile's attributes, said in the model's graph. Off
+   * unless asked, so that a form is the loaded metamodels' alone where a consumer has not decided otherwise.
+   */
+  model?: boolean;
 }
 
 export interface NodeShapeProperties {
@@ -70,6 +92,17 @@ function assetValues(store: RdfStore, subject: Term, predicate: string): Term[] 
     .map(q => q.object);
 }
 
+const MODEL_GRAPH = DataFactory.defaultGraph() as unknown as NamedNode;
+
+/** The nodes the model's own shapes are written with, by key: of them the model's statements are read (KD-36). */
+function modelShapeNodes(store: RdfStore): ReadonlySet<string> {
+  return shapesOfModel(
+    (s, p, o) => store.getQuads(s as NamedNode | null, p as NamedNode | null, o as NamedNode | null, MODEL_GRAPH) as Quad[],
+    // A node a loaded document says anything of is that document's.
+    (node) => store.getQuads(node as NamedNode).some(q => q.graph.termType !== 'DefaultGraph'),
+  ).nodes;
+}
+
 function isShapeRef(term: Term): term is NodeShapeRef {
   return term.termType === 'NamedNode' || term.termType === 'BlankNode';
 }
@@ -86,8 +119,13 @@ function allowsNamedResource(kind: Term): boolean {
   return kind.termType === 'NamedNode' && ['IRI', 'BlankNodeOrIRI', 'IRIOrLiteral'].some(name => kind.value === SH + name);
 }
 
-function shapeReader(store: RdfStore) {
-  const values = (subject: Term, predicate: string) => assetValues(store, subject, predicate);
+function shapeReader(store: RdfStore, options: PropertyShapeOptions = {}) {
+  const own = options.model ? modelShapeNodes(store) : undefined;
+  /** Whether a node is one the model's own shapes are written with. */
+  const ofModel = (subject: Term) => own !== undefined && own.size > 0 && own.has(shapeNodeKey(subject));
+  const values = (subject: Term, predicate: string) => ofModel(subject)
+    ? store.getQuads(subject as NamedNode, nn(predicate), null, MODEL_GRAPH).map(q => q.object)
+    : assetValues(store, subject, predicate);
   function list(head: Term): { items: Term[]; complete: boolean } {
     const items: Term[] = [];
     const seen = new Set<string>();
@@ -107,7 +145,7 @@ function shapeReader(store: RdfStore) {
   }
   const truthy = (term: Term) => term.termType === 'Literal' && (term.value === 'true' || term.value === '1');
   const deactivated = (shape: Term) => values(shape, SH + 'deactivated').some(truthy);
-  return { values, list, deactivated, truthy };
+  return { values, list, deactivated, truthy, ofModel };
 }
 
 function compareText(a: string, b: string): number {
@@ -141,13 +179,13 @@ function numeric(term: Term): number | undefined {
 }
 
 /** Applicable predicate paths. Complex SHACL paths stay in the validator. */
-export function propertyShapesForType(store: RdfStore, type: string, locale = 'en'): PropertyShape[] {
+export function propertyShapesForType(store: RdfStore, type: string, locale = 'en', options: PropertyShapeOptions = {}): PropertyShape[] {
   if (!type) return [];
   const ancestors = new Set(typeClosure(store)(type));
+  const reader = shapeReader(store, options);
   const roots = store.getQuads(null, nn(SH + 'targetClass'))
-    .filter(q => q.graph.termType !== 'DefaultGraph' && ancestors.has(q.object.value))
+    .filter(q => (q.graph.termType !== 'DefaultGraph' || reader.ofModel(q.subject)) && ancestors.has(q.object.value))
     .map(q => q.subject as Term).filter(isShapeRef);
-  const reader = shapeReader(store);
   for (const iri of ancestors) {
     const node = nn(iri);
     if (reader.values(node, IRI.rdfType).some(t => t.value === SH + 'NodeShape')) roots.push(node);
@@ -156,8 +194,8 @@ export function propertyShapesForType(store: RdfStore, type: string, locale = 'e
 }
 
 /** Read a referenced node shape without adding a synthetic class target to the assets (KReq 3.4). */
-export function propertyShapesForNodeShapes(store: RdfStore, roots: readonly NodeShapeRef[], locale = 'en'): NodeShapeProperties {
-  const reader = shapeReader(store);
+export function propertyShapesForNodeShapes(store: RdfStore, roots: readonly NodeShapeRef[], locale = 'en', options: PropertyShapeOptions = {}): NodeShapeProperties {
+  const reader = shapeReader(store, options);
   const { values, list, deactivated, truthy } = reader;
   const unsupported = new Set<string>();
   const classIris = new Set<string>();
@@ -179,7 +217,7 @@ export function propertyShapesForNodeShapes(store: RdfStore, roots: readonly Nod
     if (visited.has(visitKey)) return;
     visited.add(visitKey);
     active.add(key);
-    if (!store.getQuads(shape as NamedNode).some(quad => quad.graph.termType !== 'DefaultGraph')) {
+    if (!reader.ofModel(shape) && !store.getQuads(shape as NamedNode).some(quad => quad.graph.termType !== 'DefaultGraph')) {
       unsupported.add('missing-node-shape');
     }
     const paths = values(shape, SH + 'path');
@@ -253,6 +291,10 @@ function collectPropertyShapes(store: RdfStore, roots: readonly NodeShapeRef[], 
       ? consistent(values(nn(groupIri), SH + 'order').map(t => numeric(t)), SH + 'order')
       : undefined;
     const max = declared(SH + 'maxCount').map(t => Number(t.value));
+    // A literal or an IRI: a structure's default, a blank node, is no value a model's statement can have.
+    const defaults = declared(SH + 'defaultValue').filter(t => t.termType === 'Literal' || t.termType === 'NamedNode');
+    const defaultValue = defaults.length > 0 && defaults.every(t => t.equals(defaults[0])) ? valueOf(defaults[0]) : undefined;
+    if (defaults.length > 0 && !defaultValue) presentationIssues.push(SH + 'defaultValue');
     const choiceLists = declared(SH + 'in').map(list);
     const languageLists = declared(SH + 'languageIn').map(list);
     const intersection = (lists: Term[][]) => (lists[0] ?? []).filter(term => lists.every(items => items.some(t => t.equals(term))));
@@ -282,6 +324,7 @@ function collectPropertyShapes(store: RdfStore, roots: readonly NodeShapeRef[], 
       nodeShape: single(nodeTargets.map(t => t.value)),
       ...(nodeShapes.size ? { nodeShapes: [...nodeShapes.values()] } : {}),
       choices: choices.map(valueOf),
+      ...(defaultValue ? { defaultValue } : {}),
       languages: languages.map(t => t.value),
       shapes: shapes.map(s => s.value),
       unsupported,

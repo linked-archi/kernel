@@ -82,11 +82,25 @@
  *
  * `N3MetamodelLoader` puts each metamodel document in its own named graph, so
  * an unscoped pattern — which in SPARQL means the default graph alone — finds
- * none of it. Every read below therefore goes through {@link GraphScope}, which
- * spans the default graph *and* every named graph; see `graph-scope.ts` for why
- * that is expressed as two runs of the same query rather than a `GRAPH ?g`
- * union. The relationship *writes* stay in the default graph, alongside the
- * rest of the model data.
+ * none of it. The relationship types are therefore read through
+ * {@link GraphScope}, which spans the default graph *and* every named graph; see
+ * `graph-scope.ts` for why that is expressed as two runs of the same query
+ * rather than a `GRAPH ?g` union. The relationship *writes* stay in the default
+ * graph, alongside the rest of the model data.
+ *
+ * ## A model's own types
+ *
+ * A model may declare classes of its own in its graph: a specialization, a
+ * subclass of its type (`ex:Microservice rdfs:subClassOf
+ * am4:ApplicationComponent`), of an element type or of a relationship type
+ * (KReq 4.17, KD-36). Such a class has its parent in the model's graph and its
+ * parent's superclasses in the metamodels' — and the two runs of a scoped query
+ * each see one side, over the application's store not even that: the metamodel
+ * queries do not wait for the model to reach Oxigraph (KD-28). So what follows
+ * `rdfs:subClassOf` is read by pattern from every graph (`superClassesIn`):
+ * the closure of a type, whether a class is a relationship type, which class a
+ * predicate stands for — and the relationship types a scoped query cannot
+ * find, those the model's graph declares, are added to the ones it finds.
  */
 
 import { DataFactory } from 'n3';
@@ -104,6 +118,7 @@ import { NAMESPACES } from '../rdf-engine/namespaces.js';
 import { graphScope, isSafeIri, type GraphScope } from '../rdf-engine/graph-scope.js';
 import { mintIri } from '../rdf-engine/iri.js';
 import { conceptNamespace, modelNamespace } from './model-namespace.js';
+import { classesOfModel, superClassesIn } from './model-queries.js';
 import { readRelationshipTable, type RelationshipTable } from './relationship-table.js';
 import { OwnMetamodels, namesNoLanguageClass } from './own-metamodel.js';
 import { readDirectPermissions, readDrawnPermissions, type TablePermissions } from './direct-permissions.js';
@@ -136,6 +151,8 @@ const ARCH_ELEMENT = NAMESPACES.arch + 'Element';
 const ARCH_MODEL_CONCEPT = NAMESPACES.arch + 'ModelConcept';
 /** `arch:isAbstractClass` — on a relationship class, one that is never offered. */
 const ARCH_IS_ABSTRACT_CLASS = nn(NAMESPACES.arch + 'isAbstractClass');
+const ARCH_DOMAIN_INCLUDES = nn(NAMESPACES.arch + 'domainIncludes');
+const ARCH_RANGE_INCLUDES = nn(NAMESPACES.arch + 'rangeIncludes');
 
 // ── Ranking weights ────────────────────────────────────────────────────
 
@@ -216,11 +233,17 @@ interface RelationshipTypeRecord {
  */
 export class OxigraphRelationshipManager implements RelationshipManager {
   constructor(private readonly store: RdfStore) {
-    const observed = store as RdfStore & { onEveryWrite?(listener: () => void): unknown };
+    const observed = store as RdfStore & {
+      onEveryWrite?(listener: (diff: { added: readonly Quad[]; removed: readonly Quad[] }) => void): unknown;
+    };
     if (typeof observed.onEveryWrite === 'function') {
       this.memoOn = true;
-      observed.onEveryWrite(() => {
+      observed.onEveryWrite((diff) => {
         this.memo = null;
+        // A class of the model's own, declared or taken away (KD-36): the closures kept across tasks may go
+        // through it.
+        const hierarchy = (q: Quad) => q.predicate.value === IRI.subClassOf;
+        if (diff.added.some(hierarchy) || diff.removed.some(hierarchy)) this.relationshipClosures.clear();
       });
     }
   }
@@ -268,9 +291,9 @@ export class OxigraphRelationshipManager implements RelationshipManager {
     if (candidates.length === 0) return [];
 
     const closureOf = (typeIri: string) => {
-      if (!memo) return this.classClosure(typeIri, scope);
+      if (!memo) return this.classClosure(typeIri);
       let closure = memo.closures.get(typeIri);
-      if (!closure) memo.closures.set(typeIri, (closure = this.classClosure(typeIri, scope)));
+      if (!closure) memo.closures.set(typeIri, (closure = this.classClosure(typeIri)));
       return closure;
     };
     const sourceClosure = closureOf(sourceTypeIri);
@@ -287,7 +310,7 @@ export class OxigraphRelationshipManager implements RelationshipManager {
 
     for (const candidate of candidates) {
       const { domainTypes, rangeTypes } = candidate;
-      const relationshipClosure = this.relationshipClosure(candidate.iri, scope);
+      const relationshipClosure = this.relationshipClosure(candidate.iri);
       const shaped = table.covers(relationshipClosure);
       // A language's type whose hints name no class of a language relates its own metamodel's elements only.
       const ownOnly =
@@ -488,13 +511,18 @@ export class OxigraphRelationshipManager implements RelationshipManager {
     return this.ownCache.metamodels;
   }
 
-  /** `rdfs:subClassOf*` closures of relationship classes; they change only with the metamodels. */
+  /**
+   * `rdfs:subClassOf*` closures of relationship classes, kept across tasks: they change with the metamodels
+   * ({@link relationshipTable} clears them) and with a class the model's graph declares (the constructor's
+   * listener does) — so they are kept only over a store that tells of every write.
+   */
   private readonly relationshipClosures = new Map<string, string[]>();
 
-  private relationshipClosure(relationshipClassIri: string, scope: GraphScope): string[] {
+  private relationshipClosure(relationshipClassIri: string): string[] {
+    if (!this.memoOn) return this.classClosure(relationshipClassIri);
     let closure = this.relationshipClosures.get(relationshipClassIri);
     if (!closure) {
-      closure = this.classClosure(relationshipClassIri, scope);
+      closure = this.classClosure(relationshipClassIri);
       this.relationshipClosures.set(relationshipClassIri, closure);
     }
     return closure;
@@ -504,38 +532,17 @@ export class OxigraphRelationshipManager implements RelationshipManager {
    * The transitive `rdfs:subClassOf*` closure of a type, including the type
    * itself.
    *
-   * Computed by SPARQL property path so the store does the graph walk. Falls
-   * back to the bare type when the IRI cannot be safely interpolated or the
-   * store has no hierarchy for it.
-   *
    * The walk has to cross document boundaries — ArchiMate declares
    * `am4:StructureElement rdfs:subClassOf arch:Element` in its own document but
-   * `arch:Element rdfs:subClassOf arch:ModelConcept` in the core one — which is
-   * why the scope merges the named graphs rather than visiting them one at a
-   * time.
+   * `arch:Element rdfs:subClassOf arch:ModelConcept` in the core one — and from
+   * the model's graph into them, for a class the model declares (module doc).
+   * It is read by pattern from every graph, not by a property path, which a
+   * scoped query follows on one side of the model's graph only. Falls back to
+   * the bare type when the IRI is not one a store takes as a term.
    */
-  private classClosure(typeIri: string, scope: GraphScope): string[] {
+  private classClosure(typeIri: string): string[] {
     if (!isSafeIri(typeIri)) return [typeIri];
-
-    const rows = scope.select(
-      (from) => `
-      PREFIX rdfs: <${NAMESPACES.rdfs}>
-
-      SELECT DISTINCT ?super
-      ${from}
-      WHERE {
-        <${typeIri}> rdfs:subClassOf* ?super .
-        FILTER(isIRI(?super))
-      }
-    `,
-    );
-
-    const closure = new Set<string>([typeIri]);
-    for (const row of rows) {
-      const value = row['super']?.value;
-      if (value) closure.add(value);
-    }
-    return Array.from(closure);
+    return superClassesIn(this.store, typeIri);
   }
 
   /**
@@ -557,6 +564,11 @@ export class OxigraphRelationshipManager implements RelationshipManager {
    * A legacy `?rel a arch:Relationship` typing is also accepted. That class was
    * removed from the core ontology, but recognising it costs one UNION branch
    * and keeps older or hand-written metamodels working.
+   *
+   * A relationship type the model's own graph declares — a specialization of a
+   * language's — is one the query cannot find: its path to
+   * `arch:QualifiedRelationship` leaves the model's graph. Those are read
+   * after it, by pattern ({@link modelRelationshipType}; KD-36).
    */
   private readRelationshipTypes(scope: GraphScope): RelationshipTypeRecord[] {
     const rows = scope.select(
@@ -626,7 +638,38 @@ export class OxigraphRelationshipManager implements RelationshipManager {
       if (range && !record.rangeTypes.includes(range)) record.rangeTypes.push(range);
     }
 
+    for (const iri of classesOfModel(this.store)) {
+      if (byIri.has(iri) || !isSafeIri(iri)) continue;
+      const record = this.modelRelationshipType(iri);
+      if (record) byIri.set(iri, record);
+    }
+
     return Array.from(byIri.values()).filter((record) => !this.isAbstractClass(record.iri));
+  }
+
+  /**
+   * A class the model's graph declares, as a relationship type — or `undefined` when its superclasses, in every
+   * graph, do not reach `arch:QualifiedRelationship`. Read as the query reads a metamodel's: its name, its icon,
+   * its direct predicate, and the hints on the class and on that predicate.
+   */
+  private modelRelationshipType(iri: string): RelationshipTypeRecord | undefined {
+    if (!this.isRelationshipClass(iri)) return undefined;
+    const objects = (subject: string, predicate: NamedNode) =>
+      this.store.getQuads(nn(subject), predicate, null).map((q) => q.object);
+    const names = objects(iri, T.prefLabel) as Array<{ value: string; language?: string }>;
+    const unqualifiedPredicateIri = objects(iri, T.unqualifiedForm).find((o) => o.termType === 'NamedNode')?.value;
+    const hinted = [iri, ...(unqualifiedPredicateIri ? [unqualifiedPredicateIri] : [])];
+    const hints = (predicate: NamedNode) => [
+      ...new Set(hinted.flatMap((subject) => objects(subject, predicate)).filter((o) => o.termType === 'NamedNode').map((o) => o.value)),
+    ];
+    return {
+      iri,
+      label: (names.find((n) => n.language === 'en') ?? names.find((n) => !n.language) ?? names[0])?.value,
+      iconUrl: objects(iri, nn(IRI.prefVisNotation))[0]?.value,
+      unqualifiedPredicateIri,
+      domainTypes: hints(ARCH_DOMAIN_INCLUDES),
+      rangeTypes: hints(ARCH_RANGE_INCLUDES),
+    };
   }
 
   /** Whether a class carries `arch:isAbstractClass true`, in any graph. */
@@ -717,33 +760,15 @@ export class OxigraphRelationshipManager implements RelationshipManager {
   private findRelationshipClass(predicateIri: string): string | null {
     if (!isSafeIri(predicateIri)) return null;
 
-    // `LIMIT 1` applies per pass, so this yields at most one row from the
-    // default graph and one from the named-graph merge; the first wins.
-    const rows = graphScope(this.store).select(
-      (from) => `
-      PREFIX rdfs: <${NAMESPACES.rdfs}>
-      PREFIX arch: <${NAMESPACES.arch}>
-
-      SELECT ?cls
-      ${from}
-      WHERE {
-        ?cls arch:unqualifiedForm <${predicateIri}> .
-        ?cls rdfs:subClassOf+ arch:QualifiedRelationship .
-        FILTER NOT EXISTS {
-          ?cls rdfs:subClassOf+ ?general .
-          ?general arch:unqualifiedForm <${predicateIri}> .
-          FILTER(?general != ?cls)
-        }
-      }
-      LIMIT 1
-    `,
-    );
-
-    for (const row of rows) {
-      const cls = row['cls']?.value;
-      if (cls) return cls;
+    // By pattern from every graph, not by a scoped query: a class the model's graph declares with the predicate —
+    // a specialization — has its superclasses in the metamodels' (module doc), and is no more general for that.
+    const classes = new Set<string>();
+    for (const q of this.store.getQuads(null, T.unqualifiedForm, nn(predicateIri))) {
+      if (q.subject.termType === 'NamedNode' && this.isRelationshipClass(q.subject.value)) classes.add(q.subject.value);
     }
-    return null;
+    // The most general: none of its superclasses stands for the predicate too. Of several, the first by IRI.
+    const general = [...classes].filter((cls) => !superClassesIn(this.store, cls).some((other) => other !== cls && classes.has(other)));
+    return general.sort()[0] ?? null;
   }
 
   /**
@@ -924,17 +949,13 @@ export class OxigraphRelationshipManager implements RelationshipManager {
     return collectRelationshipQuads(this.store, relationshipIri);
   }
 
-  /** Whether an IRI is a relationship class (reaches `arch:QualifiedRelationship`). */
+  /**
+   * Whether an IRI is a relationship class: its superclasses, in every graph, reach
+   * `arch:QualifiedRelationship`, which is not one itself.
+   */
   private isRelationshipClass(iri: string): boolean {
-    if (!isSafeIri(iri)) return false;
-    const rows = graphScope(this.store).select(
-      (from) => `
-      PREFIX rdfs: <${NAMESPACES.rdfs}>
-      PREFIX arch: <${NAMESPACES.arch}>
-      SELECT ?x ${from} WHERE { <${iri}> rdfs:subClassOf+ arch:QualifiedRelationship . BIND(1 AS ?x) } LIMIT 1
-    `,
-    );
-    return rows.length > 0;
+    if (!isSafeIri(iri) || iri === IRI.QualifiedRelationship) return false;
+    return superClassesIn(this.store, iri).includes(IRI.QualifiedRelationship);
   }
 
   /** Whether an IRI is declared as a property anywhere in the store. */

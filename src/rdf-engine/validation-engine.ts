@@ -21,6 +21,21 @@
  * the metamodels' statements they read; and the references to what the model
  * does not have (`missing-references.ts`).
  *
+ * ## What the model itself says
+ *
+ * A model may hold profiles of its own in its graph (KReq 4.17, KD-36): classes
+ * under the metamodels', and shapes for them. Both are in the engine's copy of
+ * the model, and are read from it, so that they are followed as the model
+ * changes without anything given again:
+ *
+ * - the **class hierarchy** the table check goes by is the data's — the
+ *   metamodels' axioms and the model's own — read again after either changes;
+ * - the **shapes the model holds** (`model-shapes.ts`, KReq 6.8) are validated
+ *   against with the metamodels': read before a validation when a change since
+ *   the last may have changed them, and taken up when it did. They are SHACL's
+ *   to check as they are written: only the metamodels' shapes are split for
+ *   the tables, whose form says they were generated from them.
+ *
  * The Oxigraph copy is made only when the shapes have SPARQL-based
  * constraints, and only where Oxigraph is ready (its WebAssembly loaded in the
  * worker): about 0.7 KB a quad (78 MB at 100 000 triples, measured in Node). It
@@ -36,6 +51,7 @@ import { nTriples, splitForNativeLoad } from './native-load.js';
 import { SparqlRunner, predicatesNamedBy, sparqlConstraintsOf, type ShapeTargets } from './sparql-constraints.js';
 import { REFERENCE_PREDICATES, missingReferences } from '../model-manager/missing-references.js';
 import { predicatesRead, shapesReach, type ShapesReach } from './shape-reach.js';
+import { NO_MODEL_SHAPES, mayChangeModelShapes, sameModelShapes, shapeNodeKey, shapesOfModel, type ModelShapes } from './model-shapes.js';
 import type { ValidationReport, ValidationResult } from './interfaces.js';
 import { NAMESPACES } from './namespaces.js';
 import { decodeQuads, type EncodedQuad } from './term-codec.js';
@@ -54,9 +70,15 @@ const QUALIFIED_RELATIONSHIP = NAMESPACES.arch + 'QualifiedRelationship';
 export interface EngineSetup {
   /** Preferred language for labels quoted in generated SHACL findings. */
   preferredLanguage?: string;
-  /** The whole shapes graph; the engine splits off what the tables check. */
+  /**
+   * The whole shapes graph of the loaded metamodels; the engine splits off what the tables check. Not the shapes
+   * the model holds of its own: the engine reads those from the model (KReq 6.8).
+   */
   shapes: EncodedQuad[];
-  /** Every `rdfs:subClassOf` axiom. */
+  /**
+   * Every `rdfs:subClassOf` axiom of the loaded metamodels. Those the model's own graph holds need not be among
+   * them: the engine reads them from the model, as it is now (KD-36).
+   */
   hierarchy: EncodedQuad[];
   /** `rdf:type` statements about resources outside the model (in the metamodel graphs). */
   outsideTypes: EncodedQuad[];
@@ -169,10 +191,30 @@ export class ValidationEngine {
   private readonly references = new Map<string, number>();
   private readonly validator = new RdfShaclValidator();
   private preferredLanguage?: string;
+  /** The metamodels' `rdfs:subClassOf` axioms: extras of the data. */
   private hierarchy: Quad[] = [];
+  /** The metamodels' shapes, whole, and split for the tables. */
+  private setupShapes: Quad[] = [];
+  private setupSplit: TableShapes = noTableShapes([]);
+  /** The subjects of the metamodels' shapes, by key; made when a model first holds a shape of its own. */
+  private setupShapeNodes: Set<string> | undefined;
+  /** What is validated against: the metamodels' shapes the tables do not check, and the model's own. */
   private split: TableShapes = noTableShapes([]);
   private tables: TablePermissions = NO_TABLE_PERMISSIONS;
-  private closure: TypeClosure = (t) => [t];
+  /** The shapes the model holds (KReq 6.8), as last read from the data. */
+  private own: ModelShapes = NO_MODEL_SHAPES;
+  /** Whether a change since then may have changed them: they are read again before the next validation. */
+  private ownStale = false;
+  /** The class hierarchy as a closure, made from the data when first asked after it changed. */
+  private hierarchyClosure: TypeClosure | undefined;
+  /**
+   * A class and its superclasses, by the data's `rdfs:subClassOf` axioms: the metamodels', and those the model's own
+   * graph holds — a specialization declared after the metamodels were given is a kind of its parent here too (KD-36).
+   */
+  private readonly closure: TypeClosure = (type) => {
+    this.hierarchyClosure ??= closureOf(this.data.getQuads(null, DataFactory.namedNode(RDFS_SUBCLASS_OF), null, null) as unknown as Quad[]);
+    return this.hierarchyClosure(type);
+  };
   private reach: ShapesReach = { hops: 0, inverse: false, recursive: false, valuesAsFocus: false };
   private ready = false;
   /** The same data in Oxigraph, with the metamodels' statements the SPARQL-based constraints read; none without such constraints. */
@@ -230,12 +272,31 @@ export class ValidationEngine {
       else this.outsideTypes.set(q.subject.value, [q]);
     }
     this.addExtras();
-    this.closure = closureOf(this.hierarchy);
+    this.hierarchyClosure = undefined;
     this.tables = setup.tables ? TablePermissions.fromPlain(setup.tables) : NO_TABLE_PERMISSIONS;
     const formOf = new Map(setup.unqualifiedForms);
-    const closure = this.closure;
-    const shapes = decodeQuads(setup.shapes);
-    this.split = splitTableShapes(shapes, this.tables, formOf, (c) => closure(c).includes(QUALIFIED_RELATIONSHIP));
+    this.setupShapes = decodeQuads(setup.shapes);
+    this.setupShapeNodes = undefined;
+    this.setupSplit = splitTableShapes(this.setupShapes, this.tables, formOf, (c) => this.closure(c).includes(QUALIFIED_RELATIONSHIP));
+    this.sparqlContext = decodeQuads(setup.sparqlContext ?? []);
+    // Which of the model's statements are shapes of its own depends on what these shapes describe.
+    this.own = this.readOwnShapes();
+    this.ownStale = false;
+    this.compile();
+    this.rebuildSparqlData();
+    this.ready = true;
+    this.changed.all = true;
+  }
+
+  /**
+   * Put together what is validated against — the metamodels' shapes and the model's own — and what follows from
+   * it: how far the shapes reach, the SPARQL-based constraints, the predicates validation reads.
+   */
+  private compile(): void {
+    const own = this.own.quads;
+    const shapes = own.length > 0 ? [...this.setupShapes, ...own] : this.setupShapes;
+    // The model's own shapes stay SHACL's, whatever their form: nothing says the tables were what they were made from.
+    this.split = own.length > 0 ? { ...this.setupSplit, kept: [...this.setupSplit.kept, ...own] } : this.setupSplit;
     this.reach = shapesReach(this.split.kept);
     const constraints = this.options.sparql === false ? [] : sparqlConstraintsOf(shapes).constraints;
     const checks = predicatesRead(shapes);
@@ -244,7 +305,6 @@ export class ValidationEngine {
       // A class target reads the types too.
       queries: new Set([RDF_TYPE, ...constraints.flatMap(predicatesNamedBy)]),
     };
-    this.sparqlContext = decodeQuads(setup.sparqlContext ?? []);
     this.sparqlRunner = undefined;
     if (constraints.length > 0 && isOxigraphReady()) {
       this.sparqlRunner = new SparqlRunner(
@@ -253,8 +313,45 @@ export class ValidationEngine {
         (iri) => this.nameOf(iri),
       );
     }
-    this.rebuildSparqlData();
-    this.ready = true;
+  }
+
+  /**
+   * The shapes the model holds now: its own statements — not the extras' — of nodes that are its own. A node the
+   * metamodels' shapes say anything of, or a resource their documents type, is theirs: what the model says of it is
+   * no shape, so that no model switches off a rule or weakens one.
+   */
+  private readOwnShapes(): ModelShapes {
+    return shapesOfModel(
+      (s, p, o) => {
+        const quads = this.data.getQuads(s as never, p as never, o as never, null) as unknown as Quad[];
+        return this.extras.size === 0 ? quads : quads.filter((q) => this.ofModel(q));
+      },
+      (node) => {
+        if (node.termType === 'NamedNode' && this.outsideTypes.has(node.value)) return true;
+        this.setupShapeNodes ??= new Set(this.setupShapes.map((q) => shapeNodeKey(q.subject as Term)));
+        return this.setupShapeNodes.has(shapeNodeKey(node));
+      },
+    );
+  }
+
+  /** Whether the model itself holds a quad of the data: not one that is there as an extra only. */
+  private ofModel(q: Quad): boolean {
+    const k = extraKey(q);
+    return k === undefined || !this.extras.has(k) || this.alsoModel.has(k);
+  }
+
+  /**
+   * Read the model's own shapes again, a change since the last validation having touched what they may be written
+   * with, and validate against them from now on if they are not what they were — the whole model, once.
+   */
+  private refreshOwnShapes(): void {
+    this.ownStale = false;
+    const own = this.readOwnShapes();
+    if (sameModelShapes(own, this.own)) return;
+    this.own = own;
+    this.compile();
+    // The Oxigraph copy is of the data, which is as it was: made, or let go, only with the first or the last constraint.
+    if (Boolean(this.sparqlRunner) !== Boolean(this.sparqlData)) this.rebuildSparqlData();
     this.changed.all = true;
   }
 
@@ -265,7 +362,9 @@ export class ValidationEngine {
     this.alsoModel.clear();
     this.references.clear();
     this.data.addQuads(decodeQuads(quads) as never);
+    this.hierarchyClosure = undefined;
     this.addExtras();
+    this.ownStale = true;
     this.rebuildSparqlData();
     this.changed.all = true;
   }
@@ -289,6 +388,7 @@ export class ValidationEngine {
         else this.drop(q);
         this.refer(q, -1);
         this.touch(q);
+        if (!this.ownStale && mayChangeModelShapes(q, this.own)) this.ownStale = true;
       }
       for (const q of decodeQuads(added)) {
         const k = extraKey(q);
@@ -296,6 +396,7 @@ export class ValidationEngine {
         else this.put(q);
         this.refer(q, 1);
         this.touch(q);
+        if (!this.ownStale && mayChangeModelShapes(q, this.own)) this.ownStale = true;
       }
     } finally {
       if (reload) {
@@ -325,6 +426,7 @@ export class ValidationEngine {
    * alone (KD-21) — their findings replacing theirs of the last time.
    */
   validate(): PlainReport {
+    if (this.ready && this.ownStale) this.refreshOwnShapes();
     if (!this.ready || this.size === 0) {
       this.findings = { shacl: new Map(), tables: new Map(), sparql: new Map(), references: new Map() };
       this.clearChanged();
@@ -538,12 +640,14 @@ export class ValidationEngine {
    * the subject being in the model, or no longer.
    */
   private touch(q: Quad): void {
-    if (this.changed.all) return;
     const p = q.predicate.value;
     if (p === RDFS_SUBCLASS_OF) {
+      // The metamodels' or the model's own: the closure is read from the data again.
+      this.hierarchyClosure = undefined;
       this.changed.all = true;
       return;
     }
+    if (this.changed.all) return;
     let byChecks = this.checksRead(p);
     let byQueries = this.reads.queries.has(p);
     if ((!byChecks || !byQueries) && this.firstOrLast(q)) byChecks = byQueries = true;

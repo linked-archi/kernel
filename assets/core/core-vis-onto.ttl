@@ -24,13 +24,26 @@ Provides vocabulary for diagram interchange (nodes, links, bounds) and visual st
 (colors, fonts, shapes, icons). Used both at the instance level (diagram elements) and
 at the type level (default notation for model concepts via NotationSet).'''@en ;
     dcterms:issued       "2019-03-17"^^xsd:date ;
-    dcterms:modified     "2026-12-04"^^xsd:date ;
+    dcterms:modified     "2026-12-09"^^xsd:date ;
     dcterms:publisher    <https://linked.archi> ;
     dcterms:publisher    "Linked.Archi"@en ;
     dcterms:title        "Core Linked.Archi Ontology for Diagrams and Visual Notation"@en ;
-    owl:versionInfo "0.11"@en ;
+    owl:versionInfo "0.12"@en ;
     rdfs:seeAlso    <https://meta.linked.archi/core-vis-shapes#> ;
-    skos:historyNote '''0.11: Looks to share, and a concept's own. arch-vis:StyleSet is a named set of styles — a team's
+    skos:historyNote '''0.12: A notation may be based on another. arch-vis:basedOn, a Style's until now, is said of a
+VisualNotation too: the descriptor it takes what it does not say from, following it as it changes — typically a
+specialization's, based on its parent type's, which then says only what differs, such as a stereotype in its label or
+a glyph of its own. It takes every value of the other's but its concept, its notation sets and its own description:
+its default style value by value; its label expressions, after its own; and each other value — alternative styles,
+pictures, a relationship's line, decorations, label anchor and nested ends — where it says none of that kind. Drawn in
+a presentation context whose notation set has a descriptor of the other's concept, it takes them from that one, so it
+looks like its parent in every set. A notation based on another may itself be based on, as a specialization may be of
+a specialization, but none on itself. basedOn says where it is used with arch:domainIncludes and arch:rangeIncludes
+(Style, VisualNotation) in place of its rdfs:domain and rdfs:range (Style). Before, a descriptor of its own replaced
+its parent's: one that wanted only a stereotype restated its parent's shape, colours, glyph and size, and missed every
+later change to them.
+
+0.11: Looks to share, and a concept's own. arch-vis:StyleSet is a named set of styles — a team's
 or an organisation's standard looks, such as "To retire" or "Strategic" — each a Style that says it is in it
 (arch-vis:inStyleSet) and has a name (skos:prefLabel), kept in a model or in a document of its own that a model
 names with arch-vis:usesStyleSet. A named style is for every presentation context, and may look otherwise to one
@@ -490,16 +503,35 @@ arch-vis:basedOn
     a            owl:ObjectProperty,
                  owl:FunctionalProperty ;
     rdfs:label   "basedOn"@en ;
-    rdfs:comment '''The style a Style takes its values from wherever it sets none of its own, following it as it
-changes. On a diagram element's style: a StyleSet's style for every presentation context (arch-vis:inStyleSet), or
-the diagram element's concept's look for every presentation context (arch-vis:conceptStyle); drawn for a context,
+    rdfs:comment '''What a Style or a VisualNotation takes its values from wherever it says none of its own,
+following it as it changes: a style is based on a style, a notation on a notation.
+
+On a Style. On a diagram element's style: a StyleSet's style for every presentation context (arch-vis:inStyleSet),
+or the diagram element's concept's look for every presentation context (arch-vis:conceptStyle); drawn for a context,
 the look for that context of the style based on comes first — the set's style for that context based on it, the
 concept's look for that context. On a StyleSet's style for one context: the set's style for every context whose
 look it is there. The style based on is based on none, so the values come from one place. Where the style based on
 is not there — a set the model no longer uses, a copy pasted into another model — its values are written on the
-style instead, and its looks for each context on the diagram element's style for that context.'''@en ;
-    rdfs:domain  arch-vis:Style ;
-    rdfs:range   arch-vis:Style ;
+style instead, and its looks for each context on the diagram element's style for that context.
+
+On a VisualNotation (core-vis 0.12): the descriptor it takes what it does not say from — typically that of a class
+its concept is a subclass of, such as a specialization's notation based on its parent type's, which then says only
+what differs: a stereotype in its label, a glyph or a colour of its own. It takes every value of the other's but its
+concept (arch-vis:notationFor), its notation sets (arch-vis:inNotationSet) and its own description — names,
+definition, notes, sources:
+- its default style (arch-vis:defaultStyle) value by value, the values of its own default style first;
+- its label expressions (arch-vis:labelExpression) after its own: its own for the context shown, then for every
+  context, then the other's the same way;
+- each other value — its alternative styles, its pictures (core's arch:prefVisNotation, arch:altVisNotation), a
+  relationship's line style, decorations and label anchor, its nested ends — where it says none of that kind.
+Drawn in a presentation context whose notation set has a descriptor of the other's concept, it takes them from that
+one in place of the one it names, as its concept's parent is drawn there: a notation based on the standard set's
+descriptor of a type looks, in a context drawn with another set, like that type in that set. A notation based on may
+itself be based on another, as a specialization may be of a specialization — the values come from the nearest
+first — but none is based on itself, through others or not. A notation that wants a picture of its own where its look
+differs gives one: the picture it takes is the other's.'''@en ;
+    arch:domainIncludes arch-vis:Style, arch-vis:VisualNotation ;
+    arch:rangeIncludes  arch-vis:Style, arch-vis:VisualNotation ;
 .
 
 arch-vis:conceptStyle
@@ -1348,7 +1380,8 @@ arch-vis:VisualNotation
     rdfs:comment '''A structured visual notation descriptor for a single ModelConcept.
 Bundles a default Style (shape, color, icon) with the rendered composite image
 (arch:prefVisNotation). Used by palette generators and diagram editors to construct
-element renderings from primitives.'''@en ;
+element renderings from primitives. A descriptor may be based on another (arch-vis:basedOn) and say
+only what differs from it, as a specialization's descriptor does from its parent type's.'''@en ;
 .
 
 arch-vis:notationFor
@@ -1399,7 +1432,8 @@ nothing else says for. The first that applies wins, in this order:
 1. the diagram element's own, for the context shown (arch:inPresentationContext);
 2. the diagram element's own, for every context;
 3. its concept's notation's, for the context shown;
-4. its concept's notation's, for every context;
+4. its concept's notation's, for every context — and where the notation has none, that of the notation
+   it is based on (arch-vis:basedOn), for the context shown, then for every context, and so on;
 5. the context's;
 with none, the label is the concept's name for the context shown.'''@en ;
     arch:domainIncludes arch-vis:Style, arch-vis:VisualNotation, skos:Concept ;
@@ -1450,7 +1484,9 @@ arch-vis:defaultStyle
                  owl:FunctionalProperty ;
     rdfs:label   "defaultStyle"@en ;
     rdfs:comment '''Links a VisualNotation to its default Style — the construction recipe
-for rendering this concept. Contains shape type, colors, icon, and dimensions.'''@en ;
+for rendering this concept. Contains shape type, colors, icon, and dimensions. A descriptor based on
+another (arch-vis:basedOn) may have none, or one that sets only what differs: the other's default
+style gives the rest, value by value.'''@en ;
     rdfs:domain  arch-vis:VisualNotation ;
     rdfs:range   arch-vis:Style ;
 .

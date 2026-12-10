@@ -1,6 +1,6 @@
 {
   "name": "@linked.archi/kernel",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "The Linked.Archi model kernel: metamodel loading, permitted relationships, IRIs, model changes, diff and merge, SHACL validation and canonical Turtle, shared by la-gram and the Linked.Archi workspace.",
   "license": "Apache-2.0",
   "repository": {
@@ -88,6 +88,7 @@
     "./rdf-engine/interfaces.js": "./src/rdf-engine/interfaces.ts",
     "./rdf-engine/iri.js": "./src/rdf-engine/iri.ts",
     "./rdf-engine/localized-text.js": "./src/rdf-engine/localized-text.ts",
+    "./rdf-engine/model-shapes.js": "./src/rdf-engine/model-shapes.ts",
     "./rdf-engine/namespaces.js": "./src/rdf-engine/namespaces.ts",
     "./rdf-engine/observable-store.js": "./src/rdf-engine/observable-store.ts",
     "./rdf-engine/rdf-store.js": "./src/rdf-engine/rdf-store.ts",

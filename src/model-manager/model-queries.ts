@@ -139,6 +139,60 @@ export function typeClosure(store: RdfStore): TypeClosure {
   };
 }
 
+/**
+ * A class and its superclasses (`rdfs:subClassOf*`), the class first and then
+ * the nearest first, read from every graph: the metamodels' documents and the
+ * model's own. A specialization the model declares — `ex:Microservice
+ * rdfs:subClassOf am4:ApplicationComponent`, in the model's graph — has its
+ * parent in one and its parent's superclasses in the others, and a SPARQL path
+ * over either half alone ends where it would cross (KReq 4.17, KD-36).
+ *
+ * One class at a time, by pattern: for the few classes a question is about,
+ * where {@link typeClosure} reads the whole hierarchy for every type of a model.
+ * Like it, the walk goes through named classes only.
+ */
+export function superClassesIn(store: RdfStore, classIri: string): string[] {
+  const closure = [classIri];
+  const seen = new Set(closure);
+  for (let i = 0; i < closure.length; i++) {
+    for (const q of store.getQuads(nn(closure[i]), T.subClassOf, null)) {
+      if (q.object.termType !== 'NamedNode' || seen.has(q.object.value)) continue;
+      seen.add(q.object.value);
+      closure.push(q.object.value);
+    }
+  }
+  return closure;
+}
+
+/**
+ * The classes the model's own graph declares a superclass of: a model's own
+ * specializations and profiles (KD-36), in the order the store gives them.
+ */
+export function classesOfModel(store: RdfStore): string[] {
+  const classes = new Set<string>();
+  for (const q of store.getQuads(null, T.subClassOf, null, MODEL_GRAPH)) {
+    if (q.subject.termType === 'NamedNode') classes.add(q.subject.value);
+  }
+  return [...classes];
+}
+
+/**
+ * The classes the model's own graph declares, by the class each is declared a
+ * subclass of, in IRI order: what a reader of the metamodels' documents adds
+ * under a class it found there (KD-36).
+ */
+export function subclassesInModel(store: RdfStore): Map<string, string[]> {
+  const below = new Map<string, string[]>();
+  for (const q of store.getQuads(null, T.subClassOf, null, MODEL_GRAPH)) {
+    if (q.subject.termType !== 'NamedNode' || q.object.termType !== 'NamedNode') continue;
+    const list = below.get(q.object.value);
+    if (!list) below.set(q.object.value, [q.subject.value]);
+    else if (!list.includes(q.subject.value)) list.push(q.subject.value);
+  }
+  for (const list of below.values()) list.sort();
+  return below;
+}
+
 /** Classify a resource from its types. */
 export function classify(types: readonly string[], closure: TypeClosure, hasInModel: boolean): ConceptKind {
   if (types.includes(IRI.Model)) return 'model';

@@ -9,7 +9,15 @@
  * VisualNotation --arch-vis:notationFor--> element/relationship class
  * VisualNotation --arch-vis:defaultStyle--> Style
  * VisualNotation --arch:prefVisNotation--> pre-rendered composite image
+ * VisualNotation --arch-vis:basedOn--> the VisualNotation it takes what it does not say from
  * ```
+ *
+ * A descriptor based on another (core-vis 0.12) says only what differs. A set
+ * read here ({@link buildVisualNotations}) holds what each of its descriptors
+ * declares; what one is drawn with — its own values over those of the
+ * descriptors it is based on — is put together by `NotationResolver`, which
+ * knows the set a presentation context draws with ({@link notationDrawnFrom},
+ * KD-35).
  *
  * This module deliberately works on a plain n3 `Store` rather than the
  * `RdfStore` abstraction so it stays synchronous and directly unit-testable.
@@ -44,6 +52,7 @@ const T = {
   notationFor: `${ARCH_VIS}notationFor`,
   defaultStyle: `${ARCH_VIS}defaultStyle`,
   alternativeStyle: `${ARCH_VIS}alternativeStyle`,
+  basedOn: `${ARCH_VIS}basedOn`,
   shapeType: `${ARCH_VIS}shapeType`,
   fillColor: `${ARCH_VIS}fillColor`,
   lineColor: `${ARCH_VIS}lineColor`,
@@ -200,10 +209,18 @@ export interface RelationshipVisualStyle extends Pick<NotationLook, 'lineWidth' 
 
 /** Visual notation for a single concept (element or relationship class). */
 export interface VisualNotation {
+  /** The descriptor's own IRI. */
+  iri?: string;
   /** The element/relationship class this notation describes. */
   conceptIri: string;
   /** The notation set this notation belongs to. */
   notationSetIri: string;
+  /**
+   * The descriptor this one is based on (`arch-vis:basedOn`, core-vis 0.12): it takes from it what it does not say.
+   * In a set read by {@link buildVisualNotations} the values beside it are the descriptor's own; `NotationResolver`
+   * answers with those of the descriptors it is based on put in (KD-35).
+   */
+  basedOnIri?: string;
   /** URI of a pre-rendered composite image, when published. */
   prefVisNotation?: string;
   /** Element style (present for element notations). */
@@ -473,7 +490,30 @@ function readLook(store: Store, styleTerm: Term): NotationLook {
   return look as NotationLook;
 }
 
+/** An element style as a renderer takes it: what the style node declares, finished ({@link finishedStyle}). */
 function extractElementStyle(store: Store, styleTerm: Term): VisualStyle | undefined {
+  return finishedStyle(declaredElementStyle(store, styleTerm));
+}
+
+/**
+ * Declared values as a renderer takes them: with the icon's place where none
+ * is named — top right, when there is an icon — and no style at all where
+ * nothing but that place is said, which is nothing to draw.
+ */
+function finishedStyle(declared: VisualStyle | undefined): VisualStyle | undefined {
+  if (!declared) return undefined;
+  const { iconPlacement, ...rest } = declared;
+  if (Object.values(rest).every((value) => value === undefined)) return undefined;
+  // Fallback rule: iconPlacement absent but iconSymbol present → TopRight.
+  return { ...declared, iconPlacement: iconPlacement ?? (declared.iconSymbol ? 'TopRight' : undefined) };
+}
+
+/**
+ * What a style node says of an element's look, and nothing derived from it: a
+ * descriptor based on another takes the other's values wherever it says none
+ * (KD-35), so a value made up here would stand in the way of one declared there.
+ */
+function declaredElementStyle(store: Store, styleTerm: Term): VisualStyle | undefined {
   const { shapeType, customShape } = readShape(store, styleTerm);
   const fillColor = objectValue(store, styleTerm, T.fillColor) ?? undefined;
   const lineColor = objectValue(store, styleTerm, T.lineColor) ?? undefined;
@@ -487,12 +527,7 @@ function extractElementStyle(store: Store, styleTerm: Term): VisualStyle | undef
   const defaultHeight = parseNumber(objectValue(store, styleTerm, T.defaultHeight));
   const borderStyle = parseEnum<LineStyle>(objectValue(store, styleTerm, T.borderStyle), LINE_STYLES);
 
-  const declaredPlacement = parseEnum<IconPlacement>(
-    objectValue(store, styleTerm, T.iconPlacement),
-    ICON_PLACEMENTS,
-  );
-  // Fallback rule: iconPlacement absent but iconSymbol present → TopRight.
-  const iconPlacement = declaredPlacement ?? (iconSymbol ? 'TopRight' : undefined);
+  const iconPlacement = parseEnum<IconPlacement>(objectValue(store, styleTerm, T.iconPlacement), ICON_PLACEMENTS);
   const look = readLook(store, styleTerm);
 
   const hasAny =
@@ -500,6 +535,7 @@ function extractElementStyle(store: Store, styleTerm: Term): VisualStyle | undef
     fillColor !== undefined ||
     lineColor !== undefined ||
     iconSymbol !== undefined ||
+    iconPlacement !== undefined ||
     renderingMode !== undefined ||
     defaultWidth !== undefined ||
     defaultHeight !== undefined ||
@@ -547,11 +583,162 @@ function extractRelationshipStyle(store: Store, subject: Term): RelationshipVisu
 }
 
 /**
- * Build the notation set with the given IRI (or the graph default when omitted).
+ * What one descriptor says, as declared: nothing derived from it, and nothing
+ * of the descriptor it is based on. A set's descriptors and the chain a
+ * descriptor is based on are both made of these ({@link notationDrawnFrom}).
+ */
+export interface DeclaredNotation {
+  /** The descriptor's own IRI. */
+  iri: string;
+  /** The class it describes (`arch-vis:notationFor`), when it names one. */
+  conceptIri?: string;
+  /** The descriptor it is based on (`arch-vis:basedOn`). */
+  basedOnIri?: string;
+  /** Its own picture (`arch:prefVisNotation`). */
+  prefVisNotation?: string;
+  /** Its default style's declared values: no alternatives and no label expressions, which are kept apart. */
+  style?: VisualStyle;
+  /** Its other figures (`arch-vis:alternativeStyle`), in the order it gives them. */
+  alternatives: VisualStyle[];
+  /** What its label says: the descriptor's own expressions, then its default style's. */
+  labelExpressions: LabelExpression[];
+  /** Its relationship values, on the descriptor itself or in its default style. */
+  relationshipStyle?: RelationshipVisualStyle;
+}
+
+/**
+ * Read one descriptor as declared.
  *
  * Relationship properties (`lineStyle`, `sourceDecor`, `targetDecor`) are read
  * from the `VisualNotation` node itself as well as from its `defaultStyle`,
  * because published notation files put them directly on the notation.
+ */
+function readDeclared(store: Store, notationTerm: Term): DeclaredNotation {
+  const conceptIri = iriOrLiteralValue(store, notationTerm, T.notationFor) ?? undefined;
+  // A notation is based on a notation: a literal or a blank node names none.
+  const basedOnIri = store.getObjects(notationTerm, namedNode(T.basedOn), null).find((o) => o.termType === 'NamedNode')?.value;
+  const prefVisNotation = iriOrLiteralValue(store, notationTerm, T.prefVisNotation) ?? undefined;
+
+  let style: VisualStyle | undefined;
+  let relationshipStyle = extractRelationshipStyle(store, notationTerm);
+  const styleTerms = store.getObjects(notationTerm, namedNode(T.defaultStyle), null);
+  for (const styleTerm of styleTerms) {
+    style = declaredElementStyle(store, styleTerm) ?? style;
+    relationshipStyle = extractRelationshipStyle(store, styleTerm) ?? relationshipStyle;
+  }
+  // Its other figures, in the order the notation gives them.
+  const alternatives = store
+    .getObjects(notationTerm, namedNode(T.alternativeStyle), null)
+    .map((term) => extractElementStyle(store, term))
+    .filter((alternative): alternative is VisualStyle => alternative !== undefined);
+  // What its label says: the notation's own, and its default style's.
+  const labelExpressions = [...labelExpressionsOf(store, notationTerm), ...styleTerms.flatMap((term) => labelExpressionsOf(store, term))];
+
+  return {
+    iri: notationTerm.value,
+    ...(conceptIri !== undefined ? { conceptIri } : {}),
+    ...(basedOnIri !== undefined ? { basedOnIri } : {}),
+    ...(prefVisNotation !== undefined ? { prefVisNotation } : {}),
+    ...(style ? { style } : {}),
+    alternatives,
+    labelExpressions,
+    ...(relationshipStyle ? { relationshipStyle } : {}),
+  };
+}
+
+/**
+ * The descriptor named `notationIri`, as declared — whatever set it is in, or
+ * none: a descriptor may be based on one of a set that is not consulted.
+ * `undefined` when the graph says nothing of it: its document is not loaded.
+ */
+export function readDeclaredNotation(store: Store, notationIri: string): DeclaredNotation | undefined {
+  const subject = namedNode(notationIri);
+  // `getQuads`, as everything here: the palette reads two stores as one, which answers that and little else.
+  if (store.getQuads(subject, null, null, null).length === 0) return undefined;
+  return readDeclared(store, subject);
+}
+
+/**
+ * What a descriptor is drawn with: its own declared values over those of the
+ * descriptors it is based on (`arch-vis:basedOn`, core-vis 0.12; KD-35).
+ * `layers` are the descriptor itself and then what it is based on, the nearest
+ * first; one layer gives a descriptor based on nothing.
+ *
+ * - The default style, value by value: the nearest that declares a value gives
+ *   it. A shape is one value — its core shape and its own templates together.
+ *   What is derived (the icon's place where none is named) is derived from the
+ *   values put together, not from each layer's.
+ * - The label expressions after its own ({@link labelExpressionsAlong}).
+ * - Each other value where it says none of that kind: its alternative styles,
+ *   its picture, and a relationship's line style, decorations, colours, label
+ *   anchor and nested ends — the nearest layer that has any.
+ */
+export function notationDrawnFrom(layers: readonly DeclaredNotation[]): Pick<VisualNotation, 'prefVisNotation' | 'style' | 'relationshipStyle'> {
+  let style = finishedStyle(valueByValue(layers.map((layer) => layer.style)));
+  const alternatives = layers.find((layer) => layer.alternatives.length > 0)?.alternatives ?? [];
+  if (style && alternatives.length > 0) style = { ...style, alternatives };
+  const labelExpressions = labelExpressionsAlong(layers.map((layer) => layer.labelExpressions));
+  if (labelExpressions.length > 0) style = { ...(style ?? {}), labelExpressions };
+  return {
+    prefVisNotation: layers.find((layer) => layer.prefVisNotation !== undefined)?.prefVisNotation,
+    style,
+    relationshipStyle: valueByValue(layers.map((layer) => layer.relationshipStyle)),
+  };
+}
+
+/**
+ * Styles as one, the nearest first: each value from the nearest style that
+ * declares it. An element's shape is one value: a core shape named over a
+ * notation's own shape takes its templates away too.
+ */
+function valueByValue<S extends VisualStyle | RelationshipVisualStyle>(styles: ReadonlyArray<S | undefined>): S | undefined {
+  const declared = styles.filter((style): style is S => style !== undefined);
+  // One style is itself: nothing to put together, and no copy.
+  if (declared.length <= 1) return declared[0];
+  const merged: Record<string, unknown> = {};
+  for (let i = declared.length - 1; i >= 0; i--) {
+    const { shapeType, customShape, ...rest } = declared[i] as VisualStyle;
+    for (const [key, value] of Object.entries(rest)) if (value !== undefined) merged[key] = value;
+    if (shapeType !== undefined || customShape !== undefined) {
+      merged.shapeType = shapeType;
+      merged.customShape = customShape;
+    }
+  }
+  if (merged.customShape === undefined) delete merged.customShape;
+  return merged as S;
+}
+
+/**
+ * The label expressions of a descriptor and of those it is based on, the
+ * nearest first, as one list that {@link labelExpressionIn} reads as core-vis
+ * orders them: its own for the context shown, then its own for every context,
+ * then the other's the same way. So an expression for every context ends the
+ * list — it answers every context, and nothing under it is reached — and an
+ * expression for one context hides those under it for that context.
+ */
+export function labelExpressionsAlong(layers: ReadonlyArray<readonly LabelExpression[]>): LabelExpression[] {
+  let under: LabelExpression[] = [];
+  for (let i = layers.length - 1; i >= 0; i--) {
+    const own = layers[i];
+    if (own.length === 0) continue;
+    if (own.some((e) => e.context === undefined)) {
+      under = [...own];
+      continue;
+    }
+    const said = new Set(own.map((e) => e.context));
+    under = [...own, ...under.filter((e) => e.context === undefined || !said.has(e.context))];
+  }
+  return under;
+}
+
+/**
+ * Build the notation set with the given IRI (or the graph default when omitted).
+ *
+ * Each descriptor is given as it is declared ({@link readDeclared}). One based
+ * on another (`arch-vis:basedOn`) names it in `basedOnIri` and holds its own
+ * values alone: `NotationResolver` puts the other's in, since which descriptor
+ * it takes them from depends on the set a presentation context draws with
+ * (KD-35).
  *
  * Returns `null` when no notation set can be resolved or the resolved set has
  * no `VisualNotation` members.
@@ -566,37 +753,15 @@ export function buildVisualNotations(store: Store, notationSetIri?: string): Not
     const notationTerm = quad.subject;
     if (notationTerm.termType !== 'NamedNode') continue;
 
-    const conceptIri = iriOrLiteralValue(store, notationTerm, T.notationFor);
-    if (!conceptIri) continue;
+    const declared = readDeclared(store, notationTerm);
+    if (!declared.conceptIri) continue;
 
-    const prefVisNotation = iriOrLiteralValue(store, notationTerm, T.prefVisNotation) ?? undefined;
-
-    let style: VisualStyle | undefined;
-    let relationshipStyle = extractRelationshipStyle(store, notationTerm);
-
-    for (const styleTerm of store.getObjects(notationTerm, namedNode(T.defaultStyle), null)) {
-      style = extractElementStyle(store, styleTerm) ?? style;
-      relationshipStyle = extractRelationshipStyle(store, styleTerm) ?? relationshipStyle;
-    }
-    // Its other figures, in the order the notation gives them.
-    const alternatives = store
-      .getObjects(notationTerm, namedNode(T.alternativeStyle), null)
-      .map((term) => extractElementStyle(store, term))
-      .filter((alternative): alternative is VisualStyle => alternative !== undefined);
-    if (style && alternatives.length > 0) style = { ...style, alternatives };
-    // What its label says: the notation's own, and its default style's.
-    const labelExpressions = [
-      ...labelExpressionsOf(store, notationTerm),
-      ...store.getObjects(notationTerm, namedNode(T.defaultStyle), null).flatMap((term) => labelExpressionsOf(store, term)),
-    ];
-    if (labelExpressions.length > 0) style = { ...(style ?? {}), labelExpressions };
-
-    notations.set(conceptIri, {
-      conceptIri,
+    notations.set(declared.conceptIri, {
+      iri: declared.iri,
+      conceptIri: declared.conceptIri,
       notationSetIri: setIri,
-      prefVisNotation,
-      style,
-      relationshipStyle,
+      ...(declared.basedOnIri ? { basedOnIri: declared.basedOnIri } : {}),
+      ...notationDrawnFrom([declared]),
     });
   }
 

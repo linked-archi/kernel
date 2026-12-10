@@ -42,6 +42,26 @@
  * The visual notation guide in `linked-archi-meta`
  * (`doc/guide/visual-notation-guide.md`, Fallback Logic) documents the same
  * order.
+ *
+ * ## A descriptor based on another
+ *
+ * The descriptor a step finds may be based on another (`arch-vis:basedOn`,
+ * core-vis 0.12): a specialization's, on its parent type's, saying only what
+ * differs — a stereotype in its label, a glyph of its own. The answer is then
+ * what it is drawn with: its own values over those of the descriptors it is
+ * based on, the nearest first (`notationDrawnFrom` in `notation.ts`; KD-35).
+ *
+ * Which descriptors those are depends on the active set. From a descriptor
+ * based on B: where A has a descriptor of B's concept, that one stands in for
+ * B, so a specialization looks like its parent in every set — the board's grey
+ * application component, not the standard blue one. Then on from the one
+ * taken, the same way. No descriptor is walked twice: A's descriptor of a
+ * concept, based on the standard one of the same concept, is followed to the
+ * standard one, and a ring ends where it closes. A descriptor the graph says
+ * nothing of — its document is not loaded — ends the chain.
+ *
+ * The step, the set and the matched class reported stay those of the
+ * descriptor found, not of what it is based on.
  */
 
 import { DataFactory } from 'n3';
@@ -51,6 +71,9 @@ import { compareIris, superClassesNearestFirst } from './class-hierarchy.js';
 import {
   buildVisualNotations,
   CORE_NOTATION_NS,
+  notationDrawnFrom,
+  readDeclaredNotation,
+  type DeclaredNotation,
   type NotationSet,
   type RelationshipVisualStyle,
   type RenderingMode,
@@ -84,7 +107,10 @@ export type NotationSource =
 /** The answer for one class. */
 export interface ResolvedNotation {
   source: NotationSource;
-  /** The descriptor that applies. Absent for `pref-vis-notation` and `default`. */
+  /**
+   * The descriptor that applies, with the values of the descriptors it is based on (`arch-vis:basedOn`) wherever it
+   * says none (KD-35). Absent for `pref-vis-notation` and `default`.
+   */
   notation?: VisualNotation;
   /** The class the descriptor was published for: the class itself or the superclass it inherits from. */
   matchedClassIri?: string;
@@ -92,8 +118,10 @@ export interface ResolvedNotation {
   notationSetIri?: string;
   /**
    * The pre-rendered image to show. For an exact descriptor (1, 2) the
-   * descriptor's own image, else the class's; for 3 the class's own; for an
-   * inherited one (4) the descriptor's, since the class takes that look.
+   * descriptor's own image, else the class's, else the image of the descriptor
+   * it is based on: what is published for the class itself comes before what
+   * it takes. For 3 the class's own; for an inherited one (4) the descriptor's
+   * — its own or the one it takes — since the class takes that look.
    */
   prefVisNotation?: string;
 }
@@ -124,6 +152,10 @@ export interface NotationIndexEntry {
  */
 export class NotationResolver {
   private readonly cache = new Map<string, ResolvedNotation>();
+  /** What a descriptor based on another is drawn with, put together once: many classes inherit one descriptor. */
+  private readonly drawn = new Map<VisualNotation, VisualNotation>();
+  /** The descriptors read by IRI for the chains, `null` for one the graph says nothing of. */
+  private readonly declared = new Map<string, DeclaredNotation | null>();
 
   /**
    * @param graph Snapshot holding the classes, their `rdfs:subClassOf` and `arch:prefVisNotation`.
@@ -154,12 +186,12 @@ export class NotationResolver {
 
     // 1. The active set, the class itself.
     const exact = this.active?.notations.get(classIri);
-    if (exact) return exactMatch('active', exact, classIri, own);
+    if (exact) return exactMatch('active', exact, this.drawnWith(exact), classIri, own);
 
     // 2. The fallback layers, the class itself, in load order.
     for (const set of this.fallbacks) {
       const notation = set.notations.get(classIri);
-      if (notation) return exactMatch('fallback', notation, classIri, own);
+      if (notation) return exactMatch('fallback', notation, this.drawnWith(notation), classIri, own);
     }
 
     // 3. The class's own pre-rendered image.
@@ -169,15 +201,62 @@ export class NotationResolver {
     // 4. The nearest superclass with a descriptor in A or F: A first, then F in load order.
     for (const superClass of superClassesNearestFirst(classIri, this.superClassMap)) {
       const inActive = this.active?.notations.get(superClass);
-      if (inActive) return inheritedMatch('active-superclass', inActive);
+      if (inActive) return inheritedMatch('active-superclass', this.drawnWith(inActive));
       for (const set of this.fallbacks) {
         const notation = set.notations.get(superClass);
-        if (notation) return inheritedMatch('fallback-superclass', notation);
+        if (notation) return inheritedMatch('fallback-superclass', this.drawnWith(notation));
       }
     }
 
     // 5. Nothing: the renderer's built-in defaults.
     return { source: 'default' };
+  }
+
+  /**
+   * The descriptor as it is drawn: itself when it is based on nothing, else
+   * its own values over those of the descriptors it is based on (KD-35).
+   */
+  private drawnWith(notation: VisualNotation): VisualNotation {
+    if (!notation.iri || !notation.basedOnIri) return notation;
+    let drawn = this.drawn.get(notation);
+    if (!drawn) {
+      const own = this.declaredBy(notation.iri);
+      drawn = own ? { ...notation, ...notationDrawnFrom(this.chainFrom(own)) } : notation;
+      this.drawn.set(notation, drawn);
+    }
+    return drawn;
+  }
+
+  /**
+   * A descriptor and what it is based on, the nearest first (module doc): at
+   * each step the active set's descriptor of the named one's concept in its
+   * place, where there is one not walked yet; no descriptor twice.
+   */
+  private chainFrom(first: DeclaredNotation): DeclaredNotation[] {
+    const chain = [first];
+    const walked = new Set([first.iri]);
+    for (let current = first; current.basedOnIri; ) {
+      const named = this.declaredBy(current.basedOnIri);
+      // Its document is not loaded: what is known of the chain ends here.
+      if (!named) break;
+      const inActive = named.conceptIri ? this.active?.notations.get(named.conceptIri)?.iri : undefined;
+      const standIn = inActive && !walked.has(inActive) ? this.declaredBy(inActive) : undefined;
+      const next = standIn ?? named;
+      if (walked.has(next.iri)) break;
+      walked.add(next.iri);
+      chain.push(next);
+      current = next;
+    }
+    return chain;
+  }
+
+  private declaredBy(notationIri: string): DeclaredNotation | undefined {
+    let declared = this.declared.get(notationIri);
+    if (declared === undefined) {
+      declared = readDeclaredNotation(this.graph, notationIri) ?? null;
+      this.declared.set(notationIri, declared);
+    }
+    return declared ?? undefined;
   }
 }
 
@@ -246,18 +325,25 @@ export function coreNotationSetIris(graph: Store): string[] {
   return [...new Set(sets)].sort(compareIris);
 }
 
+/**
+ * @param found The descriptor as its set holds it: its own declared values.
+ * @param drawn The same as it is drawn — `found` itself unless it is based on another.
+ * @param own The class's own `arch:prefVisNotation`.
+ */
 function exactMatch(
   source: 'active' | 'fallback',
-  notation: VisualNotation,
+  found: VisualNotation,
+  drawn: VisualNotation,
   classIri: string,
   own: string | undefined,
 ): ResolvedNotation {
-  const prefVisNotation = notation.prefVisNotation ?? own;
+  // The descriptor's own image, the class's, then the one taken from what the descriptor is based on (KD-35).
+  const prefVisNotation = found.prefVisNotation ?? own ?? drawn.prefVisNotation;
   return {
     source,
-    notation,
+    notation: drawn,
     matchedClassIri: classIri,
-    notationSetIri: notation.notationSetIri,
+    notationSetIri: found.notationSetIri,
     ...(prefVisNotation ? { prefVisNotation } : {}),
   };
 }

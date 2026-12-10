@@ -128,3 +128,113 @@ it('orders authored sections independently of field order and reports conflictin
     store.dispose();
   }
 });
+
+it('reads the value a form starts a field with (sh:defaultValue), and none where shapes for a path disagree (KReq 3.4)', async () => {
+  const store = await OxigraphRdfStore.create();
+  try {
+    store.load(`
+      @prefix ex: <urn:example:> .
+      @prefix sh: <http://www.w3.org/ns/shacl#> .
+      @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+      ex:Shape sh:targetClass ex:Element ; sh:property
+        [ sh:path ex:level ; sh:in ( ex:High ex:Medium ) ; sh:defaultValue ex:Medium ],
+        [ sh:path ex:instances ; sh:datatype xsd:integer ; sh:defaultValue 2 ],
+        [ sh:path ex:note ; sh:defaultValue "None"@en ],
+        [ sh:path ex:plain ],
+        [ sh:path ex:structure ; sh:defaultValue [ ex:field "a" ] ],
+        [ sh:path ex:agreed ; sh:defaultValue "x" ],
+        [ sh:path ex:disputed ; sh:defaultValue "x" ] .
+      ex:Other sh:targetClass ex:Element ; sh:property
+        [ sh:path ex:agreed ; sh:defaultValue "x" ],
+        [ sh:path ex:disputed ; sh:defaultValue "y" ] .
+    `, { format: 'text/turtle', graph: 'urn:shapes' });
+    const field = (name: string) => propertyShapesForType(store, 'urn:example:Element').find(f => f.path === `urn:example:${name}`)!;
+    expect(field('level').defaultValue).toEqual({ kind: 'iri', value: 'urn:example:Medium' });
+    expect(field('instances').defaultValue).toEqual({ kind: 'literal', value: '2', language: '', datatype: 'http://www.w3.org/2001/XMLSchema#integer' });
+    expect(field('note').defaultValue).toMatchObject({ kind: 'literal', value: 'None', language: 'en' });
+    expect(field('plain').defaultValue).toBeUndefined();
+    expect('defaultValue' in field('plain')).toBe(false);
+    // A structure's default is no value of a statement.
+    expect(field('structure').defaultValue).toBeUndefined();
+    expect(field('structure').presentationIssues).toEqual([]);
+    expect(field('agreed').defaultValue).toMatchObject({ value: 'x' });
+    expect(field('agreed').presentationIssues).toEqual([]);
+    expect(field('disputed').defaultValue).toBeUndefined();
+    expect(field('disputed').presentationIssues).toEqual(['http://www.w3.org/ns/shacl#defaultValue']);
+  } finally {
+    store.dispose();
+  }
+});
+
+it("reads the shapes a model holds of its own when asked, with the metamodels' (KReq 6.8)", async () => {
+  const store = await OxigraphRdfStore.create();
+  try {
+    store.load(`
+      @prefix ex: <urn:example:> .
+      @prefix sh: <http://www.w3.org/ns/shacl#> .
+      @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+      ex:Component rdfs:subClassOf ex:Element .
+      ex:ComponentShape a sh:NodeShape ; sh:targetClass ex:Component ; sh:property ex:ComponentShape-name .
+      ex:ComponentShape-name sh:path ex:name ; sh:name "Name"@en ; sh:minCount 1 .
+    `, { format: 'text/turtle', graph: 'urn:shapes' });
+    // The model's own: a kind of component, its attribute and a shape for it, every node named; a group; and a
+    // second attribute by a shape the class itself is (an implicit class target).
+    store.load(`
+      @prefix ex: <urn:example:> .
+      @prefix m: <urn:model:> .
+      @prefix sh: <http://www.w3.org/ns/shacl#> .
+      @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+      @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+      @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+      m:Microservice rdfs:subClassOf ex:Component ; skos:prefLabel "Microservice"@en .
+      m:level skos:prefLabel "Resilience level"@en .
+      m:MicroserviceShape a sh:NodeShape ; sh:targetClass m:Microservice ; sh:property m:MicroserviceShape-level .
+      m:MicroserviceShape-level sh:path m:level ; sh:maxCount 1 ; sh:in m:levels-1 ; sh:defaultValue m:Medium ; sh:group m:Resilience .
+      m:levels-1 rdf:first m:High ; rdf:rest m:levels-2 .
+      m:levels-2 rdf:first m:Medium ; rdf:rest rdf:nil .
+      m:Resilience a sh:PropertyGroup ; rdfs:label "Resilience"@en ; sh:order 1 .
+      m:EdgeService rdfs:subClassOf m:Microservice ; a sh:NodeShape ; sh:property m:EdgeService-zone .
+      m:EdgeService-zone sh:path m:zone ; sh:name "Zone"@en .
+      # Of the metamodel's own shape, the model says nothing that counts.
+      ex:ComponentShape sh:deactivated true ; sh:property m:Injected .
+      m:Injected sh:path m:injected .
+      ex:ComponentShape-name sh:minCount 0 .
+    `, { format: 'text/turtle' });
+
+    // Unless asked: the metamodels' alone, as before.
+    expect(propertyShapesForType(store, 'urn:model:Microservice').map(f => f.path)).toEqual(['urn:example:name']);
+
+    const fields = propertyShapesForType(store, 'urn:model:Microservice', 'en', { model: true });
+    // The model's first: its group has an order, the metamodel's field is in no group.
+    expect(fields.map(f => f.path)).toEqual(['urn:model:level', 'urn:example:name']);
+    expect(fields.find(f => f.path === 'urn:model:level')).toMatchObject({
+      label: 'Resilience level',
+      group: 'Resilience',
+      groupIri: 'urn:model:Resilience',
+      groupOrder: 1,
+      maxCount: 1,
+      choices: [{ kind: 'iri', value: 'urn:model:High' }, { kind: 'iri', value: 'urn:model:Medium' }],
+      defaultValue: { kind: 'iri', value: 'urn:model:Medium' },
+      shapes: ['urn:model:MicroserviceShape-level'],
+      unsupported: [],
+    });
+    // The metamodel's rule as its document has it: still there, still required.
+    expect(fields.find(f => f.path === 'urn:example:name')).toMatchObject({ minCount: 1, shapes: ['urn:example:ComponentShape-name'] });
+
+    // A kind of microservice: its parent's, and its own by the shape its class is.
+    expect(propertyShapesForType(store, 'urn:model:EdgeService', 'en', { model: true }).map(f => f.path))
+      .toEqual(['urn:model:level', 'urn:example:name', 'urn:model:zone']);
+    // A component that is none: nothing of the model's.
+    expect(propertyShapesForType(store, 'urn:example:Component', 'en', { model: true }).map(f => f.path)).toEqual(['urn:example:name']);
+
+    // A model's shape read by reference is no missing one, when asked.
+    const own = [DataFactory.namedNode('urn:model:MicroserviceShape')];
+    expect(propertyShapesForNodeShapes(store, own).unsupported).toEqual(['missing-node-shape']);
+    expect(propertyShapesForNodeShapes(store, own).fields).toEqual([]);
+    const asked = propertyShapesForNodeShapes(store, own, 'en', { model: true });
+    expect(asked.unsupported).toEqual([]);
+    expect(asked.fields.map(f => f.path)).toEqual(['urn:model:level']);
+  } finally {
+    store.dispose();
+  }
+});
