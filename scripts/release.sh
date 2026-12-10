@@ -18,8 +18,10 @@
 # Waiting for the checks on GitHub, it asks GitHub's API, which answers 60 requests an hour without a token;
 # GH_TOKEN, if set, raises that.
 set -euo pipefail
-# This file, found before the directory changes: it may be started from anywhere, by a relative path.
-SELF=$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")
+# This file, by its absolute path, taken before the directory changes: it may be started from any folder, by a
+# relative path. Not by $(cd ... && pwd): with CDPATH in the environment, a cd to a relative folder looks for it in
+# CDPATH's folders first, and prints the one it enters.
+case $0 in /*) SELF=$0 ;; *) SELF=$PWD/$0 ;; esac
 cd "$(dirname "$SELF")/.."
 
 BRANCH=main

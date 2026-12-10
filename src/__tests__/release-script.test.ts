@@ -245,6 +245,24 @@ describe.skipIf(process.platform === 'win32')('scripts/release.sh', { timeout: 6
     expect(read(repo.checks)).toBe('');
   });
 
+  it('finds itself and its repository where CDPATH is set', () => {
+    const repo = repository();
+    const before = state(repo);
+    const dry = release(repo, ['0.1.9', '--dry-run']);
+    expect(dry.status).toBe(0);
+
+    // With CDPATH in the environment, a cd to a relative folder goes to the first one of that name in CDPATH's
+    // folders, and prints where it went: the repository's own scripts/, and one that is somewhere else.
+    mkdirSync(join(repo.root, 'elsewhere/scripts'), { recursive: true });
+    for (const CDPATH of ['.', join(repo.root, 'elsewhere')]) {
+      expect(release(repo, ['0.1.9', '--dry-run'], { CDPATH })).toEqual(dry);
+      const help = release(repo, ['--help'], { CDPATH });
+      expect(help.out).toContain('Usage: scripts/release.sh <version> [--dry-run] [--push]');
+      expect(help.status).toBe(0);
+    }
+    expect(state(repo)).toEqual(before);
+  });
+
   it('lists every reason not to release in a dry run, and changes nothing', () => {
     const repo = repository();
     // Not committed, and package.json alone at the version asked for.
