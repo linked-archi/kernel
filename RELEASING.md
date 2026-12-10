@@ -44,7 +44,17 @@ it and add it again. [npm trusted publishing](https://docs.npmjs.com/trusted-pub
 
 ## Each release
 
-For `0.1.7`:
+`scripts/release.sh` makes steps 1 to 3 below, on `main`. It checks the repository, the tag and that the assets are
+the site's, sets the version unless `package.json` says it already, runs `npm run typecheck` and `npm test`, commits
+and tags. With `--push` it pushes `main`, waits for the workflow's checks on it, and pushes the tag only once they
+have passed. It syncs nothing: where the assets differ it stops, and step 1 is done by hand. Steps 4 to 7 follow it.
+
+```sh
+scripts/release.sh 0.1.7 --dry-run   # what it would do, and every reason not to; changes nothing
+scripts/release.sh 0.1.7 --push
+```
+
+A command at a time, for `0.1.7`:
 
 1. **Assets as the site has them.** `npm run sync-assets -- --check --online` lists nothing as differing; else
    `npm run sync-assets`, and commit what it changed.
