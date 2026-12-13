@@ -15,9 +15,10 @@
  *
  * Into another view of the model it came from, the same concepts are placed again; into the same view, or
  * another model, new copies are made — unless the mode is forced. A copy keeps its type, name and
- * definition only; what else the original has is counted as left out, except what identifies it, which a copy
- * never has (KReq 4.21). In the same model it goes into the original's folder. The placements are read back
- * through a view manager over the copy and placed by the code *Duplicate view* uses (`placement-copy.ts`).
+ * definition only; what else the original has is counted as left out, except what identifies it and what
+ * records its edits, which a copy never has (KReq 4.21, 4.22). In the same model it goes into the original's
+ * folder. The placements are read back through a view manager over the copy and placed by the code
+ * *Duplicate view* uses (`placement-copy.ts`).
  */
 
 import { DataFactory } from 'n3';
@@ -35,6 +36,7 @@ import { AUTO_LAYOUT } from './grid.js';
 import { quadsOf, snapshotOf } from './version-history.js';
 import { superClassesIn } from './model-queries.js';
 import { IDENTIFYING_PREDICATES, IRI, T, dedupe, elementTypeAmong, nn, relationshipClassAmong, triple, tripleTerm } from './vocabulary.js';
+import { EDIT_STAMP_PREDICATES } from './provenance.js';
 import type { ElementManager, Point, RelationshipManager, ViewManager } from './interfaces.js';
 
 /** The default graph: the model. */
@@ -117,7 +119,10 @@ export interface PasteResult {
   /** The placements made — the new selection. */
   nodes: string[];
   links: string[];
-  /** Properties of the originals a copy does not keep; what identifies an original is not one of them (KReq 4.21). */
+  /**
+   * Properties of the originals a copy does not keep. What identifies an original, and what records its edits,
+   * are not among them (KReq 4.21, 4.22).
+   */
   propertiesLeftOut: number;
   notes: Array<{ iri: string; reason: PasteNoteReason }>;
 }
@@ -456,6 +461,8 @@ export function pasteFragment(deps: PasteDeps, fragment: ClipboardFragment, targ
         if (structure.has(p) || PLACING.has(p)) continue;
         // What identifies the original is no property a copy could have kept: not copied, and not counted (KReq 4.21).
         if (IDENTIFYING_PREDICATES.has(p)) continue;
+        // Nor is the record of the original's edits: the copy is made now, and stamped as it is made (KReq 4.22).
+        if (EDIT_STAMP_PREDICATES.has(p)) continue;
         if (statements.has(`${q.subject.value} ${p} ${q.object.value}`)) continue;
         if (KEPT_BY_A_COPY.has(p)) add.push(triple(to, q.predicate as NamedNode, q.object as NamedNode));
         else result.propertiesLeftOut++;

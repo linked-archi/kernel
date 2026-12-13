@@ -70,8 +70,17 @@ export const PROVENANCE_TERMS = {
 } as const;
 const P = PROVENANCE_TERMS;
 
-/** What la-gram itself writes as it stamps: a change to these alone is no edit. */
-const STAMPS = new Set([IRI.dctermsModified, IRI.dctermsCreated, P.wasGeneratedBy, P.generatedAtTime]);
+/**
+ * What is written on a concept as an edit to it is stamped ({@link EditProvenance.stamp}): a change to these alone
+ * is no edit. They record the edits of that concept: a copy of it takes none of them, and is stamped as it is
+ * made (KReq 4.22, KD-41).
+ */
+export const EDIT_STAMP_PREDICATES: ReadonlySet<string> = new Set([
+  IRI.dctermsCreated,
+  IRI.dctermsModified,
+  P.wasGeneratedBy,
+  P.generatedAtTime,
+]);
 
 /** Links from a resource to what it is part of in a folder, never to a part of its own. */
 const NOT_PART_OF = new Set([
@@ -185,7 +194,7 @@ export class EditProvenance {
     for (const q of diff.removed) if (q.predicate.value === P.wasGeneratedBy) formerActivities.add(q.object.value);
     for (const q of [...diff.added, ...diff.removed]) {
       if (q.graph.termType !== 'DefaultGraph') continue;
-      if (STAMPS.has(q.predicate.value)) continue;
+      if (EDIT_STAMP_PREDICATES.has(q.predicate.value)) continue;
       if (this.isProvenanceNode(q.subject, removed)) continue;
       const concept = this.ownerOf(q.subject, removed, resolved);
       if (concept) concepts.add(concept);

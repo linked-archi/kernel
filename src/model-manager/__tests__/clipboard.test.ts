@@ -13,6 +13,7 @@ import { OxigraphViewManager } from '../view-manager.js';
 import { applyFolderChange, moveToFolder, newFolder } from '../folders.js';
 import { snapshotOf } from '../version-history.js';
 import { IDENTIFYING_PREDICATES, IRI, T, langLiteral, nn, triple } from '../vocabulary.js';
+import { EDIT_STAMP_PREDICATES, EditProvenance } from '../provenance.js';
 import { conceptStyleChange } from '../concept-styles.js';
 import { namedStyleChange, namedStyleLookIri, newNamedStyleChange, newStyleSetChange } from '../style-sets.js';
 import {
@@ -202,6 +203,58 @@ describe('pasting (R5–R10)', () => {
     const placed = pasteFragment(deps, fresh, { modelIri: MODEL, viewIri: v2 });
     expect(placed).toMatchObject({ mode: 'references', elementsCopied: 0, propertiesLeftOut: 0 });
     expect(objects(a, IDENTIFIER)).toEqual(['APP-1']);
+  });
+
+  it('a copy has no stamp of the original, and a stamp is no property left out; the copy is stamped as it is made (KReq 4.22)', () => {
+    const text = (value: string) => DataFactory.literal(value) as unknown as NamedNode;
+    expect([...EDIT_STAMP_PREDICATES].sort()).toEqual([
+      'http://purl.org/dc/terms/created',
+      'http://purl.org/dc/terms/modified',
+      'http://www.w3.org/ns/prov#generatedAtTime',
+      'http://www.w3.org/ns/prov#wasGeneratedBy',
+    ]);
+
+    // Dates a file holds for an element, where nothing stamps: not the copy's, and not counted.
+    store.addQuads([
+      triple(nn(a), T.dctermsCreated, text('2020-05-01T08:00:00Z')),
+      triple(nn(a), T.dctermsModified, text('2021-06-01T08:00:00Z')),
+    ]);
+    const held = copyFromView(store, deps.views, source(v1), [nodeOf(v1, a)]);
+    const fromFile = pasteFragment(deps, held, { modelIri: MODEL, viewIri: v1 });
+    expect(fromFile).toMatchObject({ mode: 'copies', elementsCopied: 1, propertiesLeftOut: 0 });
+    for (const p of EDIT_STAMP_PREDICATES) expect(objects(fromFile.copied.get(a)!, p)).toEqual([]);
+    expect(objects(a, IRI.dctermsCreated)).toEqual(['2020-05-01T08:00:00Z']);
+
+    // An element made as an edit has the four; a note beside them is a property.
+    let now = new Date('2026-01-10T09:00:00Z');
+    const provenance = new EditProvenance(store, {
+      software: { iri: 'https://tool.example.com/v1', name: 'Tool', version: '1' },
+      modelIri: () => MODEL,
+      namespace: () => 'https://model.example.com/m/',
+      editor: () => undefined,
+      now: () => now,
+    });
+    store.setStamper((diff) => provenance.stamp(diff));
+    const d = deps.elements.createElement(COMPONENT, MODEL, { label: 'D' }).value;
+    store.addQuads([triple(nn(d), nn(NOTE), text('Owned by the platform team'))]);
+    deps.views.addElementToView(v1, d, box(700, 100));
+    const stampsOf = (iri: string) => [...EDIT_STAMP_PREDICATES].sort().map((p) => objects(iri, p));
+    const original = stampsOf(d);
+    expect(original.map((values) => values.length)).toEqual([1, 1, 1, 1]);
+
+    now = new Date('2026-02-20T09:00:00Z');
+    const fresh = copyFromView(store, deps.views, source(v1), [nodeOf(v1, d)]);
+    expect(fresh.quads.filter((q) => q.subject.value === d && EDIT_STAMP_PREDICATES.has(q.predicate.value))).toHaveLength(4);
+    const result = pasteFragment(deps, fresh, { modelIri: MODEL, viewIri: v1 });
+    expect(result).toMatchObject({ mode: 'copies', elementsCopied: 1, propertiesLeftOut: 1 });
+
+    // The copy's stamps are of its own making, on the later day; the original's are as they were.
+    const d2 = result.copied.get(d)!;
+    expect(objects(d2, IRI.dctermsCreated)).toEqual([expect.stringContaining('2026-02-20')]);
+    expect(objects(d2, IRI.dctermsModified)).toEqual([expect.stringContaining('2026-02-20')]);
+    expect(objects(d2, NOTE)).toEqual([]);
+    expect(stampsOf(d)).toEqual(original);
+    expect(objects(d, IRI.dctermsCreated)).toEqual([expect.stringContaining('2026-01-10')]);
   });
 
   it('a copy in the same model is filed in the original\'s folder (R7)', () => {
