@@ -12,7 +12,7 @@ import { OxigraphRelationshipManager } from '../relationship-manager.js';
 import { OxigraphViewManager } from '../view-manager.js';
 import { applyFolderChange, moveToFolder, newFolder } from '../folders.js';
 import { snapshotOf } from '../version-history.js';
-import { IRI, T, langLiteral, nn, triple } from '../vocabulary.js';
+import { IDENTIFYING_PREDICATES, IRI, T, langLiteral, nn, triple } from '../vocabulary.js';
 import { conceptStyleChange } from '../concept-styles.js';
 import { namedStyleChange, namedStyleLookIri, newNamedStyleChange, newStyleSetChange } from '../style-sets.js';
 import {
@@ -36,6 +36,7 @@ const SERVES = `${AM4}serves`;
 const ASSOCIATION = `${AM4}Association`;
 const ASSOCIATED = `${AM4}associatedWith`;
 const IDENTIFIER = NAMESPACES.dcterms + 'identifier';
+const NOTE = NAMESPACES.skos + 'note';
 const box = (x: number, y: number) => ({ x, y, width: 120, height: 55 });
 
 let store: ObservableRdfStore;
@@ -143,7 +144,8 @@ describe('pasting (R5–R10)', () => {
   it('into the same view: copies with their names and definitions only, nothing pointing at the originals (R5, R7)', () => {
     const result = pasteFragment(deps, copy, { modelIri: MODEL, viewIri: v1 });
     expect(result.mode).toBe('copies');
-    expect(result).toMatchObject({ elementsCopied: 2, relationshipsCopied: 1, elementsPlaced: 2, relationshipsPlaced: 1, propertiesLeftOut: 1 });
+    // A's identifier is the original's: not the copy's, and no property left out (KReq 4.21).
+    expect(result).toMatchObject({ elementsCopied: 2, relationshipsCopied: 1, elementsPlaced: 2, relationshipsPlaced: 1, propertiesLeftOut: 0 });
     const a2 = result.copied.get(a)!;
     const b2 = result.copied.get(b)!;
     const r12 = result.copied.get(r1)!;
@@ -160,6 +162,46 @@ describe('pasting (R5–R10)', () => {
     );
     expect(pointsAtOriginals).toEqual([]);
     expect(new Set(deps.views.getNodes(v1).filter((n) => result.nodes.includes(n.nodeIri)).map((n) => n.elementIri))).toEqual(new Set([a2, b2]));
+  });
+
+  it('a copy has nothing of what identifies the original, and that is no property left out; another property is (KReq 4.21)', () => {
+    const text = (value: string) => DataFactory.literal(value) as unknown as NamedNode;
+    const elsewhere = nn('https://catalogue.example.com/app/1');
+    // Each identifying term on the element, and one on the relationship; a note on each, which is a property.
+    store.addQuads([
+      ...[...IDENTIFYING_PREDICATES].filter((p) => p.endsWith('identifier')).map((p) => triple(nn(a), nn(p), text('APP-1'))),
+      ...[...IDENTIFYING_PREDICATES].filter((p) => p.endsWith('sameAs')).map((p) => triple(nn(a), nn(p), elsewhere)),
+      triple(nn(a), nn(NOTE), text('Owned by the platform team')),
+      triple(nn(r1), nn(IDENTIFIER), text('REL-1')),
+      triple(nn(r1), nn(NOTE), text('Since the second release')),
+    ]);
+    expect([...IDENTIFYING_PREDICATES].sort()).toEqual([
+      'http://purl.org/dc/terms/identifier',
+      'http://schema.org/identifier',
+      'http://schema.org/sameAs',
+      'http://www.w3.org/2002/07/owl#sameAs',
+      'https://schema.org/identifier',
+      'https://schema.org/sameAs',
+    ]);
+    const fresh = copyFromView(store, deps.views, source(v1), [nodeOf(v1, a), nodeOf(v1, b)]);
+    // The copy on the clipboard holds them: they are left by the paste, where a copy is made, not by the copying.
+    expect(fresh.quads.filter((q) => IDENTIFYING_PREDICATES.has(q.predicate.value))).toHaveLength(7);
+
+    const result = pasteFragment(deps, fresh, { modelIri: MODEL, viewIri: v1 });
+    expect(result).toMatchObject({ mode: 'copies', elementsCopied: 2, relationshipsCopied: 1, propertiesLeftOut: 2 });
+    const [a2, r12] = [result.copied.get(a)!, result.copied.get(r1)!];
+    for (const copy of [a2, r12]) {
+      for (const p of IDENTIFYING_PREDICATES) expect(objects(copy, p)).toEqual([]);
+      expect(objects(copy, NOTE)).toEqual([]);
+    }
+    // The originals keep theirs.
+    expect(objects(a, IDENTIFIER)).toEqual(['APP-1']);
+    expect(objects(r1, IDENTIFIER)).toEqual(['REL-1']);
+
+    // Placed again, the concept is the same one, with its identifier: nothing left out, nothing to count.
+    const placed = pasteFragment(deps, fresh, { modelIri: MODEL, viewIri: v2 });
+    expect(placed).toMatchObject({ mode: 'references', elementsCopied: 0, propertiesLeftOut: 0 });
+    expect(objects(a, IDENTIFIER)).toEqual(['APP-1']);
   });
 
   it('a copy in the same model is filed in the original\'s folder (R7)', () => {

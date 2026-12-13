@@ -97,6 +97,8 @@ export const IRI = {
   dctermsCreated: NAMESPACES.dcterms + 'created',
   dctermsModified: NAMESPACES.dcterms + 'modified',
   dctermsIsPartOf: NAMESPACES.dcterms + 'isPartOf',
+  /** The identifier a source gave a thing: an exchange file's, another tool's (KReq 4.21). */
+  dctermsIdentifier: NAMESPACES.dcterms + 'identifier',
 
   Model: ARCH + 'Model',
   Folder: ARCH + 'Folder',
@@ -209,6 +211,20 @@ export const IRI = {
 export const T = Object.fromEntries(
   Object.entries(IRI).map(([key, value]) => [key, nn(value)]),
 ) as { readonly [K in keyof typeof IRI]: NamedNode };
+
+/**
+ * What says which thing a concept is — the identifier a source gave it, the same thing named elsewhere — and so
+ * is the original's alone: a copy is another concept, and takes none of it (KReq 4.21, KD-40). schema.org's two
+ * under both of its addresses, as files write either.
+ */
+export const IDENTIFYING_PREDICATES: ReadonlySet<string> = new Set([
+  IRI.dctermsIdentifier,
+  NAMESPACES.schema + 'identifier',
+  SCHEMA + 'identifier',
+  NAMESPACES.owl + 'sameAs',
+  NAMESPACES.schema + 'sameAs',
+  SCHEMA + 'sameAs',
+]);
 
 /** The four `arch-vis` bounds predicates, in x/y/w/h order. */
 export const BOUNDS_PREDICATES = [IRI.boundsX, IRI.boundsY, IRI.boundsW, IRI.boundsH] as const;

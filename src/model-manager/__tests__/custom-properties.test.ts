@@ -92,6 +92,20 @@ describe('customPropertyIri', () => {
     // Under a `#`, joined with `-`, as every part.
     expect(customPropertyIri('https://example.org/v#node-1', 'a', 'b')).toMatch(/^https:\/\/example\.org\/v#node-1-property-[0-9a-f]{20}$/);
   });
+
+  it('takes the language of a value written in one, after what else the pair says: two languages, two pairs (KD-39)', () => {
+    const c3 = `${M}c3`;
+    // SHA-256 of `24:https://example.org/m/c3;8:property;-;6:Colour;3:Red;-;` and of the same with `2:en;` after it.
+    const plain = customPropertyIri(c3, 'Colour', 'Red');
+    const en = customPropertyIri(c3, 'Colour', 'Red', undefined, undefined, 'en');
+    expect(plain).toBe(`${c3}/property/89c29bbb38221f42b53c`);
+    expect(en).toBe(`${c3}/property/6e04cf8caae4501f1887`);
+    expect(customPropertyIri(c3, 'Colour', 'Red', undefined, undefined, 'nl')).not.toBe(en);
+    // In lower case, as a literal carries it. No language, an empty one, or no value to be in one: keyed as before.
+    expect(customPropertyIri(c3, 'Colour', 'Red', undefined, undefined, ' EN ')).toBe(en);
+    expect(customPropertyIri(c3, 'Colour', 'Red', undefined, undefined, ' ')).toBe(plain);
+    expect(customPropertyIri(c3, 'Colour', undefined, undefined, undefined, 'en')).toBe(customPropertyIri(c3, 'Colour'));
+  });
 });
 
 describe('a concept’s custom properties', () => {
@@ -144,6 +158,40 @@ describe('a concept’s custom properties', () => {
     expect(customPropertiesOf(store, `${M}c3`).map((p) => p.value)).toEqual(['Team A', 'Team B']);
   });
 
+  it('are added in the language a source wrote a value in: the same text in two languages two pairs, none twice', () => {
+    const c3 = `${M}c3`;
+    const en = addCustomProperty(store, c3, 'Colour', 'Red', 'prop-colour', 'en');
+    const nl = addCustomProperty(store, c3, 'Colour', 'Red', 'prop-colour', 'nl');
+    const plain = addCustomProperty(store, c3, 'Colour', 'Red', 'prop-colour');
+    expect(en).toBe(customPropertyIri(c3, 'Colour', 'Red', 'prop-colour', undefined, 'en'));
+    expect(nl).toBe(customPropertyIri(c3, 'Colour', 'Red', 'prop-colour', undefined, 'nl'));
+    expect(plain).toBe(customPropertyIri(c3, 'Colour', 'Red', 'prop-colour'));
+    // Read by name, by value, then by language, the value with none first.
+    expect(customPropertiesOf(store, c3)).toEqual([
+      { iri: plain, name: 'Colour', value: 'Red', propertyId: 'prop-colour' },
+      { iri: en, name: 'Colour', value: 'Red', language: 'en', propertyId: 'prop-colour' },
+      { iri: nl, name: 'Colour', value: 'Red', language: 'nl', propertyId: 'prop-colour' },
+    ]);
+    for (const language of [undefined, 'EN', 'nl']) {
+      expect(customPropertyQuads(store, c3, 'Colour', 'Red', 'prop-colour', language)).toEqual([]);
+    }
+    // A pair the plain key names that says the text in a language is not the plain pair: a new one, by a UUID.
+    store.addQuads(
+      new Parser().parse(`<${c3}> <${CUSTOM_PROPERTY}> <${customPropertyIri(c3, 'Size', 'Large')}> .
+        <${customPropertyIri(c3, 'Size', 'Large')}> <${PAIR_NAME}> "Size" ; <${PAIR_VALUE}> "Large"@en .`) as unknown as Quad[],
+    );
+    expect(addCustomProperty(store, c3, 'Size', 'Large')).toMatch(new RegExp(`^${M}c3/property/[0-9a-f-]{36}$`));
+  });
+
+  it('keep the language of a value that is edited', () => {
+    const c3 = `${M}c3`;
+    const nl = addCustomProperty(store, c3, 'Colour', 'Rood', undefined, 'nl');
+    setCustomPropertyValue(store, nl, 'Donkerrood');
+    expect(customPropertiesOf(store, c3)).toEqual([{ iri: nl, name: 'Colour', value: 'Donkerrood', language: 'nl' }]);
+    setCustomPropertyValue(store, `${M}c1-owner`, 'Team B');
+    expect(customPropertiesOf(store, `${M}c1`)[0]).toEqual({ iri: `${M}c1-owner`, name: 'Owner', value: 'Team B' });
+  });
+
   it('are renamed, every value of the name, keeping each pair’s IRI and its value as written', () => {
     renameCustomProperty(store, `${M}c1`, 'Tier', '  Level ');
     expect(customPropertiesOf(store, `${M}c1`)).toEqual([
@@ -183,7 +231,7 @@ describe('a concept’s custom properties', () => {
     store.addQuads(new Parser().parse(`<${M}c3> <${CUSTOM_PROPERTY}> <${M}c1-tier> .`) as unknown as Quad[]);
     renameCustomProperty(store, `${M}c3`, 'Tier', 'Level');
     expect(customPropertiesOf(store, `${M}c1`).find((p) => p.iri === `${M}c1-tier`)?.name).toBe('Tier');
-    const copy = customPropertyIri(`${M}c3`, 'Level', '1', 'prop-tier');
+    const copy = customPropertyIri(`${M}c3`, 'Level', '1', 'prop-tier', undefined, 'en');
     expect(customPropertiesOf(store, `${M}c3`)).toEqual([{ iri: copy, name: 'Level', value: '1', language: 'en', propertyId: 'prop-tier' }]);
     expect(store.getQuads(nn(`${M}c3`), nn(CUSTOM_PROPERTY), nn(`${M}c1-tier`))).toHaveLength(0);
     expect(store.getQuads(nn(copy), nn(NAMESPACES.rdf + 'type'), nn(`${NAMESPACES.schema}PropertyValue`))).toHaveLength(1);
@@ -394,12 +442,21 @@ describe('a custom property made a property, and back (KReq 4.12, KD-15)', () =>
     expect(customPropertiesOf(store, `${M}c3`)).toEqual([
       { iri: customPropertyIri(`${M}c3`, 'Creator', '7'), name: 'Creator', value: '7', datatype: `${XSD}integer` },
       { iri: customPropertyIri(`${M}c3`, 'Creator', 'https://example.org/people/b'), name: 'Creator', value: 'https://example.org/people/b' },
-      { iri: customPropertyIri(`${M}c3`, 'Creator', 'Team B'), name: 'Creator', value: 'Team B', language: 'en' },
+      { iri: customPropertyIri(`${M}c3`, 'Creator', 'Team B', undefined, undefined, 'en'), name: 'Creator', value: 'Team B', language: 'en' },
     ]);
     // And back, as the property takes them: as they were.
     convertCustomProperty(store, `${M}c3`, 'Creator', `${DC}creator`, { links: true });
     expect(objects(`${M}c3`, `${DC}creator`)).toEqual([`7^^${XSD}integer`, '<https://example.org/people/b>', 'Team B@en']);
     expect(customPropertiesOf(store, `${M}c3`)).toEqual([]);
+  });
+
+  it('names a pair made of a value in a language by the language too: one text in two languages, two steady pairs', () => {
+    store.addQuads(new Parser().parse(`<${M}c3> <${DC}title> "Kiosk"@en, "Kiosk"@nl .`) as unknown as Quad[]);
+    makeCustomProperty(store, `${M}c3`, `${DC}title`, 'Title');
+    expect(customPropertiesOf(store, `${M}c3`)).toEqual([
+      { iri: customPropertyIri(`${M}c3`, 'Title', 'Kiosk', undefined, undefined, 'en'), name: 'Title', value: 'Kiosk', language: 'en' },
+      { iri: customPropertyIri(`${M}c3`, 'Title', 'Kiosk', undefined, undefined, 'nl'), name: 'Title', value: 'Kiosk', language: 'nl' },
+    ]);
   });
 
   it('makes them custom properties across the model on what has them — no pair, record or diagram part — not twice', () => {

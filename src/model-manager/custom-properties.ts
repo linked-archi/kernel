@@ -1,7 +1,8 @@
 /**
  * Custom properties: a name and a value that no vocabulary declares, kept as the Linked.Archi converters keep one
  * (KReq 4.10, KD-12). The concept has a `schema:PropertyValue` through `schema:additionalProperty`, with a
- * `schema:name` and a `schema:value`, both plain text:
+ * `schema:name` and a `schema:value`, both plain text — the value in its language where its source wrote it in one
+ * (KD-39):
  *
  * ```turtle
  * m:web-shop schema:additionalProperty <…/web-shop/property/{digest}> .
@@ -13,9 +14,10 @@
  * The pair is a part of its concept and is named as the converters' `PartIri.propertyValue` names it:
  * `{concept}/property/{digest}`. The digest is DD-41's ({@link keyDigest}) of the concept, `property`, and what the
  * pair says — its `schema:propertyID`, name, value and description — each written as its length, `:`, itself and `;`,
- * and an absent one as `-;`. So a pair added for a name and a value is the resource a converter writes for them on
- * the same concept. An edited value, or a new name, keeps the pair's IRI, as a part is never renamed. A new pair whose
- * IRI an edited one already holds is named by a UUID instead.
+ * and an absent one as `-;`; then, for a value in a language, the language. So a pair added for a name and a value is
+ * the resource a converter writes for them on the same concept, and the same text in two languages is two pairs. An
+ * edited value, or a new name, keeps the pair's IRI, as a part is never renamed. A new pair whose IRI an edited one
+ * already holds is named by a UUID instead.
  *
  * A custom property can be made a property of its own — `dcterms:creator`, or `m:costCenter` — and a property's values
  * custom properties again, on one concept or across the model (KReq 4.12, KD-15): {@link customPropertyConversion},
@@ -58,19 +60,39 @@ export interface CustomProperty {
   propertyId?: string;
 }
 
+/** A language as a literal carries it — trimmed, in lower case —, or none. */
+function languageTag(language: string | undefined): string | undefined {
+  return language?.trim().toLowerCase() || undefined;
+}
+
+/** The language a value is written in, or none. */
+function languageOf(term: Term | undefined): string | undefined {
+  return term?.termType === 'Literal' ? (term as { language?: string }).language || undefined : undefined;
+}
+
 /**
  * The IRI the converters give a pair on `owner` that says these things: `{owner}/property/{digest}`
- * (`PartIri.propertyValue`).
+ * (`PartIri.propertyValue`). A value's `language` is part of what the pair says, after the rest (KD-39): the same
+ * text in two languages is two pairs. A value in none is keyed without it, as the converters key every pair.
  */
-export function customPropertyIri(owner: string, name?: string, value?: string, propertyId?: string, description?: string): string {
-  return partIri(owner, 'property', keyDigest(partKey(owner, 'property', propertyId, name, value, description)));
+export function customPropertyIri(
+  owner: string,
+  name?: string,
+  value?: string,
+  propertyId?: string,
+  description?: string,
+  language?: string,
+): string {
+  const tag = value === undefined ? undefined : languageTag(language);
+  const said = [propertyId, name, value, description, ...(tag ? [tag] : [])];
+  return partIri(owner, 'property', keyDigest(partKey(owner, 'property', ...said)));
 }
 
 function modelObjects(store: RdfStore, subject: string, predicate: string): Term[] {
   return store.getQuads(nn(subject), nn(predicate), null, MODEL_GRAPH).map((q) => q.object);
 }
 
-/** A concept's custom properties, by name and then by value. */
+/** A concept's custom properties, by name and then by value; one text in several languages by language, then by IRI. */
 export function customPropertiesOf(store: RdfStore, owner: string): CustomProperty[] {
   const found: CustomProperty[] = [];
   for (const pair of modelObjects(store, owner, CUSTOM_PROPERTY)) {
@@ -79,7 +101,7 @@ export function customPropertiesOf(store: RdfStore, owner: string): CustomProper
     const name = modelObjects(store, pair.value, PAIR_NAME)[0];
     const value = modelObjects(store, pair.value, PAIR_VALUE)[0];
     const id = modelObjects(store, pair.value, PAIR_PROPERTY_ID)[0];
-    const language = value?.termType === 'Literal' ? (value as { language?: string }).language || undefined : undefined;
+    const language = languageOf(value);
     const written = value?.termType === 'Literal' && !language ? (value as { datatype?: { value: string } }).datatype?.value : undefined;
     found.push({
       iri: pair.value,
@@ -90,14 +112,21 @@ export function customPropertiesOf(store: RdfStore, owner: string): CustomProper
       ...(id ? { propertyId: id.value } : {}),
     });
   }
-  return found.sort((a, b) => a.name.localeCompare(b.name) || a.value.localeCompare(b.value));
+  return found.sort(
+    (a, b) =>
+      a.name.localeCompare(b.name) ||
+      a.value.localeCompare(b.value) ||
+      (a.language ?? '').localeCompare(b.language ?? '') ||
+      a.iri.localeCompare(b.iri),
+  );
 }
 
 /**
  * The quads that give `owner` the custom property `name` with `value`, as plain text — and, from a source that
- * identifies its properties (an ArchiMate exchange file's `propertyDefinitionRef`), its `schema:propertyID`: none
- * when it has that pair already. A name or a value the source lacks is left out, as the converters leave it out. Its
- * IRI is the converters' ({@link customPropertyIri}), unless that names another pair now — an edited one — when it is
+ * identifies its properties (an ArchiMate exchange file's `propertyDefinitionRef`), its `schema:propertyID`; from one
+ * that writes a value in a `language` (the file's `xml:lang`), the value in it (KD-39): none when it has that pair
+ * already. A name or a value the source lacks is left out, as the converters leave it out. Its IRI is the converters'
+ * ({@link customPropertyIri}), unless that names another pair now — an edited one — when it is
  * `{owner}/property/{uuid}`.
  */
 export function customPropertyQuads(
@@ -106,42 +135,57 @@ export function customPropertyQuads(
   name: string | undefined,
   value: string | undefined,
   propertyId?: string,
+  language?: string,
 ): Quad[] {
-  let iri = customPropertyIri(owner, name, value, propertyId);
+  const tag = value === undefined ? undefined : languageTag(language);
+  let iri = customPropertyIri(owner, name, value, propertyId, undefined, tag);
   if (store.getQuads(nn(iri), null, null, MODEL_GRAPH).length > 0) {
     const says = (predicate: string, text: string | undefined) => {
       const objects = modelObjects(store, iri, predicate);
       return text === undefined ? objects.length === 0 : objects.some((o) => o.value === text);
     };
-    const same = says(PAIR_NAME, name) && says(PAIR_VALUE, value) && says(PAIR_PROPERTY_ID, propertyId);
+    // The same text in another language, or in none, is another value.
+    const valued =
+      value === undefined
+        ? says(PAIR_VALUE, value)
+        : modelObjects(store, iri, PAIR_VALUE).some((o) => o.value === value && languageOf(o) === tag);
+    const same = says(PAIR_NAME, name) && valued && says(PAIR_PROPERTY_ID, propertyId);
     const linked = modelObjects(store, owner, CUSTOM_PROPERTY).some((p) => p.value === iri);
     if (same) return linked ? [] : [triple(nn(owner), nn(CUSTOM_PROPERTY), nn(iri))];
     iri = partIri(owner, 'property', uuid());
   }
   const pair = nn(iri);
-  const text = (predicate: string, literal: string | undefined) =>
-    literal === undefined ? [] : [triple(pair, nn(predicate), DataFactory.literal(literal) as unknown as Term)];
+  const text = (predicate: string, literal: string | undefined, language?: string) =>
+    literal === undefined ? [] : [triple(pair, nn(predicate), DataFactory.literal(literal, language) as unknown as Term)];
   return [
     triple(nn(owner), nn(CUSTOM_PROPERTY), pair),
     triple(pair, T.rdfType, nn(PROPERTY_VALUE)),
     ...text(PAIR_PROPERTY_ID, propertyId),
     ...text(PAIR_NAME, name),
-    ...text(PAIR_VALUE, value),
+    ...text(PAIR_VALUE, value, tag),
   ];
 }
 
 /** Give `owner` the custom property `name` with `value` ({@link customPropertyQuads}); the pair's IRI. */
-export function addCustomProperty(store: RdfStore, owner: string, name: string | undefined, value: string | undefined, propertyId?: string): string {
-  const quads = customPropertyQuads(store, owner, name, value, propertyId);
+export function addCustomProperty(
+  store: RdfStore,
+  owner: string,
+  name: string | undefined,
+  value: string | undefined,
+  propertyId?: string,
+  language?: string,
+): string {
+  const quads = customPropertyQuads(store, owner, name, value, propertyId, language);
   store.addQuads(quads);
-  return quads[0]?.object.value ?? customPropertyIri(owner, name, value, propertyId);
+  return quads[0]?.object.value ?? customPropertyIri(owner, name, value, propertyId, undefined, language);
 }
 
-/** Replace a pair's value with `value`, as plain text; its IRI stays. */
+/** Replace a pair's value with `value`: text in the language the value was in (KD-39), else plain; its IRI stays. */
 export function setCustomPropertyValue(store: RdfStore, pairIri: string, value: string): void {
   const stale = store.getQuads(nn(pairIri), nn(PAIR_VALUE), null, MODEL_GRAPH);
+  const language = stale.map((q) => languageOf(q.object)).find((tag) => tag !== undefined);
   if (stale.length > 0) store.removeQuads(stale);
-  store.addQuads([triple(nn(pairIri), nn(PAIR_VALUE), DataFactory.literal(value) as unknown as Term)]);
+  store.addQuads([triple(nn(pairIri), nn(PAIR_VALUE), DataFactory.literal(value, language) as unknown as Term)]);
 }
 
 /** The quads a rename takes away and adds ({@link customPropertyRename}). */
@@ -419,7 +463,7 @@ function fromPropertyChange(store: RdfStore, owners: readonly string[], predicat
       const says = saysOf(value.value, language, datatype);
       if (held.has(says)) continue;
       held.add(says);
-      let iri = customPropertyIri(owner, target, value.value);
+      let iri = customPropertyIri(owner, target, value.value, undefined, undefined, language);
       if (minted.has(iri) || store.getQuads(nn(iri), null, null, MODEL_GRAPH).length > 0) iri = partIri(owner, 'property', uuid());
       minted.add(iri);
       const pair = nn(iri);
@@ -517,7 +561,7 @@ function renameChange(store: RdfStore, owners: readonly string[], name: string, 
       continue;
     }
     for (const owner of keep) {
-      let copy = customPropertyIri(owner, target, p.value, p.propertyId);
+      let copy = customPropertyIri(owner, target, p.value, p.propertyId, undefined, p.language);
       if (store.getQuads(nn(copy), null, null, MODEL_GRAPH).length > 0) copy = partIri(owner, 'property', uuid());
       change.removed.push(...links(owner, pair));
       change.added.push(triple(nn(owner), nn(CUSTOM_PROPERTY), nn(copy)));

@@ -15,7 +15,8 @@
  *
  * Into another view of the model it came from, the same concepts are placed again; into the same view, or
  * another model, new copies are made — unless the mode is forced. A copy keeps its type, name and
- * definition only; in the same model it goes into the original's folder. The placements are read back
+ * definition only; what else the original has is counted as left out, except what identifies it, which a copy
+ * never has (KReq 4.21). In the same model it goes into the original's folder. The placements are read back
  * through a view manager over the copy and placed by the code *Duplicate view* uses (`placement-copy.ts`).
  */
 
@@ -33,7 +34,7 @@ import { isFolder, membershipQuads } from './folders.js';
 import { AUTO_LAYOUT } from './grid.js';
 import { quadsOf, snapshotOf } from './version-history.js';
 import { superClassesIn } from './model-queries.js';
-import { IRI, T, dedupe, elementTypeAmong, nn, relationshipClassAmong, triple, tripleTerm } from './vocabulary.js';
+import { IDENTIFYING_PREDICATES, IRI, T, dedupe, elementTypeAmong, nn, relationshipClassAmong, triple, tripleTerm } from './vocabulary.js';
 import type { ElementManager, Point, RelationshipManager, ViewManager } from './interfaces.js';
 
 /** The default graph: the model. */
@@ -116,7 +117,7 @@ export interface PasteResult {
   /** The placements made — the new selection. */
   nodes: string[];
   links: string[];
-  /** Properties of the originals a copy does not keep. */
+  /** Properties of the originals a copy does not keep; what identifies an original is not one of them (KReq 4.21). */
   propertiesLeftOut: number;
   notes: Array<{ iri: string; reason: PasteNoteReason }>;
 }
@@ -453,6 +454,8 @@ export function pasteFragment(deps: PasteDeps, fragment: ClipboardFragment, targ
       for (const q of own(from)) {
         const p = q.predicate.value;
         if (structure.has(p) || PLACING.has(p)) continue;
+        // What identifies the original is no property a copy could have kept: not copied, and not counted (KReq 4.21).
+        if (IDENTIFYING_PREDICATES.has(p)) continue;
         if (statements.has(`${q.subject.value} ${p} ${q.object.value}`)) continue;
         if (KEPT_BY_A_COPY.has(p)) add.push(triple(to, q.predicate as NamedNode, q.object as NamedNode));
         else result.propertiesLeftOut++;
