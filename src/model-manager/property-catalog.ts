@@ -70,7 +70,7 @@ import type { PrefixMap, RdfStore } from '../rdf-engine/interfaces.js';
 import { NAMESPACES } from '../rdf-engine/namespaces.js';
 import type { TypeClosure } from './model-queries.js';
 import { modelQuads } from './model-queries.js';
-import { CUSTOM_PROPERTY, PAIR_NAME, PAIR_VALUE } from './custom-properties.js';
+import { CUSTOM_PROPERTY, PAIR_NAME, PAIR_VALUE, isCustomPropertyValuePart } from './custom-properties.js';
 import { IRI, T, conceptTypeAmong, humanize, localName, nn, sentenceCase } from './vocabulary.js';
 
 /** Where a suggestion is listed. */
@@ -251,7 +251,10 @@ interface ModelFacts {
   models: Set<string>;
   /** Provenance records — the edits, the tool and the user (`prov:Activity`, `prov:SoftwareAgent`, `prov:Person`). */
   records: Set<string>;
-  /** Custom property pairs (KD-12), each linked to by `schema:additionalProperty`. */
+  /**
+   * Custom property pairs (KD-12), each linked to by `schema:additionalProperty`, and the parts that hold a value of
+   * one (KD-43): what they say is their custom property's, not a property to offer.
+   */
   pairs: Set<string>;
   /** Each pair's concepts, the model resources left out. */
   pairOwners: Map<string, string[]>;
@@ -463,8 +466,10 @@ export class PropertyCatalog {
       for (const owner of owners) {
         if (!peers.has(owner)) continue;
         customHolders.get(name)!.add(owner);
-        for (const { object: term } of model.quads(nn(pair), nn(PAIR_VALUE), null)) {
-          const value = proposedValue(term);
+        for (const { object } of model.quads(nn(pair), nn(PAIR_VALUE), null)) {
+          // An amount in a currency is proposed by its amount (KD-43).
+          const term = isCustomPropertyValuePart(pair, object) ? [...model.quads(object as NamedNode, nn(PAIR_VALUE), null)][0]?.object : object;
+          const value = term && proposedValue(term);
           if (!value) continue;
           const key = valueKey(value);
           const byValue = customValues.get(name) ?? new Map();
@@ -569,6 +574,9 @@ export class PropertyCatalog {
     for (const q of model.quads(null, nn(CUSTOM_PROPERTY), null)) {
       if (q.object.termType !== 'NamedNode') continue;
       pairs.add(q.object.value);
+      for (const value of model.quads(q.object as NamedNode, nn(PAIR_VALUE), null)) {
+        if (isCustomPropertyValuePart(q.object.value, value.object)) pairs.add(value.object.value);
+      }
       if (!models.has(q.subject.value)) pairOwners.set(q.object.value, [...(pairOwners.get(q.object.value) ?? []), q.subject.value]);
     }
     const pairNames = new Map<string, string>();

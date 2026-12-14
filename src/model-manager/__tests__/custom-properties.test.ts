@@ -8,11 +8,17 @@ import {
   CUSTOM_PROPERTY,
   PAIR_NAME,
   PAIR_VALUE,
+  AMOUNT_CURRENCY,
+  MONETARY_AMOUNT,
   addCustomProperty,
+  addCustomPropertyValues,
   collectCustomProperty,
   customPropertiesOf,
   customPropertyIri,
+  customPropertyPairQuads,
   customPropertyQuads,
+  customPropertyValueIri,
+  customPropertyValueQuads,
   customPropertyOwners,
   customPropertyRename,
   customPropertyRenameInModel,
@@ -81,6 +87,12 @@ afterEach(() => store.dispose());
 
 const quadsOf = (subject: string) => store.getQuads(nn(subject), null, null);
 
+/** A custom property of one value, as it is read: the value once more among its values (KD-42). */
+const one = (p: { iri: string; name: string; value: string; language?: string; datatype?: string; propertyId?: string }) => {
+  const { iri, name, propertyId, ...value } = p;
+  return { iri, name, ...value, values: [value], ...(propertyId ? { propertyId } : {}) };
+};
+
 describe('customPropertyIri', () => {
   it('is the IRI the converters give a pair: the digest of the concept, `property` and what the pair says', () => {
     // From the ArchiMate converter's output for an Archi property with a property definition.
@@ -111,8 +123,8 @@ describe('customPropertyIri', () => {
 describe('a concept’s custom properties', () => {
   it('are read as written, by name then value: the name, the value, its language, the source’s identifier', () => {
     expect(customPropertiesOf(store, `${M}c1`)).toEqual([
-      { iri: `${M}c1-owner`, name: 'Owner', value: 'Team A' },
-      { iri: `${M}c1-tier`, name: 'Tier', value: '1', language: 'en', propertyId: 'prop-tier' },
+      one({ iri: `${M}c1-owner`, name: 'Owner', value: 'Team A' }),
+      one({ iri: `${M}c1-tier`, name: 'Tier', value: '1', language: 'en', propertyId: 'prop-tier' }),
     ]);
     expect(customPropertiesOf(store, `${M}c3`)).toEqual([]);
   });
@@ -120,7 +132,7 @@ describe('a concept’s custom properties', () => {
   it('are added as the converters write them, as plain text, and not twice', () => {
     const iri = addCustomProperty(store, `${M}c3`, 'Cost center', 'https://example.org/not-a-link');
     expect(iri).toBe(customPropertyIri(`${M}c3`, 'Cost center', 'https://example.org/not-a-link'));
-    expect(customPropertiesOf(store, `${M}c3`)).toEqual([{ iri, name: 'Cost center', value: 'https://example.org/not-a-link' }]);
+    expect(customPropertiesOf(store, `${M}c3`)).toEqual([one({ iri, name: 'Cost center', value: 'https://example.org/not-a-link' })]);
     const value = store.getQuads(nn(iri), nn(PAIR_VALUE), null)[0]!.object;
     expect(value.termType).toBe('Literal');
     expect((value as { datatype: { value: string } }).datatype.value).toBe(`${NAMESPACES.xsd}string`);
@@ -151,7 +163,7 @@ describe('a concept’s custom properties', () => {
   it('keep their IRI when a value is edited; a new pair the edited one’s IRI would name is named by a UUID', () => {
     const first = addCustomProperty(store, `${M}c3`, 'Owner', 'Team A');
     setCustomPropertyValue(store, first, 'Team B');
-    expect(customPropertiesOf(store, `${M}c3`)).toEqual([{ iri: first, name: 'Owner', value: 'Team B' }]);
+    expect(customPropertiesOf(store, `${M}c3`)).toEqual([one({ iri: first, name: 'Owner', value: 'Team B' })]);
     const second = addCustomProperty(store, `${M}c3`, 'Owner', 'Team A');
     expect(second).not.toBe(first);
     expect(second).toMatch(new RegExp(`^${M}c3/property/[0-9a-f-]{36}$`));
@@ -168,9 +180,9 @@ describe('a concept’s custom properties', () => {
     expect(plain).toBe(customPropertyIri(c3, 'Colour', 'Red', 'prop-colour'));
     // Read by name, by value, then by language, the value with none first.
     expect(customPropertiesOf(store, c3)).toEqual([
-      { iri: plain, name: 'Colour', value: 'Red', propertyId: 'prop-colour' },
-      { iri: en, name: 'Colour', value: 'Red', language: 'en', propertyId: 'prop-colour' },
-      { iri: nl, name: 'Colour', value: 'Red', language: 'nl', propertyId: 'prop-colour' },
+      one({ iri: plain, name: 'Colour', value: 'Red', propertyId: 'prop-colour' }),
+      one({ iri: en, name: 'Colour', value: 'Red', language: 'en', propertyId: 'prop-colour' }),
+      one({ iri: nl, name: 'Colour', value: 'Red', language: 'nl', propertyId: 'prop-colour' }),
     ]);
     for (const language of [undefined, 'EN', 'nl']) {
       expect(customPropertyQuads(store, c3, 'Colour', 'Red', 'prop-colour', language)).toEqual([]);
@@ -187,16 +199,16 @@ describe('a concept’s custom properties', () => {
     const c3 = `${M}c3`;
     const nl = addCustomProperty(store, c3, 'Colour', 'Rood', undefined, 'nl');
     setCustomPropertyValue(store, nl, 'Donkerrood');
-    expect(customPropertiesOf(store, c3)).toEqual([{ iri: nl, name: 'Colour', value: 'Donkerrood', language: 'nl' }]);
+    expect(customPropertiesOf(store, c3)).toEqual([one({ iri: nl, name: 'Colour', value: 'Donkerrood', language: 'nl' })]);
     setCustomPropertyValue(store, `${M}c1-owner`, 'Team B');
-    expect(customPropertiesOf(store, `${M}c1`)[0]).toEqual({ iri: `${M}c1-owner`, name: 'Owner', value: 'Team B' });
+    expect(customPropertiesOf(store, `${M}c1`)[0]).toEqual(one({ iri: `${M}c1-owner`, name: 'Owner', value: 'Team B' }));
   });
 
   it('are renamed, every value of the name, keeping each pair’s IRI and its value as written', () => {
     renameCustomProperty(store, `${M}c1`, 'Tier', '  Level ');
     expect(customPropertiesOf(store, `${M}c1`)).toEqual([
-      { iri: `${M}c1-tier`, name: 'Level', value: '1', language: 'en', propertyId: 'prop-tier' },
-      { iri: `${M}c1-owner`, name: 'Owner', value: 'Team A' },
+      one({ iri: `${M}c1-tier`, name: 'Level', value: '1', language: 'en', propertyId: 'prop-tier' }),
+      one({ iri: `${M}c1-owner`, name: 'Owner', value: 'Team A' }),
     ]);
     // The new name plain text, as the converters write it; the old one gone.
     const names = store.getQuads(nn(`${M}c1-tier`), nn(PAIR_NAME), null);
@@ -209,7 +221,7 @@ describe('a concept’s custom properties', () => {
     // An unnamed pair, `''`, is given a name.
     store.addQuads(new Parser().parse(`<${M}c3> <${CUSTOM_PROPERTY}> <${M}c3-x> . <${M}c3-x> <${PAIR_VALUE}> "v" .`) as unknown as Quad[]);
     renameCustomProperty(store, `${M}c3`, '', 'Named');
-    expect(customPropertiesOf(store, `${M}c3`)).toEqual([{ iri: `${M}c3-x`, name: 'Named', value: 'v' }]);
+    expect(customPropertiesOf(store, `${M}c3`)).toEqual([one({ iri: `${M}c3-x`, name: 'Named', value: 'v' })]);
   });
 
   it('are not renamed to nothing nor to their name; a value the new name has already is not had twice', () => {
@@ -221,8 +233,8 @@ describe('a concept’s custom properties', () => {
     const change = customPropertyRename(store, `${M}c2`, 'owner', 'Owner');
     renameCustomProperty(store, `${M}c2`, 'owner', 'Owner');
     expect(customPropertiesOf(store, `${M}c2`)).toEqual([
-      { iri: `${M}c2-owner`, name: 'Owner', value: 'Team A' },
-      { iri: other, name: 'Owner', value: 'Team C' },
+      one({ iri: `${M}c2-owner`, name: 'Owner', value: 'Team A' }),
+      one({ iri: other, name: 'Owner', value: 'Team C' }),
     ]);
     expect(change.removed.filter((q) => q.predicate.value === PAIR_VALUE).map((q) => q.object.value)).toEqual(['Team A']);
   });
@@ -232,7 +244,7 @@ describe('a concept’s custom properties', () => {
     renameCustomProperty(store, `${M}c3`, 'Tier', 'Level');
     expect(customPropertiesOf(store, `${M}c1`).find((p) => p.iri === `${M}c1-tier`)?.name).toBe('Tier');
     const copy = customPropertyIri(`${M}c3`, 'Level', '1', 'prop-tier', undefined, 'en');
-    expect(customPropertiesOf(store, `${M}c3`)).toEqual([{ iri: copy, name: 'Level', value: '1', language: 'en', propertyId: 'prop-tier' }]);
+    expect(customPropertiesOf(store, `${M}c3`)).toEqual([one({ iri: copy, name: 'Level', value: '1', language: 'en', propertyId: 'prop-tier' })]);
     expect(store.getQuads(nn(`${M}c3`), nn(CUSTOM_PROPERTY), nn(`${M}c1-tier`))).toHaveLength(0);
     expect(store.getQuads(nn(copy), nn(NAMESPACES.rdf + 'type'), nn(`${NAMESPACES.schema}PropertyValue`))).toHaveLength(1);
   });
@@ -246,10 +258,10 @@ describe('a concept’s custom properties', () => {
     renameCustomPropertyInModel(store, 'Owner', ' Steward ');
     expect(customPropertyOwners(store, 'Owner')).toEqual([]);
     expect(customPropertyOwners(store, 'Steward')).toEqual([`${M}a1`, `${M}c1`, `${M}c2`, `${M}c3`]);
-    expect(customPropertiesOf(store, `${M}c1`)[0]).toEqual({ iri: `${M}c1-owner`, name: 'Steward', value: 'Team A' });
-    expect(customPropertiesOf(store, `${M}c3`)).toEqual([{ iri: `${M}c1-owner`, name: 'Steward', value: 'Team A' }]);
-    expect(customPropertiesOf(store, `${M}a1`)).toEqual([{ iri: `${M}a1-owner`, name: 'Steward', value: 'Team Z' }]);
-    expect(customPropertiesOf(store, `${M}c2`)).toEqual([{ iri: kept, name: 'Steward', value: 'Team A' }]);
+    expect(customPropertiesOf(store, `${M}c1`)[0]).toEqual(one({ iri: `${M}c1-owner`, name: 'Steward', value: 'Team A' }));
+    expect(customPropertiesOf(store, `${M}c3`)).toEqual([one({ iri: `${M}c1-owner`, name: 'Steward', value: 'Team A' })]);
+    expect(customPropertiesOf(store, `${M}a1`)).toEqual([one({ iri: `${M}a1-owner`, name: 'Steward', value: 'Team Z' })]);
+    expect(customPropertiesOf(store, `${M}c2`)).toEqual([one({ iri: kept, name: 'Steward', value: 'Team A' })]);
     expect(quadsOf(`${M}c2-owner`)).toHaveLength(0);
     // The model's own, of another name, untouched.
     expect(customPropertiesOf(store, `${M}model`)[0]?.name).toBe('Release');
@@ -259,7 +271,7 @@ describe('a concept’s custom properties', () => {
     store.addQuads(new Parser().parse(`<${M}c9> <${NAMESPACES.prov}wasDerivedFrom> <${M}c2-owner> .`) as unknown as Quad[]);
     renameCustomPropertyInModel(store, 'Owner', 'Steward');
     expect(customPropertiesOf(store, `${M}c2`)).toEqual([
-      { iri: customPropertyIri(`${M}c2`, 'Steward', 'Team A'), name: 'Steward', value: 'Team A' },
+      one({ iri: customPropertyIri(`${M}c2`, 'Steward', 'Team A'), name: 'Steward', value: 'Team A' }),
     ]);
     expect(store.getQuads(nn(`${M}c2-owner`), nn(PAIR_NAME), null).map((q) => q.object.value)).toEqual(['Owner']);
   });
@@ -440,9 +452,9 @@ describe('a custom property made a property, and back (KReq 4.12, KD-15)', () =>
     makeCustomProperty(store, `${M}c3`, `${DC}creator`, ' Creator ');
     expect(objects(`${M}c3`, `${DC}creator`)).toEqual([]);
     expect(customPropertiesOf(store, `${M}c3`)).toEqual([
-      { iri: customPropertyIri(`${M}c3`, 'Creator', '7'), name: 'Creator', value: '7', datatype: `${XSD}integer` },
-      { iri: customPropertyIri(`${M}c3`, 'Creator', 'https://example.org/people/b'), name: 'Creator', value: 'https://example.org/people/b' },
-      { iri: customPropertyIri(`${M}c3`, 'Creator', 'Team B', undefined, undefined, 'en'), name: 'Creator', value: 'Team B', language: 'en' },
+      one({ iri: customPropertyIri(`${M}c3`, 'Creator', '7'), name: 'Creator', value: '7', datatype: `${XSD}integer` }),
+      one({ iri: customPropertyIri(`${M}c3`, 'Creator', 'https://example.org/people/b'), name: 'Creator', value: 'https://example.org/people/b' }),
+      one({ iri: customPropertyIri(`${M}c3`, 'Creator', 'Team B', undefined, undefined, 'en'), name: 'Creator', value: 'Team B', language: 'en' }),
     ]);
     // And back, as the property takes them: as they were.
     convertCustomProperty(store, `${M}c3`, 'Creator', `${DC}creator`, { links: true });
@@ -454,8 +466,8 @@ describe('a custom property made a property, and back (KReq 4.12, KD-15)', () =>
     store.addQuads(new Parser().parse(`<${M}c3> <${DC}title> "Kiosk"@en, "Kiosk"@nl .`) as unknown as Quad[]);
     makeCustomProperty(store, `${M}c3`, `${DC}title`, 'Title');
     expect(customPropertiesOf(store, `${M}c3`)).toEqual([
-      { iri: customPropertyIri(`${M}c3`, 'Title', 'Kiosk', undefined, undefined, 'en'), name: 'Title', value: 'Kiosk', language: 'en' },
-      { iri: customPropertyIri(`${M}c3`, 'Title', 'Kiosk', undefined, undefined, 'nl'), name: 'Title', value: 'Kiosk', language: 'nl' },
+      one({ iri: customPropertyIri(`${M}c3`, 'Title', 'Kiosk', undefined, undefined, 'en'), name: 'Title', value: 'Kiosk', language: 'en' }),
+      one({ iri: customPropertyIri(`${M}c3`, 'Title', 'Kiosk', undefined, undefined, 'nl'), name: 'Title', value: 'Kiosk', language: 'nl' }),
     ]);
   });
 
@@ -527,3 +539,188 @@ describe('a custom property made a property, and back (KReq 4.12, KD-15)', () =>
     expect(catalog.resolveProperty('  ')).toBeUndefined();
   });
 });
+
+describe('a custom property of several values (KD-42)', () => {
+  const c3 = `${M}c3`;
+  const valuesOf = (pair: string) =>
+    store.getQuads(nn(pair), nn(PAIR_VALUE), null).map((q) => `${q.object.value}@${(q.object as { language?: string }).language ?? ''}`).sort();
+
+  it('is one pair with each value, named by one of them; a value is not had twice', () => {
+    const pair = addCustomProperty(store, c3, 'Colour', 'Rot', 'prop-colour', 'de');
+    addCustomPropertyValues(store, pair, [{ value: 'Red', language: 'EN' }, { value: 'Rood', language: 'nl' }, { value: 'Crimson' }]);
+    // The pair keeps the IRI its first value named.
+    expect(pair).toBe(customPropertyIri(c3, 'Colour', 'Rot', 'prop-colour', undefined, 'de'));
+    expect(valuesOf(pair)).toEqual(['Crimson@', 'Red@en', 'Rood@nl', 'Rot@de']);
+    // Read once, with each value: the one in no language first, then by language.
+    expect(customPropertiesOf(store, c3)).toEqual([
+      {
+        iri: pair,
+        name: 'Colour',
+        value: 'Crimson',
+        values: [{ value: 'Crimson' }, { value: 'Rot', language: 'de' }, { value: 'Red', language: 'en' }, { value: 'Rood', language: 'nl' }],
+        propertyId: 'prop-colour',
+      },
+    ]);
+    // Said again, in any case of the language, nothing is added; the same text in another language is.
+    expect(customPropertyValueQuads(store, pair, [{ value: 'Red', language: 'en' }, { value: 'Crimson' }, { value: 'Rot', language: 'DE' }])).toEqual([]);
+    expect(customPropertyValueQuads(store, pair, [{ value: 'Red', language: 'fr' }, { value: 'Red', language: 'fr' }])).toHaveLength(1);
+    // The pair as its source says it, asked for again: it is there.
+    expect(customPropertyQuads(store, c3, 'Colour', 'Rot', 'prop-colour', 'de')).toEqual([]);
+  });
+
+  it('has one value edited, the one named or else its first, and keeps the others and its language', () => {
+    const pair = addCustomProperty(store, c3, 'Colour', 'Rot', undefined, 'de');
+    addCustomPropertyValues(store, pair, [{ value: 'Red', language: 'en' }, { value: 'Rood', language: 'nl' }]);
+    setCustomPropertyValue(store, pair, 'Dark red', { value: 'Red', language: 'en' });
+    expect(valuesOf(pair)).toEqual(['Dark red@en', 'Rood@nl', 'Rot@de']);
+    // Without one named: the first, as it is read.
+    expect(customPropertiesOf(store, c3)[0].value).toBe('Rot');
+    setCustomPropertyValue(store, pair, 'Dunkelrot');
+    expect(valuesOf(pair)).toEqual(['Dark red@en', 'Dunkelrot@de', 'Rood@nl']);
+    // One it does not have is added, as text; a pair with no value is given one.
+    setCustomPropertyValue(store, pair, 'Scarlet', { value: 'Rouge', language: 'fr' });
+    expect(valuesOf(pair)).toEqual(['Dark red@en', 'Dunkelrot@de', 'Rood@nl', 'Scarlet@']);
+    const bare = addCustomProperty(store, c3, 'Note', undefined);
+    setCustomPropertyValue(store, bare, 'First');
+    expect(valuesOf(bare)).toEqual(['First@']);
+  });
+
+  it('is renamed with each of its values, and is another pair than one with fewer', () => {
+    const both = addCustomProperty(store, c3, 'Colour', 'Rot', undefined, 'de');
+    addCustomPropertyValues(store, both, [{ value: 'Red', language: 'en' }]);
+    const alone = addCustomProperty(store, c3, 'Shade', 'Rot', undefined, 'de');
+    renameCustomProperty(store, c3, 'Colour', 'Shade');
+    // Two pairs by the name: one says more than the other, so neither is dropped.
+    expect(customPropertiesOf(store, c3).map((p) => [p.iri, p.name, p.values.length])).toEqual([
+      [alone, 'Shade', 1],
+      [both, 'Shade', 2],
+    ].sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
+    // One that says the same values under the new name is had once.
+    const twin = addCustomProperty(store, c3, 'Hue', 'Rot', undefined, 'de');
+    addCustomPropertyValues(store, twin, [{ value: 'Red', language: 'en' }]);
+    renameCustomProperty(store, c3, 'Hue', 'Shade');
+    expect(quadsOf(twin)).toHaveLength(0);
+    expect(customPropertiesOf(store, c3).map((p) => p.iri).sort()).toEqual([alone, both].sort());
+  });
+
+  it('is made a property whole: each value a statement — or, with a value the property does not take, left as it is', () => {
+    const objects = (subject: string, predicate: string) => store.getQuads(nn(subject), nn(predicate), null).map((q) => q.object.value).sort();
+    const sizes = addCustomProperty(store, c3, 'Size', '300');
+    addCustomPropertyValues(store, sizes, [{ value: '450' }]);
+    const costs = addCustomProperty(store, c3, 'Cost', '300');
+    addCustomPropertyValues(store, costs, [{ value: 'about 400' }]);
+    const decimal = { datatype: `${NAMESPACES.xsd}decimal` };
+    expect(convertCustomProperty(store, c3, 'Size', `${EX}size`, decimal)).toEqual([]);
+    expect(objects(c3, `${EX}size`)).toEqual(['300', '450']);
+    expect(quadsOf(sizes)).toHaveLength(0);
+    // One of its values is no number: the pair stays with both, and the one not taken is said.
+    expect(convertCustomProperty(store, c3, 'Cost', `${EX}cost`, decimal)).toEqual([{ owner: c3, pair: costs, value: 'about 400' }]);
+    expect(objects(c3, `${EX}cost`)).toEqual([]);
+    expect(customPropertiesOf(store, c3).map((p) => [p.name, p.values.map((v) => v.value)])).toEqual([['Cost', ['300', 'about 400']]]);
+  });
+
+  it('holds a value a property is made a custom property of, whichever of its values it is', () => {
+    const pair = addCustomProperty(store, c3, 'Creator', 'Team A');
+    addCustomPropertyValues(store, pair, [{ value: 'Team B' }]);
+    store.addQuads(new Parser().parse(`<${c3}> <${NAMESPACES.dcterms}creator> "Team B", "Team C" .`) as unknown as Quad[]);
+    makeCustomProperty(store, c3, `${NAMESPACES.dcterms}creator`, 'Creator');
+    // Team B is a value of the pair already: only Team C is a new pair.
+    expect(customPropertiesOf(store, c3).map((p) => p.values.map((v) => v.value))).toEqual([['Team A', 'Team B'], ['Team C']]);
+  });
+
+  it('is offered by the catalog with each of its values', () => {
+    const pair = addCustomProperty(store, c3, 'Owner', 'Team A');
+    addCustomPropertyValues(store, pair, [{ value: 'Team Q' }]);
+    const owner = catalog.suggest(`${M}c2`).find((s) => s.customName === 'Owner');
+    expect(owner?.values?.map((v) => [v.value, v.count])).toEqual([['Team A', 3], ['Team Q', 1]]);
+  });
+});
+
+describe('a custom property’s value that is an amount in a currency (KD-43)', () => {
+  const c3 = `${M}c3`;
+  const add = (name: string, amount: string, currency: string) => addCustomProperty(store, c3, name, amount, undefined, undefined, currency);
+  const said = (subject: string) => quadsOf(subject).map((q) => `${q.predicate.value.replace(NAMESPACES.schema, 'schema:').replace(NAMESPACES.rdf, 'rdf:')} ${q.object.value}`).sort();
+
+  it('is a part of its pair: a schema:MonetaryAmount with the amount and the currency, named by what it says', () => {
+    const pair = add('Budget', '450.50', 'EUR');
+    // The pair is named as one that says the amount as text; its part by the pair, the amount and the currency.
+    expect(pair).toBe(`${c3}/property/4c8e89d7f6467583e51e`);
+    const part = `${pair}/value/855edcdc1fb9312c297b`;
+    expect(customPropertyValueIri(pair, '450.50', 'EUR')).toBe(part);
+    expect(said(pair)).toEqual([`rdf:type ${NAMESPACES.schema}PropertyValue`, 'schema:name Budget', `schema:value ${part}`]);
+    expect(said(part)).toEqual([`rdf:type ${MONETARY_AMOUNT}`, 'schema:currency EUR', 'schema:value 450.50']);
+    expect(AMOUNT_CURRENCY).toBe(`${NAMESPACES.schema}currency`);
+    expect(customPropertiesOf(store, c3)).toEqual([
+      { iri: pair, name: 'Budget', value: '450.50', currency: 'EUR', values: [{ value: '450.50', currency: 'EUR' }] },
+    ]);
+    // Not twice; the same amount in another currency, or in none, is another pair.
+    expect(customPropertyQuads(store, c3, 'Budget', '450.50', undefined, undefined, 'EUR')).toEqual([]);
+    const yen = add('Budget', '450.50', 'JPY');
+    const plain = addCustomProperty(store, c3, 'Budget', '450.50');
+    expect(new Set([pair, yen, plain]).size).toBe(3);
+    expect(customPropertiesOf(store, c3).map((p) => p.currency)).toEqual([undefined, 'EUR', 'JPY']);
+  });
+
+  it('is one of several values of a pair, each amount a part', () => {
+    const pair = add('Budget', '100', 'EUR');
+    addCustomPropertyValues(store, pair, [{ value: '120', currency: 'CHF' }, { value: '100', currency: 'EUR' }, { value: 'to be agreed' }]);
+    expect(customPropertiesOf(store, c3)[0].values).toEqual([
+      { value: '100', currency: 'EUR' },
+      { value: '120', currency: 'CHF' },
+      { value: 'to be agreed' },
+    ]);
+    expect(customPropertyPairQuads(store, pair)).toHaveLength(2 + 3 + 2 * 3);
+  });
+
+  it('goes with its pair, and its pair with its concept; a link a pair has as a value stays', () => {
+    const pair = add('Budget', '450.50', 'EUR');
+    const part = customPropertyValueIri(pair, '450.50', 'EUR');
+    // A value that is a link to something of its own, as a file can say it.
+    const linked = addCustomProperty(store, c3, 'Supplier', undefined);
+    store.addQuads(new Parser().parse(`<${linked}> <${PAIR_VALUE}> <${M}c2> .`) as unknown as Quad[]);
+    const withConcept = collectElementQuads(store, c3).map((q) => q.subject.value);
+    expect(withConcept).toContain(pair);
+    expect(withConcept).toContain(part);
+    expect(withConcept).not.toContain(`${M}c2`);
+    // Removed by itself: the link, the pair and its part, exactly the quads collected.
+    const collected = collectCustomProperty(store, c3, pair);
+    expect(collected).toHaveLength(1 + 3 + 3);
+    removeCustomProperty(store, c3, pair);
+    expect(quadsOf(pair)).toHaveLength(0);
+    expect(quadsOf(part)).toHaveLength(0);
+    expect(store.getQuads(null, null, nn(part))).toHaveLength(0);
+    removeCustomProperty(store, c3, linked);
+    expect(quadsOf(`${M}c2`).length).toBeGreaterThan(0);
+  });
+
+  it('has its amount edited where it is: the currency and the part stay', () => {
+    const pair = add('Budget', '450.50', 'EUR');
+    const part = customPropertyValueIri(pair, '450.50', 'EUR');
+    setCustomPropertyValue(store, pair, '500');
+    expect(said(pair)).toContain(`schema:value ${part}`);
+    expect(said(part)).toEqual([`rdf:type ${MONETARY_AMOUNT}`, 'schema:currency EUR', 'schema:value 500']);
+    expect(customPropertiesOf(store, c3)[0]).toMatchObject({ iri: pair, value: '500', currency: 'EUR' });
+  });
+
+  it('stays a custom property when its name is made a property, and is its copy’s own when a shared pair is renamed', () => {
+    const pair = add('Budget', '450.50', 'EUR');
+    expect(convertCustomProperty(store, c3, 'Budget', `${EX}budget`, { datatype: `${NAMESPACES.xsd}decimal` })).toEqual([{ owner: c3, pair, value: '450.50' }]);
+    expect(store.getQuads(nn(c3), nn(`${EX}budget`), null)).toHaveLength(0);
+    // Something else links to the pair: a rename gives the concept a copy, with a part of its own.
+    store.addQuads(new Parser().parse(`<${M}c9> <${NAMESPACES.prov}wasDerivedFrom> <${pair}> .`) as unknown as Quad[]);
+    renameCustomProperty(store, c3, 'Budget', 'Funds');
+    const [copy] = customPropertiesOf(store, c3);
+    expect(copy).toMatchObject({ name: 'Funds', value: '450.50', currency: 'EUR' });
+    expect(copy.iri).not.toBe(pair);
+    expect(quadsOf(customPropertyValueIri(copy.iri, '450.50', 'EUR'))).toHaveLength(3);
+    expect(quadsOf(customPropertyValueIri(pair, '450.50', 'EUR'))).toHaveLength(3);
+  });
+
+  it('is offered by the catalog by its amount, and what its part says is no property to offer', () => {
+    add('Owner', '450.50', 'EUR');
+    const suggestions = catalog.suggest(`${M}c2`);
+    expect(suggestions.find((s) => s.customName === 'Owner')?.values?.map((v) => v.value).sort()).toEqual(['450.50', 'Team A']);
+    expect(suggestions.some((s) => s.iri === AMOUNT_CURRENCY || s.iri === PAIR_VALUE)).toBe(false);
+  });
+});
+

@@ -34,7 +34,7 @@ import type { NamedNode, Quad, Term } from '@rdfjs/types';
 import type { RdfStore } from '../rdf-engine/interfaces.js';
 import { NAMESPACES } from '../rdf-engine/namespaces.js';
 import { conceptStyleQuads } from './concept-styles.js';
-import { CUSTOM_PROPERTY } from './custom-properties.js';
+import { CUSTOM_PROPERTY, PAIR_VALUE, isCustomPropertyValuePart } from './custom-properties.js';
 import { IRI, T, dedupe, nn, relationshipClassAmong } from './vocabulary.js';
 
 const RDFS_RANGE = nn(NAMESPACES.rdfs + 'range');
@@ -148,10 +148,13 @@ function ownedQuads(store: RdfStore, subject: Term): Quad[] {
   for (const name of store.getQuads(subject as NamedNode, T.skosxlAltLabel)) {
     if (name.object.termType !== 'Literal' && alone(T.skosxlAltLabel, name.object)) quads.push(...store.getQuads(name.object as NamedNode, null, null));
   }
-  // Its custom properties (KD-12): a pair nothing else points at.
+  // Its custom properties (KD-12): a pair nothing else points at, with each part that holds a value of it (KD-43).
   for (const pair of store.getQuads(subject as NamedNode, nn(CUSTOM_PROPERTY))) {
     if (pair.object.termType !== 'NamedNode' || store.getQuads(null, null, pair.object as NamedNode).length > 1) continue;
     quads.push(...store.getQuads(pair.object as NamedNode, null, null));
+    for (const value of store.getQuads(pair.object as NamedNode, nn(PAIR_VALUE))) {
+      if (isCustomPropertyValuePart(pair.object.value, value.object)) quads.push(...store.getQuads(value.object as NamedNode, null, null));
+    }
   }
   // Its pictures (core 0.5.0): an ImageObject nothing else points at — not a published image's own IRI.
   for (const predicate of [T.prefVisNotation, T.altVisNotation]) {
