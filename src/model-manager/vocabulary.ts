@@ -113,6 +113,9 @@ export const IRI = {
   inView: ARCH + 'inView',
   modelConformsToMetamodel: ARCH + 'modelConformsToMetamodel',
   viewConformsToViewpoint: ARCH + 'viewConformsToViewpoint',
+  /** A specification of a kind of view, and a concept one names — a class of elements or of relationships. */
+  Viewpoint: ARCH + 'Viewpoint',
+  includesConcept: ARCH + 'includesConcept',
   source: ARCH + 'source',
   target: ARCH + 'target',
   unqualifiedForm: ARCH + 'unqualifiedForm',
@@ -205,6 +208,9 @@ export const IRI = {
   legacyContains: ARCH + 'contains',
   legacyConformsToMetamodel: ARCH + 'conformsToMetamodel',
   legacyViewpoint: ARCH + 'viewpoint',
+  /** What a viewpoint named its concepts with before `arch:includesConcept`: read, never written. */
+  legacyPermitsElement: ARCH + 'permitsElement',
+  legacyPermitsRelationship: ARCH + 'permitsRelationship',
 } as const;
 
 /** The same, as NamedNodes, for writing. */

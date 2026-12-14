@@ -403,11 +403,11 @@ export interface PaletteGenerator {
 // Viewpoint Manager
 // ---------------------------------------------------------------------------
 
-/** Information about a viewpoint defined in the metamodel. */
+/** Information about a viewpoint: one a metamodel defines, or one the model keeps itself (KReq 4.25). */
 export interface ViewpointInfo {
   /** IRI of the viewpoint. */
   iri: string;
-  /** Display label. */
+  /** Its name in the language asked for, as any concept's is chosen; made from its IRI where it has none. */
   label: string;
   /** Permitted element type IRIs. */
   permittedElements: string[];
@@ -417,6 +417,7 @@ export interface ViewpointInfo {
 
 /** Manages viewpoint definitions and type filtering. */
 export interface ViewpointManager {
-  getViewpoints(): ViewpointInfo[];
+  /** Every viewpoint, the model's own before the metamodels'. @param preferredLanguage of its name; English unless given. */
+  getViewpoints(preferredLanguage?: string): ViewpointInfo[];
   getPermittedTypes(viewpointIri: string): { elements: string[]; relationships: string[] };
 }

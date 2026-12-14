@@ -39,8 +39,11 @@ const MODEL_GRAPH = DataFactory.defaultGraph() as unknown as NamedNode;
 /** `rdfs:subClassOf*` closure of a type, the type included. */
 export type TypeClosure = (typeIri: string) => string[];
 
-/** Kinds of model resource the explorer distinguishes. */
-export type ConceptKind = 'model' | 'view' | 'element' | 'relationship' | 'geometry' | 'unclassified';
+/**
+ * Kinds of model resource the explorer distinguishes. A `viewpoint` is one the model keeps itself (KReq 4.25): no
+ * concept of the model, so not listed with its elements, not a member of it and not placed on a diagram.
+ */
+export type ConceptKind = 'model' | 'view' | 'element' | 'relationship' | 'geometry' | 'viewpoint' | 'unclassified';
 
 /** One element or unclassified concept. */
 export interface ConceptSummary {
@@ -203,6 +206,9 @@ export function classify(types: readonly string[], closure: TypeClosure, hasInMo
   // Folders are presentation (DD-15): navigation structure, not model content.
   if (types.includes(NAMESPACES.arch + 'Folder')) return 'geometry';
   if (all.has(IRI.Element)) return 'element';
+  // A viewpoint the model keeps itself, as a file's own definition is once imported: `arch:Viewpoint` is under no
+  // class of concepts, and `arch:inModel` is a concept's (KReq 4.25, KD-44). An element stays one, whatever else it is.
+  if (all.has(IRI.Viewpoint)) return 'viewpoint';
   if (types.every((t) => NON_MODEL_NAMESPACES.some((ns) => t.startsWith(ns)))) return 'geometry';
   // A type no loaded metamodel classifies. Shown, not hidden: a model opened
   // before its metamodel is loaded must not look empty. `hasInModel` is kept in

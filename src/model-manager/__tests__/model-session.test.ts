@@ -8,7 +8,7 @@ import { OxigraphViewManager } from '../view-manager.js';
 import { OxigraphElementManager } from '../element-manager.js';
 import { OxigraphRelationshipManager } from '../relationship-manager.js';
 import { ModelSession, DEFAULT_VIEW_LABEL } from '../model-session.js';
-import { readModelContents, modelQuads } from '../model-queries.js';
+import { classify, readModelContents, modelQuads, typeClosure } from '../model-queries.js';
 import { NAMESPACES } from '../../rdf-engine/namespaces.js';
 import { tripleTerm } from '../vocabulary.js';
 import { confirmationQuads, derivationDetails, derivationStatus } from '../derivations.js';
@@ -199,6 +199,35 @@ describe('ModelSession', () => {
     expect(contents.elements.map((e) => e.label).sort()).toEqual(['A', 'b']);
     expect(contents.elements[0].typeLabel).toBe('Application Component');
     expect(contents.relationships.map((r) => r.typeLabel)).toEqual(['Serving']);
+  });
+
+  it('adopts a viewpoint the model keeps itself as a viewpoint: no member of the model, no element to list or to lay out (KReq 4.25)', () => {
+    const desk = 'https://example.org/shop/viewpoint/desk';
+    store.addQuads([
+      quad(namedNode('urn:v:a'), namedNode(RDF_TYPE), namedNode(AM4 + 'ApplicationComponent')),
+      quad(namedNode(desk), namedNode(RDF_TYPE), namedNode(ARCH + 'Viewpoint')),
+      quad(namedNode(desk), namedNode(NAMESPACES.skos + 'prefLabel'), literal('Front desk', 'en')),
+      quad(namedNode(desk), namedNode(ARCH + 'includesConcept'), namedNode(AM4 + 'ApplicationComponent')),
+    ] as never);
+
+    const result = session.adopt({ fallbackLabel: 'Shop' });
+
+    // `arch:inModel` is a concept's, and a viewpoint is none.
+    expect(store.getQuads(nn(desk), nn(ARCH + 'inModel'))).toHaveLength(0);
+    expect(store.getQuads(nn('urn:v:a'), nn(ARCH + 'inModel')).map((q) => q.object.value)).toEqual([result.modelIri]);
+    expect(result.autoPlaced).toBe(1);
+    expect(views.getNodes(result.viewIri).map((n) => n.elementIri)).toEqual(['urn:v:a']);
+    const contents = readModelContents(store, views.getViews());
+    expect(contents.elements.map((e) => e.iri)).toEqual(['urn:v:a']);
+    expect(contents.unclassified).toEqual([]);
+    // Its statements are the model's, and saved with it.
+    expect(modelQuads(store).filter((q) => q.subject.value === desk)).toHaveLength(3);
+
+    const closure = typeClosure(store);
+    expect(classify([ARCH + 'Viewpoint'], closure, false)).toBe('viewpoint');
+    // An element stays one, whatever else it is typed with; a type nothing knows is still unclassified.
+    expect(classify([AM4 + 'Stakeholder', ARCH + 'Viewpoint'], closure, false)).toBe('element');
+    expect(classify(['https://example.org/kinds#Unknown'], closure, false)).toBe('unclassified');
   });
 
   it('lays a model without geometry out grouped by each element’s type, not by a class beside it (KReq 4.19)', () => {
