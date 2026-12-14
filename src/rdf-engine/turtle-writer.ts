@@ -16,7 +16,7 @@
  * element comes out `<element/…>`, never `me:…`; it leaves an IRI in full when a later segment is shorter than
  * three characters (`…/points/0`); and it never escapes a `/`. So the writer here is N3's with one method of
  * its own, `_encodeIriOrBlank`, the one N3 calls for every IRI it writes. That method is internal: `package.json`
- * pins n3 to {@link N3_VERSION}, and a test fails when another is installed (`.agents/tasks/iri-layout/design.md`).
+ * pins n3 to {@link N3_VERSION}, and a test fails when another is installed.
  */
 
 import { Writer as N3Writer } from 'n3';

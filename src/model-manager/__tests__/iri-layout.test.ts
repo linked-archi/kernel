@@ -2,7 +2,7 @@
  * The Linked.Archi IRI layout (DD-41) in la-gram: what it mints — resources `{ns}{kind}/{uuid}`, shapes in their
  * view's IRI, parts under their owner with `/`, or with `-` after the view's `#` — and what it reads and edits in place: its own names from before
  * the layout (`-style`, `-points-{i}`, `-p{i}`, `-label`, `-name-…`, `-picture`) and the converters' (`/style`,
- * `/points/{i}`, `/point/{i}`). A tool never renames a part (`.agents/tasks/iri-layout/requirements.md`, R11–R16).
+ * `/points/{i}`, `/point/{i}`). A tool never renames a part (R11–R16).
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { DataFactory, Parser } from 'n3';

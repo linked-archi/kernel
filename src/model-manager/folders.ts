@@ -27,15 +27,19 @@
  */
 
 import { DataFactory } from 'n3';
-import type { NamedNode, Quad } from '@rdfjs/types';
+import type { Literal, NamedNode, Quad } from '@rdfjs/types';
 import type { RdfStore } from '../rdf-engine/interfaces.js';
 import { mintIri, partIri } from '../rdf-engine/iri.js';
+import { selectLocalizedLiteral } from '../rdf-engine/localized-text.js';
 import { modelNamespace } from './model-namespace.js';
 import { SCHEMA_ITEM, SCHEMA_ITEM_LIST_ELEMENT, SCHEMA_NAME, readFolders, type FolderSummary, type ModelContents } from './model-queries.js';
 import { keyDigest, partKey } from './short-hash.js';
 import { T, dedupe, langLiteral, localName, nn, triple } from './vocabulary.js';
 
 const MODEL_GRAPH = DataFactory.defaultGraph() as unknown as NamedNode;
+
+/** A text in no language: what a folder's name is where its source gave it none. */
+const plainLiteral = (value: string): Literal => DataFactory.literal(value) as unknown as Literal;
 
 /**
  * The entry of a folder's list, its `schema:itemListElement`, that lists `memberIri`: `{folder}/item/{digest}`, the
@@ -245,12 +249,23 @@ export function newFolder(store: RdfStore, modelIri: string, name: string, paren
   };
 }
 
-/** A folder's name, `schema:name`, replaced. */
+/**
+ * A folder's name replaced: the `schema:name` it is shown by, as {@link readFolders} chooses it — the English one,
+ * else the one in no language, else another — by `name` in that one's language, and under the address of schema.org
+ * it is written with. A name the folder has in another language stays: a file may name a folder once a language, and
+ * renaming it in one is no reason to lose the others (KReq 4.26, KD-45). A folder with no name gets one in English.
+ */
 export function renameFolder(store: RdfStore, folderIri: string, name: string): FolderChange {
   const folder = nn(folderIri);
+  const names = SCHEMA_NAME.flatMap((p) => store.getQuads(folder, p, null, MODEL_GRAPH)).filter((q) => q.object.termType === 'Literal');
+  const languageOf = (q: Quad): string => (q.object as Literal).language ?? '';
+  const chosen = selectLocalizedLiteral(names.map((q) => q.object as Literal));
+  const shown = names.find((q) => q.object === chosen);
+  const language = shown ? languageOf(shown) : 'en';
   return net({
-    remove: SCHEMA_NAME.flatMap((p) => store.getQuads(folder, p, null, MODEL_GRAPH)),
-    add: [triple(folder, SCHEMA_NAME[0], langLiteral(name))],
+    // Every name in that language, so that the one written is the one shown.
+    remove: names.filter((q) => languageOf(q).toLowerCase() === language.toLowerCase()),
+    add: [triple(folder, (shown?.predicate as NamedNode | undefined) ?? SCHEMA_NAME[0], language ? langLiteral(name, language) : plainLiteral(name))],
   });
 }
 

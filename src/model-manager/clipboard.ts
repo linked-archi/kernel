@@ -1,5 +1,5 @@
 /**
- * Copy and paste, store-side (copy-paste task, `.agents/tasks/copy-paste/`): what is copied, how it is held
+ * Copy and paste, store-side: what is copied, how it is held
  * on the clipboard, and what a paste writes. No canvas here — the canvas says what is selected and where the
  * pointer is, and runs a paste as one recorded change (`recordChange`), then draws what the store holds.
  *

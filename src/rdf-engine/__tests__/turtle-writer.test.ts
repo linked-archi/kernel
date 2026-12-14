@@ -1,6 +1,6 @@
 /**
  * The Turtle writer: a model's IRIs written as DD-41 says — a prefix per kind, a prefix per view, relative to
- * `@base`, in full — and read back as they were written (`.agents/tasks/iri-layout/requirements.md`, R1–R10).
+ * `@base`, in full — and read back as they were written (R1–R10).
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
