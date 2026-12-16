@@ -14,8 +14,7 @@
 
 <https://meta.linked.archi/core-vis#>
     rdf:type        owl:Ontology ;
-    cc:license      <http://creativecommons.org/licenses/by-sa/3.0/> ;
-    cc:license      "This work is licensed under a Creative Commons Attribution-ShareAlike 3.0 Unported License."@en ;
+    cc:license      "http://creativecommons.org/licenses/by/4.0/" ;
     vann:preferredNamespaceUri    "https://meta.linked.archi/core-vis#" ;
     vann:preferredNamespacePrefix "arch-vis" ;
     dcterms:creator      "Kalin Maldzhanski"^^xsd:string ;
