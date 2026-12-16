@@ -11,6 +11,7 @@ import { Parser } from 'n3';
 import type { Quad } from '@rdfjs/types';
 import { snapshotOf } from '../version-history.js';
 import { diffByElement, type ConceptChange, type ModelDiff } from '../model-diff.js';
+import { snapshotOfText } from '../model-merge.js';
 import { markdownOfDiff } from '../model-diff-text.js';
 import { SingleValued } from '../../rdf-engine/single-valued.js';
 
@@ -120,6 +121,22 @@ describe('the diff by element', () => {
 
   it('the same version twice: no changes', () => {
     expect(diffByElement(MODEL, MODEL)).toEqual({ changes: [], counts: { added: 0, removed: 0, changed: 0 }, about: {}, lines: { added: [], removed: [] } });
+  });
+
+  it('a file with blank nodes read twice: no changes; a version that renames one concept changes that one (KReq 5.4)', () => {
+    // A folder whose list entries are blank nodes, as a converter writes them, and a note the file does not label.
+    const file = (name: string) => `@prefix m: <${M}> .
+@prefix schema: <https://schema.org/> .
+m:folder a <${ARCH}Folder> ; schema:itemListElement _:n1, _:n2 ; m:note [ m:text "kept" ] .
+_:n1 schema:position 1 ; schema:item m:billing .
+_:n2 schema:position 2 ; schema:item m:crm .
+m:billing a <${AM4}ApplicationComponent> ; <${SKOS}prefLabel> "${name}"@en .
+m:crm a <${AM4}ApplicationComponent> ; <${SKOS}prefLabel> "CRM"@en .
+`;
+    const before = snapshotOfText(file('Billing'), 'shop.ttl');
+    expect(diffByElement(before, snapshotOfText(file('Billing'), 'shop.ttl')).changes).toEqual([]);
+    const renamed = diffByElement(before, snapshotOfText(file('Invoicing'), 'shop.ttl'));
+    expect(renamed.changes.map((c) => [c.subject, c.status])).toEqual([[M + 'billing', 'changed']]);
   });
 
   it('from nothing (a file’s first commit): every concept added', () => {

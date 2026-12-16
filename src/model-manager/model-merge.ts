@@ -86,9 +86,16 @@
  *
  * ## Blank nodes
  *
- * Their labels are not kept between files, so a triple about a blank node in
- * one version does not match the same triple in another: it shows as removed
- * and added, and both sides' copies end up in the merged model. Models made in
+ * A blank node is matched by its name alone. {@link snapshotOfText} names a
+ * file's by the file (KReq 5.4): its own label, or a number in the order the
+ * file has those it does not label. So two versions of a file match wherever
+ * they give a node the same label, and three files merge by those labels.
+ *
+ * What still does not match: a node whose label a version changed — a tool
+ * that names them anew at each writing changes every one — and a file against
+ * a model held in a store, which names the blank nodes it loads apart from
+ * every other document's. A triple about such a node shows as removed and
+ * added, and both sides' copies end up in the merged model. Models made in
  * la-gram have none; a save to Git warns about an imported model that has.
  */
 
@@ -98,7 +105,7 @@ import { NAMESPACES } from '../rdf-engine/namespaces.js';
 import { ensureNamespace } from '../rdf-engine/iri.js';
 import { SingleValued } from '../rdf-engine/single-valued.js';
 import type { RdfShaclValidator } from '../rdf-engine/shacl-validator.js';
-import { detectFormat } from '../metamodel-manager/asset-sources.js';
+import { detectFormat, type AssetFormat } from '../metamodel-manager/asset-sources.js';
 import { parseModelText } from '../import-export/model-io.js';
 import { derivedNamespace } from './model-namespace.js';
 import { diffSnapshots, snapshotOf } from './version-history.js';
@@ -311,10 +318,82 @@ export function applyChoice(merged: readonly string[], conflict: MergeConflict, 
 
 /**
  * A file's model as a snapshot, read as opening the file reads it: by its
- * name's extension, every graph into the model.
+ * name's extension, every graph into the model. Its blank nodes are named by
+ * the file alone ({@link quadsOfFile}), so that two readings of a file are one
+ * snapshot, and two versions of it name alike what they label alike.
  */
 export function snapshotOfText(text: string, fileName: string): string[] {
-  return snapshotOf(parseModelText(text, detectFormat(null, fileName)));
+  return snapshotOf(quadsOfFile(text, detectFormat(null, fileName)));
+}
+
+/** What a blank node the file does not label is called while the file is read: no label has a colon. */
+const UNLABELLED = ':';
+
+/**
+ * A file's quads with its blank nodes named by the file alone (KReq 5.4): one
+ * the file labels by that label, one it does not — `[ … ]`, a list's cells, a
+ * reifier — by a number in the order the file has them, `b1`, `b2`…, passing
+ * over a name the file uses as a label.
+ *
+ * n3 names each parse's blank nodes apart — a number before every label, a
+ * count that runs on for those without — so that two documents put into one
+ * store never share a node. Two readings of one file then share none either:
+ * compared, every blank node of the file was removed and added, and every
+ * concept that names one changed. A snapshot stands alone, beside no other
+ * document, so it can keep the file's names.
+ *
+ * Not for JSON-LD and RDF/XML: Oxigraph reads those, and gives every blank
+ * node a name of its own at each reading, labelled or not.
+ */
+function quadsOfFile(text: string, format: AssetFormat): Quad[] {
+  if (format === 'application/ld+json' || format === 'application/rdf+xml') return parseModelText(text, format);
+  let unlabelled = 0;
+  const factory = {
+    ...DataFactory,
+    // The parser gives a label for a node the file labels, and nothing for one it makes up.
+    blankNode: (label?: string) => DataFactory.blankNode(label ?? `${UNLABELLED}${++unlabelled}`),
+  };
+  const quads = new N3Parser({ format, factory: factory as never, blankNodePrefix: '' }).parse(text) as unknown as Quad[];
+  if (unlabelled === 0) return quads;
+
+  const made = (term: Term): boolean => term.termType === 'BlankNode' && term.value.startsWith(UNLABELLED);
+  const labels = new Set<string>();
+  const note = (term: Term): void => {
+    if (term.termType === 'BlankNode' && !made(term)) labels.add(term.value);
+    else if (term.termType === 'Quad') {
+      note(term.subject);
+      note(term.object);
+    }
+  };
+  for (const q of quads) {
+    note(q.subject);
+    note(q.object);
+    note(q.graph);
+  }
+  // In the order the file has them, whichever a quad names first.
+  const names: string[] = [];
+  for (let next = 0; names.length < unlabelled; ) {
+    do next++;
+    while (labels.has(`b${next}`));
+    names.push(`b${next}`);
+  }
+  const named = (term: Term): Term => {
+    if (made(term)) return DataFactory.blankNode(names[Number(term.value.slice(UNLABELLED.length)) - 1]) as unknown as Term;
+    if (term.termType !== 'Quad') return term;
+    const subject = named(term.subject);
+    const object = named(term.object);
+    return subject === term.subject && object === term.object
+      ? term
+      : (DataFactory.quad(subject as never, term.predicate as never, object as never, term.graph as never) as unknown as Term);
+  };
+  return quads.map((q) => {
+    const subject = named(q.subject);
+    const object = named(q.object);
+    const graph = named(q.graph);
+    return subject === q.subject && object === q.object && graph === q.graph
+      ? q
+      : (DataFactory.quad(subject as never, q.predicate as never, object as never, graph as never) as unknown as Quad);
+  });
 }
 
 /**

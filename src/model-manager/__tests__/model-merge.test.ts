@@ -8,7 +8,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { DataFactory, Parser } from 'n3';
 import type { Quad } from '@rdfjs/types';
-import { snapshotOf } from '../version-history.js';
+import { diffSnapshots, snapshotOf } from '../version-history.js';
 import {
   NamespaceConflict,
   applyChoice,
@@ -22,6 +22,7 @@ import {
 } from '../model-merge.js';
 import { RdfShaclValidator } from '../../rdf-engine/shacl-validator.js';
 import { OxigraphRdfStore } from '../../rdf-engine/rdf-store.js';
+import { ModelIO } from '../../import-export/model-io.js';
 import { modelQuads } from '../model-queries.js';
 import { namespaceQuads, planNamespaceChange } from '../model-namespace.js';
 
@@ -314,13 +315,114 @@ describe('files', () => {
     expect(snapshotOfText(trigText, 'shop.trig')).toEqual([`<${M}a> <${M}p> <${M}b> .`, `<${M}n> <${M}q> <${M}a> .`]);
   });
 
-  it('blank nodes do not match between files: both copies are kept', () => {
-    const text = (name: string) => `@prefix m: <${M}> .\nm:billing m:name "${name}" ; m:address [ m:city "Ghent" ] .`;
-    const base = snapshotOfText(text('Billing'), 'base.ttl');
-    const ours = snapshotOfText(text('Invoicing'), 'ours.ttl');
-    const theirs = snapshotOfText(text('Billing'), 'theirs.ttl').concat(`<${M}crm> <${M}name> "CRM" .`).sort();
-    const { merged } = mergeSnapshots(base, ours, theirs);
-    expect(merged.filter((l) => l.includes('"Ghent"'))).toHaveLength(2);
+  describe('a file’s blank nodes are named by the file (KReq 5.4)', () => {
+    const SCHEMA = 'https://schema.org/';
+    /** A folder with two list entries the file labels, an address it does not, and a list. */
+    const folder = (name = 'Billing', city = 'Ghent') => `@prefix m: <${M}> .
+@prefix schema: <${SCHEMA}> .
+m:folder schema:itemListElement _:first, _:second ; m:address [ m:city "${city}" ] ; m:order ( "a" "b" ) .
+_:first schema:position 1 ; schema:item m:billing .
+_:second schema:position 2 ; schema:item m:crm .
+m:billing m:name "${name}" .
+`;
+    const blank = (lines: readonly string[]) => [...new Set(lines.flatMap((line) => line.match(/_:[^\s]+/g) ?? []))].sort();
+
+    it('read twice, a file is one snapshot', () => {
+      expect(snapshotOfText(folder(), 'shop.ttl')).toEqual(snapshotOfText(folder(), 'shop.ttl'));
+    });
+
+    it('a node the file labels keeps its label; one it does not is numbered in the file’s order', () => {
+      const lines = snapshotOfText(folder(), 'shop.ttl');
+      expect(blank(lines)).toEqual(['_:b1', '_:b2', '_:b3', '_:first', '_:second']);
+      expect(lines).toContain(`<${M}folder> <${SCHEMA}itemListElement> _:first .`);
+      expect(lines).toContain(`_:first <${SCHEMA}item> <${M}billing> .`);
+      // The address, then the list's two cells.
+      expect(lines).toContain(`<${M}folder> <${M}address> _:b1 .`);
+      expect(lines).toContain(`_:b1 <${M}city> "Ghent" .`);
+      expect(lines).toContain(`<${M}folder> <${M}order> _:b2 .`);
+      expect(lines).toContain(`_:b2 <${RDF}rest> _:b3 .`);
+    });
+
+    it('a number the file uses as a label is passed over', () => {
+      const text = `@prefix m: <${M}> .\n_:b1 m:name "labelled" .\n_:b3 m:name "labelled too" .\nm:a m:p [ m:name "first" ] , [ m:name "second" ] .`;
+      const lines = snapshotOfText(text, 'shop.ttl');
+      expect(lines).toContain(`_:b1 <${M}name> "labelled" .`);
+      expect(lines).toContain(`_:b2 <${M}name> "first" .`);
+      expect(lines).toContain(`_:b3 <${M}name> "labelled too" .`);
+      expect(lines).toContain(`_:b4 <${M}name> "second" .`);
+    });
+
+    it('in TriG, N-Triples and N-Quads too; a node named in two graphs is one', () => {
+      const trigText = `@prefix m: <${M}> .\n<${M}graph/model> { m:a m:p _:x , [ m:q "anonymous" ] . }\n<${M}graph/views> { _:x m:q "shared" . }`;
+      expect(snapshotOfText(trigText, 'shop.trig')).toEqual([
+        `<${M}a> <${M}p> _:b1 .`,
+        `<${M}a> <${M}p> _:x .`,
+        `_:b1 <${M}q> "anonymous" .`,
+        `_:x <${M}q> "shared" .`,
+      ]);
+      const lines = [`<${M}a> <${M}p> _:x .`, `_:x <${M}q> "shared" .`];
+      expect(snapshotOfText(lines.join('\n'), 'shop.nt')).toEqual(lines);
+      expect(snapshotOfText(`<${M}a> <${M}p> _:x <${M}graph/model> .\n_:x <${M}q> "shared" <${M}graph/views> .`, 'shop.nq')).toEqual(lines);
+    });
+
+    it('a blank node inside a triple term is named as it is elsewhere', () => {
+      const text = `@prefix m: <${M}> .\nm:r <${RDF}reifies> <<( m:a m:p [ m:q "made up" ] )>> .`;
+      expect(snapshotOfText(text, 'shop.ttl')).toEqual([
+        `<${M}r> <${RDF}reifies> <<( <${M}a> <${M}p> _:b1 )>> .`,
+        `_:b1 <${M}q> "made up" .`,
+      ]);
+    });
+
+    it('two versions of a file match where they name a node alike: a change elsewhere is that change alone', () => {
+      const { added, removed } = diffSnapshots(snapshotOfText(folder(), 'shop.ttl'), snapshotOfText(folder('Invoicing'), 'shop.ttl'));
+      expect(removed).toEqual([`<${M}billing> <${M}name> "Billing" .`]);
+      expect(added).toEqual([`<${M}billing> <${M}name> "Invoicing" .`]);
+    });
+
+    it('three files merge by their names: a blank node neither side changed is there once', () => {
+      const base = snapshotOfText(folder(), 'base.ttl');
+      const ours = snapshotOfText(folder('Invoicing'), 'ours.ttl');
+      const theirs = snapshotOfText(folder(), 'theirs.ttl').concat(`<${M}crm> <${M}name> "CRM" .`).sort();
+      const { merged, conflicts } = mergeSnapshots(base, ours, theirs);
+      expect(conflicts).toEqual([]);
+      expect(merged.filter((l) => l.includes('"Ghent"'))).toHaveLength(1);
+      expect(blank(merged)).toEqual(blank(base));
+      expect(merged).toContain(`<${M}billing> <${M}name> "Invoicing" .`);
+      expect(merged).toContain(`<${M}crm> <${M}name> "CRM" .`);
+    });
+
+    it('and a change to a blank node on one side is that side’s change', () => {
+      const base = snapshotOfText(folder(), 'base.ttl');
+      const ours = snapshotOfText(folder('Invoicing'), 'ours.ttl');
+      const theirs = snapshotOfText(folder('Billing', 'Bruges'), 'theirs.ttl');
+      const { merged } = mergeSnapshots(base, ours, theirs);
+      expect(merged.filter((l) => l.includes(`<${M}city>`))).toEqual([`_:b1 <${M}city> "Bruges" .`]);
+    });
+
+    it('a node a version labels anew does not match: both copies are kept', () => {
+      const text = (label: string, name: string) => `@prefix m: <${M}> .\nm:billing m:name "${name}" ; m:address _:${label} .\n_:${label} m:city "Ghent" .`;
+      const base = snapshotOfText(text('address', 'Billing'), 'base.ttl');
+      const ours = snapshotOfText(text('n1', 'Invoicing'), 'ours.ttl');
+      const theirs = snapshotOfText(text('n2', 'Billing'), 'theirs.ttl');
+      const { merged } = mergeSnapshots(base, ours, theirs);
+      expect(merged.filter((l) => l.includes('"Ghent"'))).toEqual([`_:n1 <${M}city> "Ghent" .`, `_:n2 <${M}city> "Ghent" .`]);
+    });
+
+    it('nor does a file against the model a store holds, which names what it loads apart', async () => {
+      const store = await OxigraphRdfStore.create();
+      new ModelIO(store).load(folder(), 'shop.ttl');
+      const held = snapshotOf(modelQuads(store));
+      expect(blank(held)).toHaveLength(5);
+      expect(blank(held).filter((name) => blank(snapshotOfText(folder(), 'shop.ttl')).includes(name))).toEqual([]);
+    });
+
+    it('JSON-LD and RDF/XML are read by Oxigraph, which names every blank node anew at each reading', () => {
+      const text = JSON.stringify({ '@context': { m: M }, '@id': 'm:a', 'm:p': { '@id': '_:x', 'm:q': 'labelled' } });
+      const once = snapshotOfText(text, 'shop.jsonld');
+      expect(once).toHaveLength(2);
+      expect(blank(once)).toHaveLength(1);
+      expect(blank(snapshotOfText(text, 'shop.jsonld'))).not.toEqual(blank(once));
+    });
   });
 });
 
