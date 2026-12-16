@@ -50,6 +50,10 @@
  * KD-12). The model's are offered by name under *Used in this model*: `iri` is
  * `schema:additionalProperty` and `customName` the name, counted and with values
  * as any other. The pairs' own `schema:name` and `schema:value` are not offered.
+ * A property the model defines for its custom properties — one of its own that no
+ * class has, as an exchange file's property definition of no profile is kept — is
+ * offered by name with them, whether a concept has it or not, and marked `defined`
+ * (KReq 4.27, KD-47).
  *
  * Each suggestion also says how the model and the metamodel stand on it (KD-9):
  * `usage`, how many of the model's concepts of the concept's type have it (the
@@ -70,7 +74,14 @@ import type { PrefixMap, RdfStore } from '../rdf-engine/interfaces.js';
 import { NAMESPACES } from '../rdf-engine/namespaces.js';
 import type { TypeClosure } from './model-queries.js';
 import { modelQuads } from './model-queries.js';
-import { CUSTOM_PROPERTY, PAIR_NAME, PAIR_VALUE, isCustomPropertyValuePart } from './custom-properties.js';
+import {
+  CUSTOM_PROPERTY,
+  PAIR_NAME,
+  PAIR_VALUE,
+  definedCustomPropertiesIn,
+  isCustomPropertyValuePart,
+  type DefinedCustomProperty,
+} from './custom-properties.js';
 import { IRI, T, conceptTypeAmong, humanize, localName, nn, sentenceCase } from './vocabulary.js';
 
 /** Where a suggestion is listed. */
@@ -106,6 +117,12 @@ export interface PropertySuggestion {
   required?: true;
   /** A custom property (KD-12): its name, as written. `iri` is then `schema:additionalProperty`. */
   customName?: string;
+  /**
+   * A custom property the model defines (KReq 4.27, KD-47): a property of the model's own that no class has is called
+   * `customName`. Offered whether a concept has it or not; added, it says the definition's identifier
+   * (`definedPropertyId`).
+   */
+  defined?: true;
   /**
    * Offered because the model uses it, from a vocabulary that is not loaded (KD-13): no loaded vocabulary declares it,
    * it is not in the model's namespace, and it is no documentation property. Without a declared domain it may apply to
@@ -260,6 +277,8 @@ interface ModelFacts {
   pairOwners: Map<string, string[]>;
   /** Each pair's name, the first one it has, for the pairs a concept has. */
   pairNames: Map<string, string>;
+  /** The properties the model defines for its custom properties (KReq 4.27), by identifier. */
+  defined: DefinedCustomProperty[];
   /** The types the model's resources have. */
   types: string[];
   /**
@@ -456,7 +475,8 @@ export class PropertyCatalog {
       }
     }
 
-    // Custom properties by name: offered when any concept has one, counted and with values over the type's.
+    // Custom properties by name: offered when any concept has one, counted and with values over the type's — and when
+    // the model defines one by that name, whether a concept has it or not (KReq 4.27, KD-47).
     const customHolders = new Map<string, Set<string>>();
     const customValues = new Map<string, Map<string, { value: Omit<ProposedValue, 'count'>; subjects: Set<string> }>>();
     for (const [pair, owners] of pairOwners) {
@@ -478,6 +498,17 @@ export class PropertyCatalog {
           if (known) known.subjects.add(owner);
           else byValue.set(key, { value, subjects: new Set([owner]) });
         }
+      }
+    }
+    // A definition is offered by each of its names a concept's custom property has — in whichever language its file
+    // wrote them — and, where none has one, by its first: once, not once a language. Of two that share a name, the
+    // first by identifier is the one the name stands for.
+    const definedBy = new Map<string, DefinedCustomProperty>();
+    for (const definition of facts.defined) {
+      const used = definition.names.filter((name) => customHolders.has(name));
+      for (const name of used.length > 0 ? used : definition.names.slice(0, 1)) {
+        if (!definedBy.has(name)) definedBy.set(name, definition);
+        if (!customHolders.has(name)) customHolders.set(name, new Set());
       }
     }
 
@@ -551,10 +582,16 @@ export class PropertyCatalog {
         curie: customCurie,
         group: 'model',
         groupLabel: heading.model,
-        description: 'A custom property: a name and a value that no vocabulary declares.',
+        // What the model's definition says it is, where it has one and says so.
+        description:
+          definedBy.get(name)?.description ??
+          (definedBy.has(name)
+            ? 'A custom property this model defines: a name and a value that no vocabulary declares.'
+            : 'A custom property: a name and a value that no vocabulary declares.'),
         ...(subjects.size > 0
           ? { usage: { count: subjects.size, of: peers.size, ...(over ? { over } : {}) }, values: mostUsed(customValues.get(name)) }
           : {}),
+        ...(definedBy.has(name) ? { defined: true as const } : {}),
       })),
     ].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) || compareProperties(a, b));
   }
@@ -599,7 +636,7 @@ export class PropertyCatalog {
       }
       if (use.any) uses.set(p, use);
     }
-    const facts: ModelFacts = { models, records, pairs, pairOwners, pairNames, types, uses };
+    const facts: ModelFacts = { models, records, pairs, pairOwners, pairNames, defined: definedCustomPropertiesIn(model.quads), types, uses };
     if (this.keepsFacts) this.facts = facts;
     return facts;
   }

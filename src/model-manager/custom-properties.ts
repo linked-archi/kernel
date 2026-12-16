@@ -35,6 +35,21 @@
  * A custom property can be made a property of its own — `dcterms:creator`, or `m:costCenter` — and a property's values
  * custom properties again, on one concept or across the model (KReq 4.12, KD-15): {@link customPropertyConversion},
  * {@link customPropertyFromProperty}.
+ *
+ * A model may define a property for its custom properties (KReq 4.27, KD-47): a property of its own that no class has,
+ * with the identifier its source gave it, as an ArchiMate exchange file's property definition of no profile is kept.
+ * A pair is one of its values when it says that identifier as its `schema:propertyID` and one of the definition's
+ * names as its name: {@link definedCustomProperties}, {@link definedPropertyId}.
+ *
+ * ```turtle
+ * <…/attribute/prop-review> a rdf:Property ;
+ *     dcterms:identifier "prop-review" ;
+ *     skos:prefLabel "Review date"@en .
+ * <…/web-shop/property/{digest}> a schema:PropertyValue ;
+ *     schema:propertyID "prop-review" ;
+ *     schema:name "Review date" ;
+ *     schema:value "2027-01-31" .
+ * ```
  */
 
 import { DataFactory } from 'n3';
@@ -43,7 +58,7 @@ import type { RdfStore } from '../rdf-engine/interfaces.js';
 import { isPartNamed, partIri, uuid } from '../rdf-engine/iri.js';
 import { NAMESPACES } from '../rdf-engine/namespaces.js';
 import { keyDigest, partKey } from './short-hash.js';
-import { T, nn, triple } from './vocabulary.js';
+import { IRI, T, nn, triple } from './vocabulary.js';
 
 /** The predicate a concept has its custom properties through. */
 export const CUSTOM_PROPERTY = NAMESPACES.schema + 'additionalProperty';
@@ -224,6 +239,92 @@ export function customPropertiesOf(store: RdfStore, owner: string): CustomProper
       (a.currency ?? '').localeCompare(b.currency ?? '') ||
       a.iri.localeCompare(b.iri),
   );
+}
+
+/**
+ * A property the model defines for its custom properties (KReq 4.27, KD-47): one of the model's own that no class
+ * has — an `rdf:Property` in the model's graph with neither `rdfs:domain` nor `arch:domainIncludes`, and no property
+ * of a kind that is offered for itself (`owl:DatatypeProperty`, `owl:AnnotationProperty`, `owl:ObjectProperty`,
+ * KReq 4.17) — that keeps the identifier its source gave it (`dcterms:identifier`) and has a name.
+ */
+export interface DefinedCustomProperty {
+  /** The definition's IRI. */
+  iri: string;
+  /** Its identifier — its first, as text —: what a custom property of it says as its `schema:propertyID`. */
+  identifier: string;
+  /**
+   * Its names — its `skos:prefLabel`s, else its `rdfs:label`s —, each once: one in English first, then one in no
+   * language, then by language and by text.
+   */
+  names: string[];
+  /** What it says it is (`skos:definition`): in English, else in no language, else its first by language. */
+  description?: string;
+}
+
+/** The model's triples by pattern: what {@link definedCustomPropertiesIn} reads. */
+export type ModelQuads = (subject: Term | null, predicate: Term | null, object: Term | null) => Iterable<Quad>;
+
+const RDF_PROPERTY = NAMESPACES.rdf + 'Property';
+/** The kinds of property that are offered for themselves, with a statement of their own as a value (KReq 4.17). */
+const OWL_PROPERTY_KINDS = new Set(['DatatypeProperty', 'AnnotationProperty', 'ObjectProperty'].map((kind) => NAMESPACES.owl + kind));
+const DOMAIN_PREDICATES = [NAMESPACES.rdfs + 'domain', NAMESPACES.arch + 'domainIncludes'];
+
+/** Text by its code points' order — an identifier's, whatever the language of the computer. */
+const asText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** Texts in the order they are preferred in: English, then no language, then by language; each language by text. */
+function preferred(terms: Iterable<Term>): string[] {
+  const rank = (language: string) => (language === 'en' ? 0 : language.startsWith('en-') ? 1 : language === '' ? 2 : 3);
+  const said = [...terms]
+    .filter((term) => term.termType === 'Literal' && term.value.trim() !== '')
+    .map((term) => ({ text: term.value, language: (languageOf(term) ?? '').toLowerCase() }))
+    .sort((a, b) => rank(a.language) - rank(b.language) || asText(a.language, b.language) || asText(a.text, b.text));
+  return [...new Set(said.map((s) => s.text))];
+}
+
+/**
+ * The properties the model defines for its custom properties ({@link DefinedCustomProperty}), by identifier and then by
+ * IRI, read from the model's triples by pattern — for a reader that has them at hand, as the property catalog has
+ * (KD-22).
+ */
+export function definedCustomPropertiesIn(quads: ModelQuads): DefinedCustomProperty[] {
+  const objects = (subject: Term, predicate: string) => [...quads(subject, nn(predicate), null)].map((q) => q.object);
+  const found: DefinedCustomProperty[] = [];
+  const seen = new Set<string>();
+  for (const { subject } of quads(null, T.rdfType, nn(RDF_PROPERTY))) {
+    // Model data has no blank nodes (KReq 4.5).
+    if (subject.termType !== 'NamedNode' || seen.has(subject.value)) continue;
+    seen.add(subject.value);
+    if (objects(subject, IRI.rdfType).some((type) => OWL_PROPERTY_KINDS.has(type.value))) continue;
+    if (DOMAIN_PREDICATES.some((predicate) => objects(subject, predicate).length > 0)) continue;
+    const identifier = objects(subject, IRI.dctermsIdentifier)
+      .filter((term) => term.termType === 'Literal' && term.value !== '')
+      .map((term) => term.value)
+      .sort(asText)[0];
+    if (identifier === undefined) continue;
+    const names = [IRI.prefLabel, IRI.rdfsLabel].map((predicate) => preferred(objects(subject, predicate))).find((said) => said.length > 0);
+    if (!names) continue;
+    const description = preferred(objects(subject, IRI.definition))[0];
+    found.push({ iri: subject.value, identifier, names, ...(description ? { description } : {}) });
+  }
+  return found.sort((a, b) => asText(a.identifier, b.identifier) || asText(a.iri, b.iri));
+}
+
+/** The properties the model defines for its custom properties ({@link DefinedCustomProperty}), by identifier and then by IRI. */
+export function definedCustomProperties(store: RdfStore): DefinedCustomProperty[] {
+  return definedCustomPropertiesIn((subject, predicate, object) =>
+    store.getQuads(subject as NamedNode | null, predicate as NamedNode | null, object as NamedNode | null, MODEL_GRAPH),
+  );
+}
+
+/**
+ * The identifier of the property the model defines by `name` for its custom properties (KReq 4.27, KD-47): what a
+ * custom property added by that name says as its `schema:propertyID` ({@link customPropertyQuads}), so that it is a
+ * value of that definition and not of another by the same name. Of two definitions that share the name, the first by
+ * identifier. `undefined` when the model defines none by it: the name is then a custom property's alone.
+ */
+export function definedPropertyId(store: RdfStore, name: string): string | undefined {
+  return definedCustomProperties(store).find((definition) => definition.names.includes(name))?.identifier;
 }
 
 /**

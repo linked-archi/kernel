@@ -27,6 +27,8 @@ import {
   customPropertyConversionInModel,
   customPropertyFromProperty,
   customPropertyFromPropertyInModel,
+  definedCustomProperties,
+  definedPropertyId,
   fitsDatatype,
   makeCustomProperty,
   propertyOwners,
@@ -724,3 +726,108 @@ describe('a custom property’s value that is an amount in a currency (KD-43)', 
   });
 });
 
+
+describe('a property the model defines for its custom properties (KReq 4.27, KD-47)', () => {
+  const A = `${M}attribute/`;
+  const DEFINED = `
+@prefix ex: <${EX}> .
+@prefix arch: <${NAMESPACES.arch}> .
+@prefix rdf: <${NAMESPACES.rdf}> .
+@prefix rdfs: <${NAMESPACES.rdfs}> .
+@prefix owl: <${NAMESPACES.owl}> .
+@prefix skos: <${NAMESPACES.skos}> .
+@prefix dcterms: <${NAMESPACES.dcterms}> .
+
+# A loaded vocabulary's is none of the model's.
+<https://example.org/lang> {
+  ex:severity a rdf:Property ; dcterms:identifier "prop-severity" ; skos:prefLabel "Severity"@en .
+}
+
+# No concept has one.
+<${A}prop-review> a rdf:Property ; dcterms:identifier "prop-review" ;
+  skos:prefLabel "Beoordelingsdatum"@nl, "Review date"@en ;
+  skos:definition "Wanneer het wordt beoordeeld."@nl, "When it is next reviewed."@en .
+# A concept has one, by its English name: m:c1's Tier, which says this identifier.
+<${A}prop-tier> a rdf:Property ; dcterms:identifier "prop-tier" ; skos:prefLabel "Niveau"@fr, "Tier"@en .
+# Two that share a name, one of them called by its rdfs:label.
+<${A}prop-b> a rdf:Property ; dcterms:identifier "prop-b" ; rdfs:label "Budget" .
+<${A}prop-a> a rdf:Property ; dcterms:identifier "prop-a" ; skos:prefLabel "Budget" ; rdfs:label "Funds" .
+# None of these is one: a class has it, it is offered for itself, it keeps no identifier, it has no name.
+<${A}prop-cost> a rdf:Property ; dcterms:identifier "prop-cost" ; skos:prefLabel "Cost"@en ; arch:domainIncludes ex:Component .
+<${A}prop-sla> a rdf:Property, owl:DatatypeProperty ; dcterms:identifier "prop-sla" ; skos:prefLabel "SLA"@en .
+<${A}prop-loose> a rdf:Property ; skos:prefLabel "Loose"@en .
+<${A}prop-nameless> a rdf:Property ; dcterms:identifier "prop-nameless" .
+`;
+  const c3 = `${M}c3`;
+  const custom = (concept: string) => catalog.suggest(concept).filter((s) => s.customName !== undefined);
+
+  beforeEach(() => {
+    store.addQuads(new Parser({ format: 'TriG' }).parse(DEFINED) as unknown as Quad[]);
+  });
+
+  it('is read with its identifier, its names and what it says it is; not one a class has, nor one offered for itself', () => {
+    expect(definedCustomProperties(store)).toEqual([
+      // By its skos:prefLabel, where it has one: its rdfs:label is not another name.
+      { iri: `${A}prop-a`, identifier: 'prop-a', names: ['Budget'] },
+      { iri: `${A}prop-b`, identifier: 'prop-b', names: ['Budget'] },
+      // The English name first, and what it says in English.
+      { iri: `${A}prop-review`, identifier: 'prop-review', names: ['Review date', 'Beoordelingsdatum'], description: 'When it is next reviewed.' },
+      { iri: `${A}prop-tier`, identifier: 'prop-tier', names: ['Tier', 'Niveau'] },
+    ]);
+  });
+
+  it('gives a name its identifier: any of its names, as written; of two that share a name, the first by identifier', () => {
+    expect(definedPropertyId(store, 'Review date')).toBe('prop-review');
+    expect(definedPropertyId(store, 'Beoordelingsdatum')).toBe('prop-review');
+    expect(definedPropertyId(store, 'Niveau')).toBe('prop-tier');
+    expect(definedPropertyId(store, 'Budget')).toBe('prop-a');
+    for (const name of ['review date', 'Owner', 'Cost', 'SLA', 'Loose', 'Severity', 'Funds', '']) expect(definedPropertyId(store, name), name).toBeUndefined();
+  });
+
+  it('is offered by name whether a concept has one or not, and marked; a custom property the model does not define is not', () => {
+    const offered = custom(c3);
+    // Once, by its first name, where no concept has one; by the name a concept's has, where one does.
+    expect(offered.map((s) => s.customName)).toEqual(['Budget', 'Owner', 'Review date', 'Tier']);
+    const [budget, owner, review, tier] = offered;
+    expect(review).toEqual({
+      iri: CUSTOM_PROPERTY,
+      customName: 'Review date',
+      label: 'Review date',
+      curie: 'schema:additionalProperty',
+      group: 'model',
+      groupLabel: 'Used in this model',
+      description: 'When it is next reviewed.',
+      defined: true,
+    });
+    expect(budget).toMatchObject({ defined: true, description: 'A custom property this model defines: a name and a value that no vocabulary declares.' });
+    expect(budget!.usage).toBeUndefined();
+    expect(tier).toMatchObject({ defined: true, usage: { count: 1, of: 3 }, values: [{ value: '1', language: 'en', count: 1 }] });
+    expect(owner).toMatchObject({ usage: { count: 2, of: 3 }, description: 'A custom property: a name and a value that no vocabulary declares.' });
+    expect(owner!.defined).toBeUndefined();
+    // For a concept of any type: no class has it.
+    expect(custom(`${M}a1`).filter((s) => s.defined).map((s) => s.customName)).toEqual(['Budget', 'Review date', 'Tier']);
+    // The one offered for itself is a property, under its own IRI.
+    expect(catalog.suggest(c3).find((s) => s.iri === `${A}prop-sla`)).toMatchObject({ group: 'more' });
+  });
+
+  it('is offered by each of its names a concept has one by, and by no other', () => {
+    addCustomProperty(store, `${M}c2`, 'Niveau', '2', 'prop-tier');
+    addCustomProperty(store, `${M}a1`, 'Beoordelingsdatum', '2027-01-31', 'prop-review');
+    const offered = custom(c3);
+    expect(offered.map((s) => s.customName)).toEqual(['Beoordelingsdatum', 'Budget', 'Niveau', 'Owner', 'Tier']);
+    expect(offered.filter((s) => s.defined).map((s) => s.customName)).toEqual(['Beoordelingsdatum', 'Budget', 'Niveau', 'Tier']);
+    // An Actor has it, no Component: offered for a Component still, with no count.
+    expect(offered[0]!.usage).toBeUndefined();
+    expect(offered[0]!.description).toBe('When it is next reviewed.');
+  });
+
+  it('is what a custom property added by its name is a value of: the pair says its identifier, as a file’s does', () => {
+    const pair = addCustomProperty(store, c3, 'Review date', '2027-01-31', definedPropertyId(store, 'Review date'));
+    expect(pair).toBe(customPropertyIri(c3, 'Review date', '2027-01-31', 'prop-review'));
+    expect(customPropertiesOf(store, c3)).toEqual([one({ iri: pair, name: 'Review date', value: '2027-01-31', propertyId: 'prop-review' })]);
+    // A name the model does not define: a custom property's alone, as before.
+    const plain = addCustomProperty(store, c3, 'Cost center', '4711', definedPropertyId(store, 'Cost center'));
+    expect(plain).toBe(customPropertyIri(c3, 'Cost center', '4711'));
+    expect(customPropertiesOf(store, c3)[0]).toEqual(one({ iri: plain, name: 'Cost center', value: '4711' }));
+  });
+});

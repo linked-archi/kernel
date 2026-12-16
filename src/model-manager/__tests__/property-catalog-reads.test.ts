@@ -102,6 +102,14 @@ describe('how the catalog reads the model (KD-22)', () => {
       // A link by a property from outside, and a stamp.
       { add: [t('c2', 'https://schema.org/about', namedNode('https://example.org/topics/billing')), t('c2', NAMESPACES.dcterms + 'modified', literal('2026-11-30T11:00:00Z', namedNode(NAMESPACES.xsd + 'dateTime')))] },
       { remove: [t('c1', M + 'owner', literal('Team A'))] },
+      // A property the model defines for its custom properties, which no concept has: offered by name (KReq 4.27).
+      {
+        add: [
+          t('attribute/prop-review', NAMESPACES.rdf + 'type', namedNode(NAMESPACES.rdf + 'Property')),
+          t('attribute/prop-review', NAMESPACES.dcterms + 'identifier', literal('prop-review')),
+          t('attribute/prop-review', NAMESPACES.skos + 'prefLabel', literal('Review date', 'en')),
+        ],
+      },
     ];
     for (const [i, edit] of edits.entries()) {
       for (const { store } of [plain, observed]) {
@@ -114,6 +122,7 @@ describe('how the catalog reads the model (KD-22)', () => {
         expect(kept, `edit ${i}, ${concept}`).toEqual(plain.catalog.suggest(concept));
       }
     }
+    expect(observed.catalog.suggest(M + 'c3').find((s) => s.customName === 'Review date')).toMatchObject({ defined: true, group: 'model' });
   });
 
   it('the model whole is read once, until a write', async () => {
