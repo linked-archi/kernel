@@ -38,7 +38,7 @@ relationship pattern), and composite/connector concepts as RDF/OWL. Version 3.2 
 the ontology to current Linked.Archi conventions and RDF 1.2 rdf:reifies.'''@en ;
     dcterms:created               "2019-03-17"^^xsd:date ;
     dcterms:issued                "2019-03-17"^^xsd:date ;
-    dcterms:modified              "2026-12-11"^^xsd:date ;
+    dcterms:modified              "2026-12-17"^^xsd:date ;
     dcterms:publisher                  "Linked.Archi"@en,
                                   <https://linked.archi> ;
     bibo:status                   "draft" ;
@@ -1535,6 +1535,7 @@ ArchiMate relationship.'''@en ;
     a                    owl:Class ;
     rdfs:subClassOf      arch:QualifiedRelationship ;
     arch:unqualifiedForm :associatedWith ;
+    arch:undirected      true ;
     skos:prefLabel       "Association"@en ;
     skos:notation        "o" ;
     dcterms:source  <https://pubs.opengroup.org/architecture/archimate3-doc/ch-Relationships-and-Relationship-Connectors.html#sec-Association-Relationship> ;

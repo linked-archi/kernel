@@ -47,7 +47,7 @@ the 4.0 tables write as g too, keeps the c of the 3.2 tables. This is not an off
 document.'''@en ;
     dcterms:created               "2026-04-19"^^xsd:date ;
     dcterms:issued                "2026-04-29"^^xsd:date ;
-    dcterms:modified              "2026-12-09"^^xsd:date ;
+    dcterms:modified              "2026-12-17"^^xsd:date ;
     dcterms:publisher             "Linked.Archi"@en, <https://linked.archi> ;
     bibo:status                   "draft" ;
     dcterms:source                <https://pubs.opengroup.org/architecture/archimate4-doc/> ;
@@ -1469,6 +1469,7 @@ ArchiMate relationship.'''@en ;
     a                    owl:Class ;
     rdfs:subClassOf      arch:QualifiedRelationship ;
     arch:unqualifiedForm :associatedWith ;
+    arch:undirected      true ;
     skos:prefLabel       "Association"@en ;
     skos:notation        "o" ;
     dcterms:source       <https://pubs.opengroup.org/architecture/archimate4-doc/chap05.html#sec-Association-Relationship> ;

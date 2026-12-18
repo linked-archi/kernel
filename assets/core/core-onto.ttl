@@ -34,13 +34,19 @@ Trademarked names (UML, BPMN, ArchiMate, TOGAF, etc.) referenced herein are prop
     '''@en ;
     dcterms:created                                         "2019-03-17"^^xsd:date ;
     dcterms:issued                                          "2019-03-17"^^xsd:date ;
-    dcterms:modified                                        "2026-12-14"^^xsd:date ;
+    dcterms:modified                                        "2026-12-17"^^xsd:date ;
     dcterms:publisher                                            "Linked.Archi"@en, <https://linked.archi> ;
     bibo:status                                             "draft" ;
     owl:versionIRI                                          <https://meta.linked.archi/core#> ;
-    owl:versionInfo                                         "0.8.0"@en ;
-    owl:priorVersion                                        <https://meta.linked.archi/core/0.7.0#> ;
-    skos:historyNote                                        '''0.8.0 — multiplicity on a relationship's ends.
+    owl:versionInfo                                         "0.9.0"@en ;
+    owl:priorVersion                                        <https://meta.linked.archi/core/0.8.0#> ;
+    skos:historyNote                                        '''0.9.0 — relationship types with no direction.
+arch:undirected true on a qualified relationship class says that its relationships have no direction: one
+from A to B is the same relationship as one from B to A. It is stated on the class, because a language may
+write a directed class with the same predicate, and it is not inherited. arch:Association carries it. See
+DD-51.
+
+0.8.0 — multiplicity on a relationship's ends.
 arch:sourceMultiplicity and arch:targetMultiplicity: how many concepts may be related at each end of a
 qualified relationship, written as n, *, n..m or n..*. A language whose specification defines
 multiplicity, or a custom metamodel, declares its own as subproperties and narrows them in its shapes. A
@@ -1094,6 +1100,22 @@ constraints, are SHACL's.'''@en ;
     rdfs:range      xsd:boolean ;
 .
 
+:undirected
+    a               owl:AnnotationProperty ;
+    skos:prefLabel  "undirected"@en ;
+    skos:definition '''Denotes that a qualified relationship class has no direction: a relationship of
+        the class from one concept to another is the same relationship as one from the second to
+        the first. Its arch:source and arch:target are the two ends, in no order that means
+        anything, and a tool that compares relationships compares them either way round.'''@en ;
+    skos:scopeNote  '''Stated on the class, not by declaring its unqualified predicate an
+        owl:SymmetricProperty: a language may write a directed class with the same predicate, as
+        ArchiMate writes Association and DirectedAssociation both with associatedWith, and a
+        symmetric predicate would make the directed one symmetric too. Like arch:isAbstractClass,
+        it does not propagate through rdfs:subClassOf: a subclass that has a direction does not
+        carry it. A class without it has a direction. See DD-51.'''@en ;
+    rdfs:range      xsd:boolean ;
+.
+
 :refinedInto
     a               owl:ObjectProperty ;
     skos:prefLabel  "refinedInto"@en ;
@@ -1164,6 +1186,7 @@ modelling language where it has one for the two.'''@en ;
     a                 owl:Class ;
     rdfs:subClassOf   :QualifiedRelationship ;
     :unqualifiedForm  :associatedWith ;
+    :undirected       true ;
     skos:prefLabel    "Association"@en ;
     skos:definition   '''A relationship between two model concepts that have to do with each other, where
 nothing more specific is said; it has no direction.'''@en ;
