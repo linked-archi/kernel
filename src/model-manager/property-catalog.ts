@@ -213,6 +213,7 @@ const NOT_OFFERED = new Set([
   NAMESPACES.arch + 'domainIncludes',
   NAMESPACES.arch + 'rangeIncludes',
   NAMESPACES.arch + 'isAbstractClass',
+  NAMESPACES.arch + 'undirected',
   NAMESPACES.vann + 'preferredNamespacePrefix',
   NAMESPACES.vann + 'preferredNamespaceUri',
 ]);
