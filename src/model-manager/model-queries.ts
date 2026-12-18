@@ -625,7 +625,10 @@ export class ModelContentsIndex {
   private place(iri: string, next: Summarised | undefined): void {
     const previous = this.concepts.get(iri);
     if (previous) {
-      if (previous.kind === 'model') delete this.lists.model;
+      // Only this model: one moved to another IRI may have been read under its new IRI first.
+      if (previous.kind === 'model') {
+        if (this.lists.model?.iri === iri) delete this.lists.model;
+      }
       else remove(this.listOf(previous.kind), previous.summary);
     }
     if (!next) {
