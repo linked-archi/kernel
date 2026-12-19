@@ -4,7 +4,8 @@
  * la-gram writes a model — elements, qualified relationships with their direct
  * triples (`rdf:reifies`), diagrams with laid-out nodes and links.
  *
- *   node scripts/bench-model.mjs --triples 100000 [--view-size 40] [--seed 1] [--language 3.2] [--nesting 0.5] [--out file.ttl]
+ *   node scripts/bench-model.mjs --triples 100000 [--view-size 40] [--seed 1] [--language 3.2] [--nesting 0.5]
+ *     [--overlays 0.1] [--out file.ttl]
  *
  * `--language 3.2` writes the same model in ArchiMate 3.2: each type its 3.2
  * counterpart (a role a business role, a process a business process, a service
@@ -20,6 +21,13 @@
  * Off (0) by default, which writes the model as before. A rule about nesting
  * finds nothing to read in a model without it: core-vis-shapes 0.6.0's
  * `NestedNodeShape` took 112 s on a client's model, and no benchmark showed it.
+ *
+ * `--overlays <share>` draws over each view what core-vis 0.13 says may be drawn over a diagram to present it: the
+ * model has two overlays, and each view has, in one of them, a note, a group with a note inside, a line from the
+ * note to the view's first node and one from the note inside to its first line, and a style laid over that share
+ * of its nodes and of its lines (`arch-vis:styleFor`), a highlight. These are on top of the triples asked for. Off
+ * (0) by default, which writes the model as before: a rule about overlays finds nothing to read in a model without
+ * them, as a rule about nesting did.
  *
  * Elements are of 30 types across the layers; each has two relationships the
  * ArchiMate 4.0 relationship tables permit, to elements of the type they name,
@@ -169,15 +177,18 @@ function layout(members, nesting) {
 /**
  * The model, as Turtle text, and what it holds.
  *
- * @param {{ triples?: number, elements?: number, viewSize?: number, seed?: number, language?: '4.0' | '3.2', nesting?: number }} options
+ * @param {{ triples?: number, elements?: number, viewSize?: number, seed?: number, language?: '4.0' | '3.2', nesting?: number, overlays?: number }} options
  *   `triples`: about how many (or `elements`: exactly how many elements);
  *   `viewSize`: elements a view shows (40); `seed` (1); `language`: ArchiMate
  *   4.0 (the default) or 3.2; `nesting`: the share of a view's other nodes
- *   drawn inside its container, from 0 (the default: none) to 1.
+ *   drawn inside its container, from 0 (the default: none) to 1; `overlays`:
+ *   the share of a view's nodes and lines an overlay lays a style over, from
+ *   0 (the default: no overlay at all) to 1.
  */
 export function generateModel(options = {}) {
   const viewSize = Math.max(1, options.viewSize ?? 40);
   const nesting = Math.min(1, Math.max(0, options.nesting ?? 0));
+  const overlays = Math.min(1, Math.max(0, options.overlays ?? 0));
   const count = options.elements ?? Math.max(TYPES.length, Math.round((options.triples ?? 10000) / TRIPLES_PER_ELEMENT));
   const next = random(options.seed ?? 1);
   const pick = (list) => list[Math.floor(next() * list.length)];
@@ -218,7 +229,7 @@ export function generateModel(options = {}) {
   const views = [];
   for (let first = 0, v = 0; first < count; first += viewSize, v++) {
     const members = elements.slice(first, first + viewSize).concat(elements.slice(first + viewSize, first + viewSize + Math.ceil(viewSize / 10)));
-    const view = { iri: m(`view-${v}`), index: v, members, nodeOf: new Map() };
+    const view = { iri: m(`view-${v}`), index: v, members, nodeOf: new Map(), links: [] };
     for (const e of members) e.views.push(view);
     views.push(view);
   }
@@ -298,7 +309,61 @@ export function generateModel(options = {}) {
       add(link, namedNode(VIS + 'source'), view.nodeOf.get(rel.source));
       add(link, namedNode(VIS + 'target'), view.nodeOf.get(rel.target));
       add(link, namedNode(VIS + 'view'), view.iri);
+      view.links.push(link);
       links++;
+    }
+  }
+
+  // Overlays (core-vis 0.13), with `overlays`: two, each view annotated in one of them, left of its diagram.
+  let overlaid = 0;
+  let highlights = 0;
+  if (overlays > 0) {
+    const inOverlay = namedNode(VIS + 'inOverlay');
+    const sets = ['Board review', 'Architecture review'].map((name, i) => {
+      const overlay = m(`overlay/${i}`);
+      add(overlay, rdfType, namedNode(VIS + 'Overlay'));
+      add(overlay, prefLabel, label(name));
+      return overlay;
+    });
+    const share = (list) => list.filter((_, j) => Math.floor((j + 1) * overlays) > Math.floor(j * overlays));
+    for (const view of views) {
+      const overlay = sets[view.index % sets.length];
+      const figure = (local, type, text, x, y, w, h) => {
+        const node = m(`view-${view.index}/${local}`);
+        add(node, rdfType, namedNode(VIS + type));
+        add(node, namedNode(VIS + 'view'), view.iri);
+        add(node, prefLabel, label(text));
+        add(node, namedNode(VIS + 'bounds-x'), double(x));
+        add(node, namedNode(VIS + 'bounds-y'), double(y));
+        add(node, namedNode(VIS + 'bounds-w'), double(w));
+        add(node, namedNode(VIS + 'bounds-h'), double(h));
+        add(node, inOverlay, overlay);
+        overlaid++;
+        return node;
+      };
+      const line = (local, source, target) => {
+        const link = m(`view-${view.index}/${local}`);
+        add(link, rdfType, namedNode(VIS + 'Link'));
+        add(link, namedNode(VIS + 'source'), source);
+        add(link, namedNode(VIS + 'target'), target);
+        add(link, namedNode(VIS + 'view'), view.iri);
+        add(link, inOverlay, overlay);
+        overlaid++;
+      };
+      const note = figure('overlay-note', 'LabelNode', `To discuss in view ${view.index}`, -260, 0, 185, 80);
+      const group = figure('overlay-group', 'ContainerNode', 'To decide', -260, 120, 220, 160);
+      const inside = figure('overlay-note-inside', 'LabelNode', 'Budget?', -250, 160, 185, 80);
+      add(inside, namedNode(VIS + 'inNode'), group);
+      line('overlay-line', note, view.nodeOf.get(view.members[0]));
+      if (view.links.length > 0) line('overlay-line-on-line', inside, view.links[0]);
+      for (const subject of [...share([...view.nodeOf.values()]), ...share(view.links)]) {
+        const style = namedNode(`${subject.value}/highlight/${view.index % sets.length}`);
+        add(style, rdfType, namedNode(VIS + 'Style'));
+        add(style, inOverlay, overlay);
+        add(style, namedNode(VIS + 'styleFor'), subject);
+        add(style, namedNode(VIS + 'lineColor'), literal('#d93025'));
+        highlights++;
+      }
     }
   }
 
@@ -321,6 +386,9 @@ export function generateModel(options = {}) {
     /** Nodes drawn inside their view's container (`arch-vis:inNode`): none without `nesting`. */
     nested,
     links,
+    /** Nodes and lines in an overlay, and styles an overlay lays over a node or a line: none without `overlays`. */
+    overlaid,
+    highlights,
     /** The faults planted: elements without a name, relationships not permitted (and their sources). */
     faults: {
       unnamed: elements.filter((e) => e.index % UNNAMED_EVERY === UNNAMED_EVERY - 1).map((e) => e.iri.value),
@@ -438,11 +506,12 @@ function main(argv) {
   const seed = Number(arg('seed', '1'));
   const language = arg('language', '4.0');
   const nesting = Number(arg('nesting', '0'));
+  const overlays = Number(arg('overlays', '0'));
   const out = arg(
     'out',
-    `model-${triples}${viewSize === 40 ? '' : `-view${viewSize}`}${language === '3.2' ? '-am3' : ''}${nesting > 0 ? `-nest${nesting}` : ''}.ttl`,
+    `model-${triples}${viewSize === 40 ? '' : `-view${viewSize}`}${language === '3.2' ? '-am3' : ''}${nesting > 0 ? `-nest${nesting}` : ''}${overlays > 0 ? `-overlay${overlays}` : ''}.ttl`,
   );
-  const { text, faults, ...facts } = generateModel({ triples, viewSize, seed, language, nesting });
+  const { text, faults, ...facts } = generateModel({ triples, viewSize, seed, language, nesting, overlays });
   writeFileSync(out, text);
   console.log(JSON.stringify({ out, ...facts, unnamed: faults.unnamed.length, notPermitted: faults.notPermitted.length }));
 }

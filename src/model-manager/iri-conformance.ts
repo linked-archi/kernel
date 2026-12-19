@@ -49,7 +49,7 @@ export interface LayoutReport {
 }
 
 /** The kinds of resource with an identity of their own: `{ns}{kind}/{id}` (the guide's kinds table). */
-const KINDS = 'element|relationship|view|folder|styleset|decision|documentation|stakeholder|provenance';
+const KINDS = 'element|relationship|view|folder|styleset|overlay|decision|documentation|stakeholder|provenance';
 const IN_LAYOUT = new RegExp(`^(?:model(?:/.*)?|graph/[^/#]+|(?:${KINDS})/[^/#].*)$`);
 /**
  * What la-gram minted before DD-41: `{ns}element-{uuid}`, `{ns}node-{uuid}`, and their parts, `{node}-style`;
@@ -78,8 +78,11 @@ const PART_OF = new Set<string>([
   IRI.conceptStyle,
   ...SCHEMA_ITEM_LIST_ELEMENT.map((t) => t.value),
 ]);
-/** What names its owner from a part: a style set's style says the set it is in, `{set}/style/{id}` (core-vis 0.11). */
-const OWNED_BY = new Set<string>([IRI.inStyleSet]);
+/**
+ * What names its owner from a part: a style set's style says the set it is in, `{set}/style/{id}` (core-vis 0.11);
+ * an overlay's style says the node or line it is laid over, `{shape}-highlight-{overlay}` (core-vis 0.13).
+ */
+const OWNED_BY = new Set<string>([IRI.inStyleSet, IRI.styleFor]);
 const NODE_TYPES = new Set<string>([IRI.ArchNode, IRI.ContainerNode, IRI.LabelNode, IRI.ViewReferenceNode]);
 /** A shape's fragment in its view: a line's `link-{id}`, a node's `node-{id}`, either for a shape of no known type. */
 const SHAPE_NAME = { link: /^link-[^/#]+$/, node: /^node-[^/#]+$/, either: /^(?:node|link)-[^/#]+$/ };

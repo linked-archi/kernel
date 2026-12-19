@@ -8,7 +8,8 @@
  * RDF, not canvas state: each copied concept's own triples — its types, name, definition and other
  * properties, with its folder — each copied relationship's resource and its triple, and each copied
  * placement's triples and what hangs off it (its route, its moved name's label node, its styles, looks and
- * label expressions), as the source view holds them; with where it came from. A placement's nested
+ * label expressions, the styles its model's overlays lay over it), as the source view holds them; with where it
+ * came from. A placement's nested
  * placements go with it; a link goes when both its ends do.
  *
  * ## The paste
@@ -18,7 +19,9 @@
  * definition only; what else the original has is counted as left out, except what identifies it and what
  * records its edits, which a copy never has (KReq 4.21, 4.22). In the same model it goes into the original's
  * folder. The placements are read back through a view manager over the copy and placed by the code
- * *Duplicate view* uses (`placement-copy.ts`).
+ * *Duplicate view* uses (`placement-copy.ts`). What was in an overlay (core-vis 0.13) is pasted into that overlay
+ * where the target model has it — the model it was copied from, unless the overlay has been deleted since — and
+ * as part of the diagram otherwise, without the overlay's highlights.
  */
 
 import { DataFactory } from 'n3';
@@ -189,13 +192,15 @@ function conceptQuads(store: RdfStore, iri: string, modelIri: string): Quad[] {
  * them before), or `{node}/style`, `{link}/points/0`, `{link}/label` — and through its style, its label
  * expressions, its moved name and its route's cells and points, which may be named otherwise (another
  * tool's, or shared). And the style its style is based on (core-vis 0.11) — a set's named style, its concept's
- * saved look — whose values a paste writes in where it may not stay based on it; never the set itself.
+ * saved look — whose values a paste writes in where it may not stay based on it; never the set itself. And the
+ * styles the model's overlays lay over it (core-vis 0.13's `arch-vis:styleFor`), which name the placement and are
+ * named by nothing: its highlights, with what they are based on; never the overlay itself.
  */
 function placementQuads(store: RdfStore, placementIri: string): Quad[] {
   const FOLLOWED = new Set([IRI.visStyle, IRI.labelExpression, IRI.visLabel, IRI.points, IRI.rdfFirst, IRI.rdfRest, IRI.basedOn]);
   const quads: Quad[] = [];
   const seen = new Set<string>();
-  const queue: Term[] = [nn(placementIri)];
+  const queue: Term[] = [nn(placementIri), ...store.getQuads(null, T.styleFor, nn(placementIri), MODEL_GRAPH).map((q) => q.subject)];
   while (queue.length > 0) {
     const subject = queue.shift()!;
     const key = `${subject.termType}:${subject.value}`;

@@ -435,6 +435,8 @@ export interface LookSources {
    * named style's — the styles of its set based on it, each for a context — or its concept's own looks for each.
    */
   basedOnContextLooks?: Record<string, Record<string, Appearance>>;
+  /** The style each overlay lays over it (core-vis 0.13's `arch-vis:styleFor`), by the overlay's IRI: a highlight. */
+  overlayAppearances?: Record<string, Appearance>;
 }
 
 /**
@@ -456,12 +458,20 @@ export function baseLook(sources: LookSources, base: string | undefined, context
  *
  * A named style, or its concept's own look, is drawn only where one of its styles is based on it. `undefined` when
  * nothing sets a value. Never `basedOn`: what it names is read already.
+ *
+ * `overlays` are the overlays drawn (core-vis 0.13; KD-48), which is the caller's choice and not in the model. The style
+ * each lays over the diagram element comes before all of the above, then the style that one is based on; of several
+ * overlays, the first given first. An overlay not given is not drawn: its style is left out.
  */
-export function drawnLook(sources: LookSources, context?: string): Appearance | undefined {
+export function drawnLook(sources: LookSources, context?: string, overlays: readonly string[] = []): Appearance | undefined {
   const own = sources.appearance;
   const forContext = context ? sources.contextAppearances?.[context] : undefined;
   // From the last to win to the first: each layer's values over those under it.
   const layers = [baseLook(sources, own?.basedOn, context), own, baseLook(sources, forContext?.basedOn, context), forContext];
+  for (const overlay of [...overlays].reverse()) {
+    const laidOver = sources.overlayAppearances?.[overlay];
+    if (laidOver) layers.push(baseLook(sources, laidOver.basedOn, context), laidOver);
+  }
   const look: Record<string, unknown> = {};
   for (const layer of layers) Object.assign(look, lookValues(layer));
   return appearanceOrNone(look as Appearance);

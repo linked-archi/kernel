@@ -142,6 +142,19 @@ describe('writeTurtle', () => {
     expect(readByN3(ttl)).toEqual(canonical(quads));
   });
 
+  it('writes an overlay with its kind’s prefix, its style as a part of the shape it is laid over (core-vis 0.13, R2)', () => {
+    const overlay = `${NS}overlay/5d0c8a3e-6f1b-4c2d-9e7a-0b1c2d3e4f5a`;
+    const node = `${VIEW}#node-e1f2a3b4-5c6d-4e7f-8a9b-0c1d2e3f4a5b`;
+    const VIS = 'https://meta.linked.archi/core-vis#';
+    const quads = [...layoutModel(), t(overlay, `${RDF}type`, `${VIS}Overlay`), t(`${node}-highlight-0f1e2d3c`, `${VIS}inOverlay`, overlay), t(`${node}-highlight-0f1e2d3c`, `${VIS}styleFor`, node)];
+    const ttl = writeTurtle(quads, { prefixes: KNOWN, onlyUsed: true, model: MODEL });
+    expect(ttl).toContain(`@prefix mo: <${NS}overlay/>.`);
+    expect(ttl).toContain('mo:5d0c8a3e-6f1b-4c2d-9e7a-0b1c2d3e4f5a a arch-vis:Overlay');
+    expect(ttl).toContain('mv3ef7da72:node-e1f2a3b4-5c6d-4e7f-8a9b-0c1d2e3f4a5b-highlight-0f1e2d3c arch-vis:inOverlay mo:5d0c8a3e-6f1b-4c2d-9e7a-0b1c2d3e4f5a');
+    expect(ttl).toContain('arch-vis:styleFor mv3ef7da72:node-e1f2a3b4-5c6d-4e7f-8a9b-0c1d2e3f4a5b');
+    expect(readByN3(ttl)).toEqual(canonical(quads));
+  });
+
   it('is read back as written, by N3.js and by Oxigraph (R8)', () => {
     const quads = layoutModel();
     const ttl = writeTurtle(quads, { prefixes: KNOWN, onlyUsed: true, model: MODEL });

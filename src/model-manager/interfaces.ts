@@ -87,6 +87,17 @@ export interface NodeInfo {
   figure?: FigureInfo;
   /** How an element's placement looks, from its own style; a figure's is in its {@link figure}. */
   appearance?: Appearance;
+  /**
+   * The overlay it is in (core-vis 0.13's `arch-vis:inOverlay`): a group, a shape or a note drawn over the diagram
+   * to present it, and drawn only where that overlay is. Absent, it is the diagram's own. Never set for an element's
+   * placement or a reference: what stands for a model concept is in no overlay.
+   */
+  overlay?: string;
+  /**
+   * How each overlay that lays a style over it has it look (core-vis 0.13's `arch-vis:styleFor`), by the overlay's
+   * IRI: a highlight, drawn where that overlay is, before every other look (`drawnLook`).
+   */
+  overlayAppearances?: Record<string, Appearance>;
 }
 
 /**
@@ -153,9 +164,19 @@ export interface LinkInfo {
    * A line standing for no relationship — a core-vis `arch-vis:Link` with no
    * `arch-vis:archRelationship`, drawn from a note or another figure to what it
    * points at. Its `relationshipIri` is then the link's own IRI, and its ends'
-   * `…ElementIri` a figure's node where the end is a figure.
+   * `…ElementIri` a figure's node where the end is a figure. An end may be a
+   * line (core-vis 0.13): a note about a relationship points at its line. That
+   * end's `…ElementIri` is the relationship the line draws, or, for a line that
+   * draws none, that line's own IRI.
    */
   connector?: boolean;
+  /**
+   * The overlay a line standing for no relationship is in (core-vis 0.13's `arch-vis:inOverlay`), drawn only
+   * where that overlay is. A line with an end in an overlay is in that overlay.
+   */
+  overlay?: string;
+  /** How each overlay that lays a style over the line has it look, as a node's {@link NodeInfo.overlayAppearances}. */
+  overlayAppearances?: Record<string, Appearance>;
   /** A connector's text (`skos:prefLabel`): what a line from a note says. */
   text?: string;
   /**
@@ -318,9 +339,11 @@ export interface ViewManager {
    * no model element; `parentIri` names the element or figure it is drawn
    * inside. Returns the node's IRI, which is the figure's key wherever an
    * element's IRI keys a node (`getNode`, `updateNodeBounds`, `setNodeParent`,
-   * `removeElementFromView`).
+   * `removeElementFromView`). `overlay` puts it in one of the model's overlays
+   * (core-vis 0.13) — not a reference, which stands for a view — and it is then
+   * drawn inside `parentIri` only when that node is in the same overlay.
    */
-  addFigure?(viewIri: string, figure: FigureInfo & { bounds: Bounds; parentIri?: string }, iri?: string): string;
+  addFigure?(viewIri: string, figure: FigureInfo & { bounds: Bounds; parentIri?: string; overlay?: string }, iri?: string): string;
   /** A figure's text (`skos:prefLabel`), or none. */
   setFigureText?(viewIri: string, nodeIri: string, text: string | undefined): void;
   /** A node's drawing order (`arch-vis:zOrder`, core-vis 0.10), by node IRI; 0 or `undefined` writes none. */
@@ -372,19 +395,51 @@ export interface ViewManager {
   /**
    * Draw a line standing for no relationship between two nodes of a diagram
    * view (placements or figures; an element's IRI names its first placement)
-   * — a note pointing at what it is about.
+   * — a note pointing at what it is about. An end may be a line of the view
+   * (core-vis 0.13), by its link's IRI or its relationship's: a note about a
+   * relationship points at its line.
    * Returns the link's IRI, its key wherever a relationship's IRI keys a link
    * (`updateLinkWaypoints`, `setLinkLabel`, `removeRelationshipFromView`), or
-   * `undefined` when an end is not a node of the view.
+   * `undefined` when an end is not a node or a line of the view.
+   *
+   * `overlay` puts the line in one of the model's overlays. A line with an end
+   * in an overlay is in that overlay, whatever is asked for; one whose ends
+   * are in two overlays is not made (core-vis-shapes 0.9.0).
    */
   addConnector?(
     viewIri: string,
     ends: { sourceNodeIri: string; targetNodeIri: string },
     waypoints?: Point[],
     iri?: string,
+    overlay?: string,
   ): string | undefined;
-  /** Re-point such a line's ends at other nodes of its view. */
+  /**
+   * Re-point such a line's ends at other nodes or lines of its view. The line goes into the overlay an end is in,
+   * with the lines that end on it; nothing changes where its ends would be in two overlays, or where an end is the
+   * line itself or a line that ends on it.
+   */
   reconnectConnector?(viewIri: string, linkIri: string, ends: { sourceNodeIri: string; targetNodeIri: string }): void;
+  /**
+   * Move a figure — a group, a shape, a note — or a line standing for no relationship into one of the model's
+   * overlays, or, `undefined`, out of its overlay into the diagram (core-vis 0.13's `arch-vis:inOverlay`). What
+   * keeps the diagram whole goes with it (core-vis-shapes 0.9.0): the nodes drawn inside it, at any depth; the
+   * lines that end on any of them, and the lines that end on those — a line moved out stays where its other end is
+   * in the overlay. A node whose container does not move with it is drawn inside nothing afterwards.
+   *
+   * Nothing changes for an element's placement, a reference or a relationship's line; for a figure that holds one
+   * of them, moved into an overlay; for an IRI that is no overlay of the model; or where a line would have its
+   * ends in two overlays.
+   */
+  setOverlay?(viewIri: string, iri: string, overlayIri: string | undefined): void;
+  /** The quads {@link setOverlay} removes and adds, read before anything changes. */
+  setOverlayQuads?(viewIri: string, iri: string, overlayIri: string | undefined): { removed: Quad[]; added: Quad[] };
+  /**
+   * Set how one of the model's overlays has a node or a link of the view look: a highlight (core-vis 0.13), a
+   * style that names the overlay and what it is laid over (`arch-vis:styleFor`), and is none of that diagram
+   * element's own styles. As {@link setAppearance}: a value sets it, `null` takes it away, and a style left saying
+   * nothing goes. For every presentation context. `basedOn` may name a style set's style, and no other.
+   */
+  setOverlayAppearance?(viewIri: string, iri: string, overlayIri: string, changes: AppearanceChanges): void;
   collectNodeQuads(viewIri: string, elementIri: string): Quad[];
   getNodes(viewIri: string): NodeInfo[];
   getNode(viewIri: string, elementIri: string): NodeInfo | undefined;

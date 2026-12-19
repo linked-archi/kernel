@@ -19,6 +19,7 @@ import { contextNameChange } from '../context-names.js';
 import { pictureChange } from '../element-pictures.js';
 import { conceptStyleChange } from '../concept-styles.js';
 import { layoutReport } from '../iri-conformance.js';
+import { newOverlayChange } from '../overlays.js';
 import { newNamedStyleChange, newStyleSetChange } from '../style-sets.js';
 import { IRI, T, langLiteral, nn, quadKey, triple } from '../vocabulary.js';
 
@@ -286,6 +287,34 @@ describe('what la-gram mints (R11, R12)', () => {
     // In the layout, every one of them: a resource of its own, or a part under its one owner.
     const report = layoutReport(store.getQuads(null, null, null))!;
     expect(Object.values(report.iris).flat()).toEqual([]);
+  });
+
+  it('names an overlay `{ns}overlay/{uuid}`, and its style under the node or line it is laid over (core-vis 0.13)', () => {
+    store.addQuads([triple(nn(MODEL), T.rdfType, T.Model)]);
+    const a = deps.elements.createElement(`${AM4}ApplicationComponent`, MODEL, { label: 'A' }).value;
+    const view = deps.views.createView('Diagram', undefined, { modelIri: MODEL }).value;
+    const node = deps.views.addElementToView(view, a, { x: 0, y: 0, width: 120, height: 55 });
+    const overlay = newOverlayChange(store, MODEL, 'Board review');
+    store.addQuads(overlay.add);
+    expect(overlay.iri).toMatch(new RegExp(`^${NS}overlay/${UUID}$`));
+    const note = deps.views.addFigure(view, { kind: 'note', text: 'Retiring in 2027', bounds: { x: 0, y: 200, width: 185, height: 80 }, overlay: overlay.iri });
+    const line = deps.views.addConnector(view, { sourceNodeIri: note, targetNodeIri: node }, [{ x: 60, y: 120 }])!;
+    for (const laidOver of [node, note, line]) {
+      deps.views.setOverlayAppearance(view, laidOver, overlay.iri, { lineColor: '#d93025' });
+      expect(store.getQuads(null, T.styleFor, nn(laidOver)).map((q) => q.subject.value)).toEqual([
+        expect.stringMatching(new RegExp(`^${laidOver.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-highlight-[0-9a-f]{8}$`)),
+      ]);
+    }
+    // In the layout, every one of them: a resource of its own, a shape in its view, or a part under its one owner.
+    const report = layoutReport(store.getQuads(null, null, null))!;
+    expect(Object.values(report.iris).flat()).toEqual([]);
+    // Under a shape named in its view's path, as a converter names one: joined as that shape's parts are, and a
+    // part under its owner — the report names the shape alone, which la-gram's view does not name so.
+    const nested = `${view}/node/id-n42`;
+    store.addQuads([triple(nn(nested), T.rdfType, T.ContainerNode), triple(nn(nested), T.visView, nn(view))]);
+    deps.views.setOverlayAppearance(view, nested, overlay.iri, { fillColor: '#ffd600' });
+    expect(store.getQuads(null, T.styleFor, nn(nested)).map((q) => q.subject.value)).toEqual([expect.stringMatching(new RegExp(`^${view}/node/id-n42/highlight/[0-9a-f]{8}$`))]);
+    expect(Object.values(layoutReport(store.getQuads(null, null, null))!.iris).flat()).toEqual([nested]);
   });
 
   it('mints a relationship drawn with no model named in its source’s model’s namespace', () => {

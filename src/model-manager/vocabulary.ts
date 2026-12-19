@@ -147,6 +147,14 @@ export const IRI = {
   usesStyleSet: VIS + 'usesStyleSet',
   basedOn: VIS + 'basedOn',
   conceptStyle: VIS + 'conceptStyle',
+  /**
+   * What is drawn over a model's diagrams to present them, and may be left out (core-vis 0.13): a named set, the
+   * model's; the overlay a note, a shape, a group, a line that draws no relationship or a style is in; and the node
+   * or line an overlay's style is laid over, a highlight.
+   */
+  Overlay: VIS + 'Overlay',
+  inOverlay: VIS + 'inOverlay',
+  styleFor: VIS + 'styleFor',
   /** What a label says (core-vis 0.7): an `arch-vis:LabelExpression`, its text, the notation set it is for. */
   labelExpression: VIS + 'labelExpression',
   LabelExpression: VIS + 'LabelExpression',

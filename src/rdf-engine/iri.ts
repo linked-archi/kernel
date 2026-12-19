@@ -16,10 +16,10 @@
  *
  * ```
  * {ns}model                              the arch:Model
- * {ns}{kind}/{uuid}                      an element, relationship, view, folder or style set
+ * {ns}{kind}/{uuid}                      an element, relationship, view, folder, style set or overlay
  * {view}#node-{uuid}  {view}#link-{uuid} a shape drawn in a view, named in the view's IRI
  * {owner}/{part}[/{key}]                 a part: {concept}/name/{context}, {folder}/item/{digest}, …
- * {shape}-{part}[-{key}]                 a shape's part: {node}-style, {link}-points-{i}, {link}-point-{i}, …
+ * {shape}-{part}[-{key}]                 a shape's part: {node}-style, {node}-highlight-{overlay}, {link}-points-{i}, …
  * {ns}graph/model|semantic|views         the DD-15 graphs, at rest only
  * ```
  *
@@ -70,9 +70,10 @@ export function uuid(): string {
 
 /**
  * Kinds of resource minted in a model's namespace, `{ns}{kind}/{uuid}` — a style set's too (core-vis 0.11's
- * `arch-vis:StyleSet`, kept in the model). A shape is minted in its view: {@link mintShapeIri}.
+ * `arch-vis:StyleSet`, kept in the model), and an overlay's (core-vis 0.13's `arch-vis:Overlay`). A shape is
+ * minted in its view: {@link mintShapeIri}.
  */
-export type MintKind = 'element' | 'relationship' | 'view' | 'folder' | 'styleset';
+export type MintKind = 'element' | 'relationship' | 'view' | 'folder' | 'styleset' | 'overlay';
 
 /** Kinds of shape drawn in a view. */
 export type ShapeKind = 'node' | 'link';

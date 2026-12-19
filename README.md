@@ -9,6 +9,8 @@ Linked.Archi workspace. Its repository: <https://github.com/linked-archi/kernel>
 - creating, changing and deleting elements, relationships and views with exactly the triples la-gram writes;
 - how diagrams look: a diagram element's own styles, style sets of named styles to share, a concept's own look
   (core-vis 0.11), and a notation based on another (core-vis 0.12);
+- overlays (core-vis 0.13): notes, shapes, lines and highlights drawn over a diagram to present it, which are no
+  part of the diagram and may be left out. They are optional: a model need have none;
 - diff and three-way merge;
 - SHACL validation;
 - model questions;

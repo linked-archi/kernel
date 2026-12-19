@@ -132,11 +132,16 @@ export function relationshipClassOf(store: RdfStore, relationshipIri: string): s
  * What goes with a diagram element or a concept that nothing else uses: a
  * node's or a link's own styles (`arch-vis:style`, each context's too) and the label expressions they
  * gives (core-vis 0.7), a concept's SKOS-XL names and pictures (core 0.5.0) and its own looks (core-vis 0.11's
- * `arch-vis:conceptStyle`) — each only when no other subject points at it.
+ * `arch-vis:conceptStyle`) — each only when no other subject points at it. And the styles the model's overlays
+ * lay over a node or a link (core-vis 0.13's `arch-vis:styleFor`; KD-48): a highlight names what it highlights, and goes
+ * with it.
  */
 function ownedQuads(store: RdfStore, subject: Term): Quad[] {
   // Its own looks: its diagram elements, based on them, go with it too.
   const quads: Quad[] = [...conceptStyleQuads(store, subject.value)];
+  for (const laidOver of store.getQuads(null, T.styleFor, subject as NamedNode)) {
+    quads.push(...store.getQuads(laidOver.subject as NamedNode, null, null));
+  }
   const alone = (predicate: NamedNode, object: Term) => store.getQuads(null, predicate, object as NamedNode).length <= 1;
   for (const style of store.getQuads(subject as NamedNode, T.visStyle)) {
     if (style.object.termType === 'Literal' || !alone(T.visStyle, style.object)) continue;

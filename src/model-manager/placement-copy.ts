@@ -12,9 +12,14 @@
  * A style based on another (core-vis 0.11) stays based on it where the target may be (`keepsBase`), and is
  * detached otherwise — the base's looks for each presentation written on the copy's style for it — so that a copy
  * looks as its original did either way, in every presentation.
+ *
+ * What is in an overlay (core-vis 0.13; KD-48) is copied into that overlay where the target has it, as the same model
+ * does. Where it has not — another model, or the overlay deleted since the copy was made — the target's view
+ * manager puts a figure or a line in the diagram, and writes no style for the overlay: a highlight is nothing
+ * without its overlay.
  */
 
-import { detachedLooks, type LookSources } from './appearance.js';
+import { baseLook, detachedLook, detachedLooks, type LookSources } from './appearance.js';
 import type { Bounds, FigureInfo, LinkInfo, Point, ViewManager } from './interfaces.js';
 
 /**
@@ -71,6 +76,17 @@ export function copyPlacements(
    * or with what a base gave written in (`detachedLooks`), its looks for each presentation too.
    */
   const copiedLooks = (sources: LookSources, drawn: string | undefined) => detachedLooks(sources, (base) => !keepsBase(base, drawn));
+  /**
+   * The styles the overlays lay over a node or a line, on its copy — written for an overlay the target has, and
+   * for no other. One based on a set's style stays so where the target may be — as a figure's style is, never on a
+   * concept's own look — and has the base's values for every presentation written in otherwise.
+   */
+  const copyHighlights = (sources: LookSources, copied: string) => {
+    for (const [overlay, look] of Object.entries(sources.overlayAppearances ?? {})) {
+      const detached = look.basedOn && !keepsBase(look.basedOn, undefined);
+      target.setOverlayAppearance?.(targetViewIri, copied, overlay, detached ? detachedLook(look, baseLook(sources, look.basedOn)) : look);
+    }
+  };
 
   const nodes = source.getNodes(sourceViewIri).filter((node) => !options.nodes || options.nodes.has(node.nodeIri));
   const copies = new Map<string, string>();
@@ -81,7 +97,14 @@ export function copyPlacements(
     // A figure's look for every presentation is in it: copied with it, based on what it was or detached.
     const looks = copiedLooks({ ...node, appearance: figure ?? node.appearance }, drawn);
     const copied = figure
-      ? target.addFigure!(targetViewIri, { ...figure, basedOn: undefined, ...looks.appearance, bounds: moved(node.bounds) })
+      ? target.addFigure!(targetViewIri, {
+          ...figure,
+          basedOn: undefined,
+          ...looks.appearance,
+          bounds: moved(node.bounds),
+          // A group, a shape or a note of an overlay, in that overlay where the target has it.
+          ...(node.overlay ? { overlay: node.overlay } : {}),
+        })
       : target.addElementToView(targetViewIri, concept(node.elementIri), moved(node.bounds), { another: true });
     copies.set(node.nodeIri, copied);
     // Looking as it did: a figure's appearance is copied with it; its label saying what it said.
@@ -89,6 +112,7 @@ export function copyPlacements(
     for (const [context, look] of Object.entries(looks.contextAppearances ?? {})) target.setAppearance!(targetViewIri, copied, look, context);
     for (const label of node.labelExpressions ?? []) target.setLabelExpression!(targetViewIri, copied, label.context, label.expression);
     if (node.zOrder) target.setNodeZOrder?.(targetViewIri, copied, node.zOrder);
+    copyHighlights(node, copied);
   }
   for (const node of nodes) {
     const parent = node.parentNodeIri ? copies.get(node.parentNodeIri) : undefined;
@@ -101,6 +125,7 @@ export function copyPlacements(
     const looks = copiedLooks(link, drawn);
     if (looks.appearance) target.setAppearance!(targetViewIri, copied, looks.appearance);
     for (const [context, look] of Object.entries(looks.contextAppearances ?? {})) target.setAppearance!(targetViewIri, copied, look, context);
+    copyHighlights(link, copied);
   };
   let pending = source.getLinks(sourceViewIri).filter((link) => !options.links || options.links.has(link.linkIri));
   for (;;) {
@@ -108,10 +133,11 @@ export function copyPlacements(
       const end = (iri: string) => copies.get(iri) ?? linkCopies.get(iri);
       const sourceNodeIri = end(link.sourceNodeIri);
       const targetNodeIri = end(link.targetNodeIri);
-      // A connector joins figures, copied already.
+      // A connector joins nodes, copied already, or lines (core-vis 0.13): it waits for a line it ends on, and is
+      // left out where an end is never copied. In its overlay where the target has it; an end's overlay decides.
       if (link.connector) {
-        const copied =
-          sourceNodeIri && targetNodeIri ? target.addConnector!(targetViewIri, { sourceNodeIri, targetNodeIri }, route(link.waypoints)) : undefined;
+        if (!sourceNodeIri || !targetNodeIri) return true;
+        const copied = target.addConnector!(targetViewIri, { sourceNodeIri, targetNodeIri }, route(link.waypoints), undefined, link.overlay);
         if (!copied) return false;
         linkCopies.set(link.linkIri, copied);
         copyLinkLooks(link, copied, undefined);

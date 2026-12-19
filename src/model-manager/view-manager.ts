@@ -46,6 +46,36 @@
  * A relationship whose source or target is another relationship is drawn to
  * that relationship's link: the end is the link, not a node (core-vis 0.6). A
  * link therefore needs the links it ends on drawn first, and goes with them.
+ * A line that stands for no relationship may end on a line too (core-vis
+ * 0.13): a note about a relationship points at its line.
+ *
+ * ## Overlays (core-vis 0.13; KReq 4.28, KD-48)
+ *
+ * What is drawn over a diagram to present it, and may be left out, is in one
+ * of the model's overlays (`arch-vis:Overlay`, `overlays.ts`): a group, a
+ * shape, a note or a line that draws no relationship says so itself
+ * (`arch-vis:inOverlay`); what draws an element or a relationship, or opens a
+ * view, never does. A highlight is a style that names its overlay and the node
+ * or line it is laid over (`arch-vis:styleFor`), and is none of that one's own
+ * styles (`arch-vis:style`), so the diagram's statements are the same with the
+ * overlay and without it. Whether an overlay is drawn is the reader's choice
+ * and not in the model: {@link getNodes} and {@link getLinks} give everything,
+ * each with its overlay, and the caller leaves out what it does not draw.
+ *
+ * ```turtle
+ * mv{hash}:node-{n}  a arch-vis:LabelNode ;           # a post-it of an overlay
+ *         arch-vis:view mv:{v} ;
+ *         arch-vis:inOverlay mo:{o} .
+ *
+ * mv{hash}:link-{l}-highlight-{hash}  a arch-vis:Style ;   # a highlight of that overlay
+ *         arch-vis:inOverlay mo:{o} ;
+ *         arch-vis:styleFor mv{hash}:link-{l} ;
+ *         arch-vis:lineColor "#d0021b" .
+ * ```
+ *
+ * A line with an end in an overlay is in that overlay, and a node and the node
+ * it is drawn inside are in the same overlay or in none (core-vis-shapes
+ * 0.9.0): what makes, moves and re-points them keeps both.
  *
  * Nodes and links are minted in their view's IRI, `{view}#node-{uuid}`
  * (`rdf-engine/iri.ts`, `mintShapeIri`).
@@ -303,6 +333,8 @@ export class OxigraphViewManager implements ViewManager {
       // …and its own styles, with the label expressions they give, as when it is removed alone.
       quads.push(...this.ownStylesQuads(node.subject));
       quads.push(...this.blankStyleQuads(node.subject));
+      // …and the overlays' styles laid over it (core-vis 0.13), which would be laid over nothing.
+      quads.push(...this.laidOverQuads(node.subject));
     }
     // …and every membership statement naming it. The concepts themselves stay.
     quads.push(...this.read(null, T.inView, view));
@@ -362,7 +394,7 @@ export class OxigraphViewManager implements ViewManager {
     return nodeIri;
   }
 
-  addFigure(viewIri: string, figure: FigureInfo & { bounds: Bounds; parentIri?: string }, iri?: string): string {
+  addFigure(viewIri: string, figure: FigureInfo & { bounds: Bounds; parentIri?: string; overlay?: string }, iri?: string): string {
     const view = nn(viewIri);
     const nodeIri = iri ?? this.mintShape(viewIri, 'node');
     const node = nn(nodeIri);
@@ -382,8 +414,12 @@ export class OxigraphViewManager implements ViewManager {
     }
     // Its text as given — an empty one too: a reference's drawn as nothing, where none of its own shows its view's name.
     if (figure.text !== undefined) quads.push(triple(node, T.prefLabel, langLiteral(figure.text)));
+    // In one of the model's overlays (core-vis 0.13) — never what stands for a view, which is the diagram's.
+    const overlay = !opens && figure.overlay && this.isOverlay(figure.overlay) ? figure.overlay : undefined;
+    if (overlay) quads.push(triple(node, T.inOverlay, nn(overlay)));
     const [parentNode] = figure.parentIri ? this.nodeIrisFor(viewIri, figure.parentIri) : [];
-    if (parentNode && parentNode !== nodeIri) quads.push(triple(node, T.inNode, nn(parentNode)));
+    // Drawn inside a node of the same overlay, or — in none — of the diagram (core-vis-shapes 0.9.0).
+    if (parentNode && parentNode !== nodeIri && this.overlayOf(nn(parentNode)) === overlay) quads.push(triple(node, T.inNode, nn(parentNode)));
     this.store.addQuads(quads);
     // How it looks, as a copied view's figure does — and the style it is based on (core-vis 0.11).
     const appearance = appearanceOrNone(Object.fromEntries(STYLE_KEYS.map((key) => [key, figure[key]])) as Appearance);
@@ -520,6 +556,8 @@ export class OxigraphViewManager implements ViewManager {
       // for each — with what its label says, and one a converter wrote for it alone.
       quads.push(...this.ownStylesQuads(node));
       quads.push(...this.blankStyleQuads(node));
+      // And the overlays' styles laid over it (core-vis 0.13): a highlight goes with what it highlights.
+      quads.push(...this.laidOverQuads(node));
       // What was drawn inside it is no longer inside anything.
       quads.push(...this.read(null, T.inNode, node));
       // Links ending at this node cannot outlive it.
@@ -536,8 +574,10 @@ export class OxigraphViewManager implements ViewManager {
     const known = this.cache?.get(viewIri)?.nodes;
     if (known) return known.slice();
     const nodes: NodeInfo[] = [];
+    // The overlays' styles, read once for the view and not a node at a time (Task 22).
+    const laidOver = this.laidOverIndex();
     for (const q of this.read(null, T.visView, nn(viewIri))) {
-      const info = this.readNode(q.subject);
+      const info = this.readNode(q.subject, laidOver);
       if (info) nodes.push(info);
     }
     // In IRI order, as a view is drawn where zOrders tie (DD-45): a store gives them in the order they were loaded
@@ -561,7 +601,10 @@ export class OxigraphViewManager implements ViewManager {
     const [nodeIri] = this.nodeIrisFor(viewIri, elementIri);
     if (!nodeIri) return;
     const node = nn(nodeIri);
-    const [parentIri] = parentElementIri ? this.nodeIrisFor(viewIri, parentElementIri) : [];
+    const [asked] = parentElementIri ? this.nodeIrisFor(viewIri, parentElementIri) : [];
+    // A node and the node it is drawn inside are in the same overlay, or in none (core-vis-shapes 0.9.0): asked
+    // inside a node of another, it is drawn inside nothing.
+    const parentIri = asked && this.overlayOf(nn(asked)) === this.overlayOf(node) ? asked : undefined;
     const current = this.read(node, T.inNode);
     if (current.length === 1 && current[0].object.value === parentIri) return;
     this.remove(current);
@@ -631,11 +674,15 @@ export class OxigraphViewManager implements ViewManager {
     ends: { sourceNodeIri: string; targetNodeIri: string },
     waypoints?: Point[],
     iri?: string,
+    overlay?: string,
   ): string | undefined {
-    // A node, or an element (its first placement), or a figure.
-    const sourceNodeIri = this.nodeIrisFor(viewIri, ends.sourceNodeIri)[0];
-    const targetNodeIri = this.nodeIrisFor(viewIri, ends.targetNodeIri)[0];
+    // A node, or an element (its first placement), or a figure — or a line of the view (core-vis 0.13).
+    const sourceNodeIri = this.connectorEnd(viewIri, ends.sourceNodeIri);
+    const targetNodeIri = this.connectorEnd(viewIri, ends.targetNodeIri);
     if (!sourceNodeIri || !targetNodeIri || sourceNodeIri === targetNodeIri) return undefined;
+    // In the overlay an end is in, whatever is asked for; with its ends in two, not made (core-vis-shapes 0.9.0).
+    const inOverlay = this.connectorOverlay([sourceNodeIri, targetNodeIri], overlay && this.isOverlay(overlay) ? overlay : undefined);
+    if (inOverlay === null) return undefined;
     const linkIri = iri ?? this.mintShape(viewIri, 'link');
     const link = nn(linkIri);
     // A link with no arch-vis:archRelationship: drawing, no relationship in the model, no arch:inView.
@@ -644,6 +691,7 @@ export class OxigraphViewManager implements ViewManager {
       triple(link, T.visView, nn(viewIri)),
       triple(link, T.visSource, nn(sourceNodeIri)),
       triple(link, T.visTarget, nn(targetNodeIri)),
+      ...(inOverlay ? [triple(link, T.inOverlay, nn(inOverlay))] : []),
     ]);
     if (waypoints && waypoints.length > 0) this.writePoints(link, waypoints);
     return linkIri;
@@ -652,15 +700,81 @@ export class OxigraphViewManager implements ViewManager {
   reconnectConnector(viewIri: string, linkIri: string, ends: { sourceNodeIri: string; targetNodeIri: string }): void {
     const link = nn(linkIri);
     if (!this.isConnector(link) || !this.objects(link, T.visView).includes(viewIri)) return;
-    const sourceNodeIri = this.nodeIrisFor(viewIri, ends.sourceNodeIri)[0];
-    const targetNodeIri = this.nodeIrisFor(viewIri, ends.targetNodeIri)[0];
+    const sourceNodeIri = this.connectorEnd(viewIri, ends.sourceNodeIri);
+    const targetNodeIri = this.connectorEnd(viewIri, ends.targetNodeIri);
     if (!sourceNodeIri || !targetNodeIri || sourceNodeIri === targetNodeIri) return;
+    // Not on itself, nor on a line that ends on it: a line is drawn after the lines it ends on.
+    if (this.endsOn(sourceNodeIri, linkIri) || this.endsOn(targetNodeIri, linkIri)) return;
     const stale: Quad[] = [];
     if (this.objects(link, T.visSource)[0] !== sourceNodeIri) stale.push(...this.read(link, T.visSource));
     if (this.objects(link, T.visTarget)[0] !== targetNodeIri) stale.push(...this.read(link, T.visTarget));
     if (stale.length === 0) return;
-    this.remove(stale);
-    this.store.addQuads([triple(link, T.visSource, nn(sourceNodeIri)), triple(link, T.visTarget, nn(targetNodeIri))]);
+    // In the overlay an end is in, with the lines that end on it — else where it was (core-vis-shapes 0.9.0).
+    const current = this.overlayOf(link);
+    const wanted = this.connectorOverlay([sourceNodeIri, targetNodeIri], current);
+    if (wanted === null) return;
+    const moved = wanted === current ? { removed: [], added: [] } : this.overlayMove([linkIri], wanted, new Map([[linkIri, [sourceNodeIri, targetNodeIri]]]));
+    if (!moved) return;
+    this.remove([...stale, ...moved.removed]);
+    this.store.addQuads([triple(link, T.visSource, nn(sourceNodeIri)), triple(link, T.visTarget, nn(targetNodeIri)), ...moved.added]);
+  }
+
+  // ── Overlays (core-vis 0.13; KReq 4.28, KD-48) ─────────────────────────
+
+  setOverlay(viewIri: string, iri: string, overlayIri: string | undefined): void {
+    const { removed, added } = this.setOverlayQuads(viewIri, iri, overlayIri);
+    this.remove(removed);
+    if (added.length > 0) this.store.addQuads(added);
+  }
+
+  setOverlayQuads(viewIri: string, iri: string, overlayIri: string | undefined): { removed: Quad[]; added: Quad[] } {
+    const unchanged = { removed: [], added: [] };
+    if (!this.objects(nn(iri), T.visView).includes(viewIri)) return unchanged;
+    if (overlayIri !== undefined && !this.isOverlay(overlayIri)) return unchanged;
+    return this.overlayMove([iri], overlayIri) ?? unchanged;
+  }
+
+  setOverlayAppearance(viewIri: string, iri: string, overlayIri: string, changes: AppearanceChanges): void {
+    const subject = nn(iri);
+    // A node or a link of this view, named by its own IRI, and one of the model's overlays.
+    if (!this.objects(subject, T.visView).includes(viewIri)) return;
+    if (!this.readNode(subject) && !this.objects(subject, T.rdfType).includes(IRI.Link)) return;
+    if (!this.isOverlay(overlayIri)) return;
+    const keys = STYLE_KEYS.filter((key) => changes[key] !== undefined);
+    if (keys.length === 0) return;
+    // The overlay's style laid over it — one another tool wrote keeps its name — else named after both:
+    // `{subject}-highlight-{hash}` (DD-41's part of a shape, keyed as a presentation context's style is).
+    const found = this.laidOver(subject)
+      .filter((style) => style.termType === 'NamedNode' && this.overlayOf(style) === overlayIri)
+      .sort((a, b) => byIri(a.value, b.value))[0];
+    const style = found ? (found as NamedNode) : nn(partIri(iri, 'highlight', shortHash(overlayIri)));
+    const before = this.read(style);
+    const removed: Quad[] = [];
+    const added: Quad[] = [];
+    for (const key of keys) {
+      const predicate = nn(APPEARANCE_PREDICATES[key]);
+      const value = changes[key];
+      const term = value === null || value === undefined ? undefined : appearanceTerm(key, value);
+      // A value that is not one of the key's changes nothing; nor does a base that is no style set's style for
+      // every presentation context, the one base an overlay's style may have (core-vis-shapes' `:BasedOnShape`).
+      if (value !== null && (!term || (key === 'basedOn' && !this.isNamedStyle(term)))) continue;
+      removed.push(...this.read(style, predicate));
+      if (term) added.push(triple(style, predicate, term));
+    }
+    // What it is: a style of the overlay, laid over this node or line.
+    const identity = new Set<string>([IRI.rdfType, IRI.inOverlay, IRI.styleFor]);
+    const gone = new Set(removed.map(quadKey));
+    const says = [...before.filter((q) => !gone.has(quadKey(q))), ...added].some((q) => !identity.has(q.predicate.value));
+    // Nothing left to say: no such style at all, as a style for a context emptied by `setAppearance`.
+    if (!says) {
+      this.remove(before);
+      return;
+    }
+    this.remove(removed);
+    this.store.addQuads([
+      ...(before.length === 0 ? [triple(style, T.rdfType, T.Style), triple(style, T.inOverlay, nn(overlayIri)), triple(style, T.styleFor, subject)] : []),
+      ...added,
+    ]);
   }
 
   collectLinkQuads(viewIri: string, relationshipIri: string): Quad[] {
@@ -676,8 +790,9 @@ export class OxigraphViewManager implements ViewManager {
     const known = this.cache?.get(viewIri)?.links;
     if (known) return known.slice();
     const links: LinkInfo[] = [];
+    const laidOver = this.laidOverIndex();
     for (const q of this.read(null, T.visView, nn(viewIri))) {
-      const info = this.readLink(q.subject);
+      const info = this.readLink(q.subject, laidOver);
       if (info) links.push(info);
     }
     // In IRI order, each after the links it ends on: the order they are drawn in, one line over another where they
@@ -779,7 +894,7 @@ export class OxigraphViewManager implements ViewManager {
 
   // ── Private helpers ────────────────────────────────────────────────────
 
-  private readNode(node: Term): NodeInfo | undefined {
+  private readNode(node: Term, laidOverIndex?: Map<string, Term[]>): NodeInfo | undefined {
     const figure = this.figureOf(node);
     const elementIri = figure ? node.value : this.objects(node, T.archElement)[0];
     if (!elementIri || (!figure && !this.objects(node, T.rdfType).includes(IRI.ArchNode))) return undefined;
@@ -796,11 +911,18 @@ export class OxigraphViewManager implements ViewManager {
     const contextAppearances = this.contextAppearancesOf(node);
     const labelExpressions = figure ? [] : this.labelExpressionsOf(node);
     const zOrder = numberOf(this.read(node as NamedNode, T.zOrder)[0]?.object);
+    // The overlay a group, a shape or a note is in (core-vis 0.13) — never what stands for a model concept.
+    const overlay = figure && figure.kind !== 'reference' ? this.overlayOf(node) : undefined;
+    // How each overlay has it look: the styles laid over it, an element's placement too.
+    const laidOver = this.laidOver(node, laidOverIndex);
+    const overlayAppearances = this.overlayAppearancesOf(laidOver);
     return {
       nodeIri: node.value,
       elementIri,
-      // What it is drawn from besides its own styles: what they are based on.
-      ...this.inheritedLooks(node),
+      // What it is drawn from besides its own styles: what they, and the overlays' styles, are based on.
+      ...this.inheritedLooks(node, laidOver),
+      ...(overlay ? { overlay } : {}),
+      ...(overlayAppearances ? { overlayAppearances } : {}),
       ...(zOrder ? { zOrder } : {}),
       ...(labelExpressions.length > 0 ? { labelExpressions } : {}),
       ...(contextAppearances ? { contextAppearances } : {}),
@@ -816,16 +938,16 @@ export class OxigraphViewManager implements ViewManager {
     };
   }
 
-  private readLink(link: Term): LinkInfo | undefined {
+  private readLink(link: Term, laidOverIndex?: Map<string, Term[]>): LinkInfo | undefined {
     const types = this.objects(link, T.rdfType);
     if (!types.includes(IRI.Link)) return undefined;
-    // A link standing for no relationship is a connector: its own key, its ends nodes.
+    // A link standing for no relationship is a connector: its own key, its ends nodes — or lines (core-vis 0.13).
     const connector = this.objects(link, T.archRelationship).length === 0;
     const relationshipIri = connector ? link.value : this.objects(link, T.archRelationship)[0];
     const sourceNode = this.objectTerms(link, T.visSource)[0];
     const targetNode = this.objectTerms(link, T.visTarget)[0];
     if (!relationshipIri || !sourceNode || !targetNode) return undefined;
-    const endOf = (node: Term) => (connector ? this.nodeConceptOf(node) : this.conceptOf(node));
+    const endOf = (end: Term) => (connector ? (this.nodeConceptOf(end) ?? this.lineConceptOf(end)) : this.conceptOf(end));
     const sourceElementIri = endOf(sourceNode);
     const targetElementIri = endOf(targetNode);
     if (!sourceElementIri || !targetElementIri) return undefined;
@@ -833,10 +955,16 @@ export class OxigraphViewManager implements ViewManager {
     const contextAppearances = this.contextAppearancesOf(link);
     // A line from a note may say something: its text, as a figure's.
     const text = connector ? this.read(link as NamedNode, T.prefLabel)[0]?.object.value : undefined;
+    // The overlay a line standing for no relationship is in, and how each overlay has any line look (core-vis 0.13).
+    const overlay = connector ? this.overlayOf(link) : undefined;
+    const laidOver = this.laidOver(link, laidOverIndex);
+    const overlayAppearances = this.overlayAppearancesOf(laidOver);
     return {
       ...(appearance ? { appearance } : {}),
       ...(contextAppearances ? { contextAppearances } : {}),
-      ...this.inheritedLooks(link),
+      ...this.inheritedLooks(link, laidOver),
+      ...(overlay ? { overlay } : {}),
+      ...(overlayAppearances ? { overlayAppearances } : {}),
       ...(text ? { text } : {}),
       linkIri: link.value,
       relationshipIri,
@@ -883,6 +1011,8 @@ export class OxigraphViewManager implements ViewManager {
       ...this.blankStyleQuads(link),
       // Its own styles — for every presentation context and for each — its look in this view.
       ...this.ownStylesQuads(link),
+      // The overlays' styles laid over it (core-vis 0.13).
+      ...this.laidOverQuads(link),
     ];
     for (const relationshipIri of this.objects(link, T.archRelationship)) {
       // Only drop inView when this is the relationship's last link in the view.
@@ -922,6 +1052,163 @@ export class OxigraphViewManager implements ViewManager {
   /** Whether a link stands for no relationship: a connector. */
   private isConnector(link: Term): boolean {
     return this.objects(link, T.rdfType).includes(IRI.Link) && this.objects(link, T.archRelationship).length === 0;
+  }
+
+  /**
+   * What a connector's end, a line, is keyed by (core-vis 0.13): the relationship the line draws — or, a line that
+   * draws none, the line itself, as a connector's own key is.
+   */
+  private lineConceptOf(line: Term): string | undefined {
+    if (!this.objects(line, T.rdfType).includes(IRI.Link)) return undefined;
+    return this.objects(line, T.archRelationship)[0] ?? line.value;
+  }
+
+  /**
+   * What a connector may end on in a view, by the IRI it is asked for with: a node — an element names its first
+   * placement, a figure itself — or a line: a link by its own IRI, a relationship by its first line there.
+   */
+  private connectorEnd(viewIri: string, iri: string): string | undefined {
+    return this.nodeIrisFor(viewIri, iri)[0] ?? this.linkIrisFor(viewIri, iri)[0];
+  }
+
+  /** Whether `end` is the line `linkIri`, or a line that ends on it, through any number of lines. */
+  private endsOn(end: string, linkIri: string, seen: Set<string> = new Set()): boolean {
+    if (end === linkIri) return true;
+    if (seen.has(end)) return false;
+    seen.add(end);
+    return [T.visSource, T.visTarget].some((predicate) => this.objects(nn(end), predicate).some((next) => this.endsOn(next, linkIri, seen)));
+  }
+
+  /** Whether `iri` is one of the model's overlays (`arch-vis:Overlay`). */
+  private isOverlay(iri: string): boolean {
+    return this.read(nn(iri), T.rdfType, T.Overlay).length > 0;
+  }
+
+  /** The overlay a node, a line or a style says it is in (`arch-vis:inOverlay`): of several, the first by IRI. */
+  private overlayOf(subject: Term): string | undefined {
+    const overlays = this.objects(subject, T.inOverlay);
+    return overlays.length > 1 ? overlays.sort(byIri)[0] : overlays[0];
+  }
+
+  /**
+   * Whether a node or a line may be in an overlay: a group, a shape or a note, or a line standing for no
+   * relationship. What draws an element or a relationship, or opens a view, is the diagram's (core-vis-shapes 0.9.0).
+   */
+  private mayBeInOverlay(subject: Term): boolean {
+    if (this.isConnector(subject)) return true;
+    const figure = this.figureOf(subject);
+    return figure !== undefined && figure.kind !== 'reference';
+  }
+
+  /**
+   * The overlay a line between `ends` is in: the one an end is in, else the one `asked` for, else none — and
+   * `null` where its ends are in two, which no line can be (core-vis-shapes 0.9.0).
+   */
+  private connectorOverlay(ends: readonly string[], asked: string | undefined): string | undefined | null {
+    const of = new Set(ends.map((end) => this.overlayOf(nn(end))).filter((overlay): overlay is string => overlay !== undefined));
+    if (of.size > 1) return null;
+    return [...of][0] ?? asked;
+  }
+
+  /**
+   * What putting the nodes and lines `start` in `overlay` — or, `undefined`, in none — changes, with what has to
+   * go with them (core-vis-shapes 0.9.0): the nodes drawn inside a node moved, at any depth; the lines that end on
+   * what is moved, and on those. A line moved out of its overlay stays where another of its ends is still in one. A
+   * node whose container does not move with it is drawn inside nothing. `ends` gives a line's ends where they are
+   * about to change. `undefined` where it cannot be: something moved into an overlay may not be in one, or a line
+   * would have its ends in two.
+   */
+  private overlayMove(
+    start: readonly string[],
+    overlay: string | undefined,
+    ends: ReadonlyMap<string, readonly string[]> = new Map(),
+  ): { removed: Quad[]; added: Quad[] } | undefined {
+    const isLine = (iri: string) => this.objects(nn(iri), T.rdfType).includes(IRI.Link);
+    const endsOf = (line: string) => ends.get(line) ?? [...this.objects(nn(line), T.visSource), ...this.objects(nn(line), T.visTarget)];
+    const linesAt = (iri: string) => [T.visSource, T.visTarget].flatMap((end) => this.read(null, end, nn(iri)).map((q) => q.subject.value));
+    const moved = new Set<string>();
+    const queue = [...start];
+    while (queue.length > 0) {
+      const iri = queue.shift()!;
+      if (moved.has(iri)) continue;
+      // Asked for, or drawn inside what moves, or a line into the overlay: it goes, or nothing does.
+      if (overlay && !this.mayBeInOverlay(nn(iri))) return undefined;
+      moved.add(iri);
+      if (!isLine(iri)) for (const inside of this.read(null, T.inNode, nn(iri))) queue.push(inside.subject.value);
+      for (const line of linesAt(iri)) {
+        if (moved.has(line)) continue;
+        // Into an overlay, every line at it follows. Out of one, a line stays where another end keeps it in.
+        const kept = !overlay && endsOf(line).some((end) => !moved.has(end) && !queue.includes(end) && this.overlayOf(nn(end)) !== undefined);
+        if (!kept) queue.push(line);
+      }
+    }
+    // No line with its ends in two overlays: an end that does not move is in this one, or in none.
+    if (overlay) {
+      for (const iri of moved) {
+        if (isLine(iri) && endsOf(iri).some((end) => !moved.has(end) && ![undefined, overlay].includes(this.overlayOf(nn(end))))) return undefined;
+      }
+    }
+    const removed: Quad[] = [];
+    const added: Quad[] = [];
+    for (const iri of moved) {
+      const subject = nn(iri);
+      const current = this.read(subject, T.inOverlay);
+      if (!(current.length === (overlay ? 1 : 0) && (!overlay || current[0]!.object.value === overlay))) {
+        removed.push(...current.filter((q) => q.object.value !== overlay));
+        if (overlay && !current.some((q) => q.object.value === overlay)) added.push(triple(subject, T.inOverlay, nn(overlay)));
+      }
+      // Its container stays behind, in another overlay or in the diagram: drawn inside nothing.
+      for (const q of this.read(subject, T.inNode)) {
+        if (!moved.has(q.object.value) && this.overlayOf(q.object) !== overlay) removed.push(q);
+      }
+    }
+    return { removed: dedupe(removed), added };
+  }
+
+  /** The overlays' styles laid over each node or line of the model (`arch-vis:styleFor`), by what they are laid over. */
+  private laidOverIndex(): Map<string, Term[]> {
+    const index = new Map<string, Term[]>();
+    for (const q of this.read(null, T.styleFor, null)) {
+      const styles = index.get(q.object.value);
+      if (styles) styles.push(q.subject);
+      else index.set(q.object.value, [q.subject]);
+    }
+    return index;
+  }
+
+  /** The overlays' styles laid over `subject`: from `index`, where a view is read whole, else looked up. */
+  private laidOver(subject: Term, index?: Map<string, Term[]>): Term[] {
+    return index ? (index.get(subject.value) ?? []) : this.read(null, T.styleFor, subject as NamedNode).map((q) => q.subject);
+  }
+
+  /** The quads of the overlays' styles laid over a node or a line: a highlight goes with what it highlights. */
+  private laidOverQuads(subject: Term): Quad[] {
+    return this.laidOver(subject).flatMap((style) => this.read(style as NamedNode));
+  }
+
+  /**
+   * How each overlay has a node or a line look, from the styles laid over it, by the overlay's IRI; `undefined`
+   * with none. Of two styles of one overlay, which core-vis-shapes 0.9.0 reports, the first by IRI is read.
+   */
+  private overlayAppearancesOf(laidOver: readonly Term[]): Record<string, Appearance> | undefined {
+    if (laidOver.length === 0) return undefined;
+    const looks: Record<string, Appearance> = {};
+    for (const style of [...laidOver].sort((a, b) => byIri(a.value, b.value))) {
+      const overlay = this.overlayOf(style);
+      if (!overlay || looks[overlay]) continue;
+      const look = appearanceOrNone(this.appearanceOfStyle(style));
+      if (look) looks[overlay] = look;
+    }
+    return Object.keys(looks).length > 0 ? looks : undefined;
+  }
+
+  /** Whether `style` is a style set's style for every presentation context: what an overlay's style may be based on. */
+  private isNamedStyle(style: Term): boolean {
+    return (
+      style.termType === 'NamedNode' &&
+      this.read(style as NamedNode, T.inStyleSet).length > 0 &&
+      this.read(style as NamedNode, T.inPresentationContext).length === 0
+    );
   }
 
   private nodeIrisFor(viewIri: string, elementIri: string): string[] {
@@ -1050,12 +1337,13 @@ export class OxigraphViewManager implements ViewManager {
    * base is not followed: a style is based on one that is based on none (core-vis-shapes 0.7.0), so there is no
    * chain to read, nor a loop.
    */
-  private inheritedLooks(subject: Term): Pick<NodeInfo, 'basedOnLooks' | 'basedOnContextLooks'> {
+  private inheritedLooks(subject: Term, laidOver: readonly Term[] = []): Pick<NodeInfo, 'basedOnLooks' | 'basedOnContextLooks'> {
     const basedOnLooks: Record<string, Appearance> = {};
     const basedOnContextLooks: Record<string, Record<string, Appearance>> = {};
     const seen = new Set<string>();
-    for (const q of this.read(subject as NamedNode, T.visStyle)) {
-      for (const base of this.read(q.object as NamedNode, T.basedOn)) {
+    // Its own styles, and the overlays' laid over it (core-vis 0.13), which may be based on a set's style.
+    for (const style of [...this.read(subject as NamedNode, T.visStyle).map((q) => q.object), ...laidOver]) {
+      for (const base of this.read(style as NamedNode, T.basedOn)) {
         if (base.object.termType !== 'NamedNode' || seen.has(base.object.value)) continue;
         seen.add(base.object.value);
         const look = appearanceOrNone(lookValues(this.appearanceOfStyle(base.object)));
