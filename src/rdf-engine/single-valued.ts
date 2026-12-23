@@ -1,9 +1,9 @@
 /**
  * Which properties take one value per subject — or one per language — defined
- * once for the two places that settle such values: the room
- * (`collab/rdf-yjs-binding.ts`), which keeps one value when collaborators set two
- * at once, and the three-way merge (`model-manager/model-merge.ts`), which
- * reports a conflict when two versions set different ones.
+ * once for the two places that settle such values: la-gram's room (its
+ * `rdf-yjs-binding.ts`), which keeps one value when collaborators set two at
+ * once, and the three-way merge (`model-manager/model-merge.ts`), which reports
+ * a conflict when two versions set different ones.
  *
  * ## Where the rules come from
  *

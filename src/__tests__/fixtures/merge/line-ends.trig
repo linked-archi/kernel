@@ -1,0 +1,43 @@
+# A line's ends merge as a whole. Billing and Portal are each placed twice on the
+# diagram, and each side reconnects the serving line to the other placement at
+# one end: ours at its source, theirs at its target. The relationship stays as it
+# is. Merged end by end, the line would get one end from each side, which neither
+# drew. The merge reports one conflict, and the merged model keeps base's ends.
+
+@prefix m:      <https://example.org/m/> .
+@prefix arch:   <https://meta.linked.archi/core#> .
+@prefix vis:    <https://meta.linked.archi/core-vis#> .
+@prefix am4:    <https://meta.linked.archi/archimate4/onto#> .
+@prefix skos:   <http://www.w3.org/2004/02/skos/core#> .
+@prefix rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+
+<urn:base-added> {
+    m:node-billing-2 a vis:ArchNode ;
+        vis:view m:view ;
+        vis:archElement m:billing ;
+        vis:bounds-x "0"^^xsd:double ;
+        vis:bounds-y "200"^^xsd:double ;
+        vis:bounds-w "120"^^xsd:double ;
+        vis:bounds-h "55"^^xsd:double .
+
+    m:node-portal-2 a vis:ArchNode ;
+        vis:view m:view ;
+        vis:archElement m:portal ;
+        vis:bounds-x "300"^^xsd:double ;
+        vis:bounds-y "200"^^xsd:double ;
+        vis:bounds-w "120"^^xsd:double ;
+        vis:bounds-h "55"^^xsd:double .
+}
+<urn:ours-added> {
+    m:link-serving vis:source m:node-billing-2 .
+}
+<urn:ours-removed> {
+    m:link-serving vis:source m:node-billing .
+}
+<urn:theirs-added> {
+    m:link-serving vis:target m:node-portal-2 .
+}
+<urn:theirs-removed> {
+    m:link-serving vis:target m:node-portal .
+}

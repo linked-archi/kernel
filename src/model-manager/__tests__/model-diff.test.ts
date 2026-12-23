@@ -171,6 +171,15 @@ m:crm a <${AM4}ApplicationComponent> ; <${SKOS}prefLabel> "CRM"@en .
     const plain = diffByElement(before, after).changes[0]!;
     expect([plain.values, plain.added, plain.removed]).toEqual([[], [{ predicate: P, object: '"2"' }], [{ predicate: P, object: '"1"' }]]);
   });
+
+  it('a name given a base direction: one change in its language, old → new', () => {
+    // RDF 1.2 writes a base direction after the language (`"…"@ar--rtl`), and the language is still `ar`.
+    const before = [`<${M}x> <${RDF}type> <${AM4}ApplicationComponent> .`, `<${M}x> <${SKOS}prefLabel> "Fawtara"@ar .`];
+    const after = [`<${M}x> <${RDF}type> <${AM4}ApplicationComponent> .`, `<${M}x> <${SKOS}prefLabel> "Hisabat"@ar--rtl .`];
+    const change = diffByElement(before, after).changes[0]!;
+    expect(change.values).toEqual([{ predicate: SKOS + 'prefLabel', language: 'ar', from: ['"Fawtara"@ar'], to: ['"Hisabat"@ar--rtl'] }]);
+    expect([change.added, change.removed]).toEqual([[], []]);
+  });
 });
 
 describe('the diff by element, in words', () => {

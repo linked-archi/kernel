@@ -611,9 +611,11 @@ function termKey(term: Quad['object']): string {
     case 'BlankNode':
       return `_:${term.value}`;
     case 'Literal': {
-      const lit = term as { value: string; language?: string; datatype?: { value: string } };
+      const lit = term as { value: string; language?: string; direction?: string; datatype?: { value: string } };
       const escaped = JSON.stringify(lit.value);
-      if (lit.language) return `${escaped}@${lit.language}`;
+      // An RDF 1.2 literal can have a base direction, written as N-Triples 1.2 writes it (`"…"@ar--rtl`).
+      // Without it, the key would be the key of another term, and parsing the key would not give this literal back.
+      if (lit.language) return `${escaped}@${lit.language}${lit.direction ? `--${lit.direction}` : ''}`;
       const dt = lit.datatype?.value;
       return dt && dt !== 'http://www.w3.org/2001/XMLSchema#string' ? `${escaped}^^<${dt}>` : escaped;
     }
