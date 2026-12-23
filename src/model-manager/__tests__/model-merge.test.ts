@@ -19,6 +19,7 @@ import {
   snapshotOfText,
   type MergeConflict,
   type MergeResult,
+  type MergeSide,
 } from '../model-merge.js';
 import { RdfShaclValidator } from '../../rdf-engine/shacl-validator.js';
 import { OxigraphRdfStore } from '../../rdf-engine/rdf-store.js';
@@ -29,6 +30,7 @@ import { namespaceQuads, planNamespaceChange } from '../model-namespace.js';
 const M = 'https://example.org/m/';
 const SKOS = 'http://www.w3.org/2004/02/skos/core#';
 const ARCH = 'https://meta.linked.archi/core#';
+const VIS = 'https://meta.linked.archi/core-vis#';
 const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
 const EX = 'https://example.org/vocab#';
 
@@ -112,6 +114,25 @@ describe('a single value changed differently on each side', () => {
     // Other languages, and the other side's names, merged.
     for (const name of ['"Billing"@en', '"Comptabilité"@fr', '"Abrechnung"@de', '"Web portal"@en', '"Portail"@fr']) expect(has(merged, name)).toBe(true);
     for (const name of ['"Invoicing"@en', '"Accounts"@en', '"Facturation"@fr', '"Portal"@en']) expect(has(merged, name)).toBe(false);
+  });
+
+  it('counts a value with a base direction in its language, so it conflicts with a value that the other side sets in that language', () => {
+    // RDF 1.2 writes a base direction after the language (`"…"@ar--rtl`), and the language is still `ar`. So a
+    // property that takes one value per language cannot keep a value with a direction beside another in `ar`.
+    const withName = (...names: string[]) => [...MODEL, ...names.map((name) => `<${M}billing> <${SKOS}prefLabel> ${name} .`)].sort();
+    const ours = withName('"Hisabat"@ar--rtl');
+    const theirs = withName('"Madfuat"@ar');
+    // Changed on both sides, by one of them to a value with a direction: one conflict, and base's value kept.
+    const base = withName('"Fawtara"@ar');
+    const changed = mergeSnapshots(base, ours, theirs);
+    expect(changed.conflicts).toHaveLength(1);
+    expect(changed.conflicts[0]).toMatchObject({ kind: 'value', subjects: [`${M}billing`], predicate: `${SKOS}prefLabel`, language: 'ar' });
+    expect(changed.merged).toEqual(base);
+    expect(applyChoice(changed.merged, changed.conflicts[0], 'ours')).toEqual(ours);
+    // Added on both sides, by one of them with a direction: one conflict, not two values in `ar`.
+    const added = mergeSnapshots(withName(), ours, theirs);
+    expect(added.conflicts).toHaveLength(1);
+    expect(added.merged).toEqual(withName());
   });
 
   it('a concept retyped differently on each side is a conflict over its types', () => {
@@ -250,6 +271,50 @@ describe('a node’s bounds and a line’s route merge as a whole', () => {
     const { merged, conflicts } = mergeSnapshots(f.base, f.theirs, rename(f.base));
     expect(conflicts).toEqual([]);
     expect(merged).toEqual(rename(f.theirs));
+  });
+});
+
+describe('a line’s ends merge as a whole', () => {
+  it('reconnected at a different end on each side: one conflict over its ends, base’s ends kept, never one end from each', () => {
+    const f = fixture('line-ends.trig');
+    const { merged, conflicts } = merge(f);
+    expect(conflicts).toHaveLength(1);
+    // The conflict names the first end that differs, as a conflict over a relationship's connection does.
+    expect(conflicts[0]).toMatchObject({ kind: 'value', subjects: [`${M}link-serving`], predicate: `${VIS}source` });
+    expect(short(conflicts[0].held)).toEqual([
+      '<m:link-serving> <https://meta.linked.archi/core-vis#source> <m:node-billing> .',
+      '<m:link-serving> <https://meta.linked.archi/core-vis#target> <m:node-portal> .',
+    ]);
+    expect(merged).toEqual(f.base);
+    expect(applyChoice(merged, conflicts[0], 'ours')).toEqual(f.ours);
+    expect(applyChoice(merged, conflicts[0], 'theirs')).toEqual(f.theirs);
+  });
+
+  it('reconnected on one side only: that side’s ends, while the other side changes something else', () => {
+    const f = fixture('line-ends.trig');
+    const rename = (lines: string[]) =>
+      lines.map((l) => (l.includes('"Portal"@en') ? l.replace('"Portal"@en', '"Web portal"@en') : l)).sort();
+    const { merged, conflicts } = mergeSnapshots(f.base, f.ours, rename(f.base));
+    expect(conflicts).toEqual([]);
+    expect(merged).toEqual(rename(f.ours));
+  });
+
+  it('a relationship retargeted on both sides with its line following it: two conflicts, its connection and its line’s ends', () => {
+    const f = fixture('reconnected.trig');
+    const { merged, conflicts } = merge(f);
+    const found = conflicts.map((c) => ({ kind: c.kind, subjects: c.subjects, predicate: c.predicate }));
+    expect(found).toHaveLength(2);
+    expect(found).toEqual(
+      expect.arrayContaining([
+        { kind: 'value', subjects: [`${M}serving`], predicate: `${ARCH}target` },
+        { kind: 'value', subjects: [`${M}link-serving`], predicate: `${VIS}target` },
+      ]),
+    );
+    expect(merged).toEqual(f.base);
+    // Each conflict is settled by its own choice, so the model of one side needs that side chosen in both.
+    const chosen = (side: MergeSide) => conflicts.reduce((lines, conflict) => applyChoice(lines, conflict, side), merged);
+    expect(chosen('ours')).toEqual(f.ours);
+    expect(chosen('theirs')).toEqual(f.theirs);
   });
 });
 

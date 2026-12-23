@@ -13,7 +13,10 @@ export interface Line {
   /** The predicate's IRI. */
   p: string;
   o: string;
-  /** A literal's language, lower case; `''` for none. */
+  /**
+   * A literal's language, in lower case and without its base direction: `ar` for `"…"@ar--rtl`.
+   * `''` when the object has no language.
+   */
   lang: string;
   /** The IRIs and blank nodes the object names — itself, or those inside a triple term. */
   refs: readonly string[];
@@ -28,12 +31,22 @@ export function parseLine(line: string): Line {
   const o = line.slice(i2 + 1, line.endsWith(' .') ? line.length - 2 : line.length);
   if (o.startsWith('"')) {
     const tail = o.slice(o.lastIndexOf('"') + 1);
-    return { s, p, o, lang: tail.startsWith('@') ? tail.slice(1).toLowerCase() : '', refs: [] };
+    const tag = tail.startsWith('@') ? tail.slice(1).toLowerCase() : '';
+    // `tag` is the text after `@`: a language tag, then `--` and the base direction if the literal has one.
+    // A language tag never holds `--`, so the first `--` starts the direction. The language is the part
+    // before the `--`, as languageOf in rdf-engine/single-valued.ts reads it, so a merge and a room agree
+    // on which values one language may have.
+    const direction = tag.indexOf('--');
+    return { s, p, o, lang: direction < 0 ? tag : tag.slice(0, direction), refs: [] };
   }
   return { s, p, o, lang: '', refs: o.startsWith('<<') ? nodesIn(o) : [o] };
 }
 
-/** The IRIs and blank nodes in a triple term, its literals' contents and datatypes skipped. */
+/**
+ * The IRIs and blank nodes in a triple term, its literals' contents and datatypes skipped.
+ * Reading stops at a `<` that is never closed by a `>`, as in a line cut short or a comment after
+ * the line, and returns the terms found before it.
+ */
 export function nodesIn(text: string): string[] {
   const out: string[] = [];
   for (let i = 0; i < text.length; i++) {
@@ -41,9 +54,14 @@ export function nodesIn(text: string): string[] {
       i += 2;
     } else if (text[i] === '"') {
       for (i++; i < text.length && text[i] !== '"'; i++) if (text[i] === '\\') i++;
-      if (text.startsWith('^^<', i + 1)) i = text.indexOf('>', i + 3);
+      if (text.startsWith('^^<', i + 1)) {
+        i = text.indexOf('>', i + 3);
+        // Without this stop, an index of -1 would send the loop back to the start of the text for ever.
+        if (i < 0) break;
+      }
     } else if (text[i] === '<') {
       const end = text.indexOf('>', i);
+      if (end < 0) break;
       out.push(text.slice(i, end + 1));
       i = end;
     } else if (text.startsWith('_:', i)) {

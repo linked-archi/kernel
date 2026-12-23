@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { DataFactory } from 'n3';
+import { DataFactory, Parser } from 'n3';
 import type { Quad, NamedNode } from '@rdfjs/types';
 import { OxigraphRdfStore, detectQueryType } from '../rdf-store.js';
 
@@ -410,6 +410,21 @@ describe('the copy of the model graph', () => {
     store.addQuads([quad(namedNode('https://ex.org/a'), namedNode('https://ex.org/n'), literal('010', namedNode(XSD + 'int'))) as unknown as Quad]);
     expect(store.getQuads(null, null, literal('10', namedNode(XSD + 'integer')) as unknown as NamedNode, DG)).toHaveLength(1);
     expect(store.getQuads(null, null, literal('010', namedNode(XSD + 'int')) as unknown as NamedNode, DG)).toHaveLength(1);
+  });
+
+  it('a literal with a base direction keeps it in its quad key, so the key reads back as the literal the copy holds', async () => {
+    const { quadKey } = await import('../observable-store.js');
+    const { store } = await stores();
+    const ntriples = (text: string) => new Parser({ format: 'N-Triples' }).parse(text) as unknown as Quad[];
+    store.addQuads(ntriples('<https://ex.org/e> <https://ex.org/label> "اسم"@ar--rtl .'));
+    const [held] = store.getQuads(nn('https://ex.org/e'), null, null, DG);
+    const key = quadKey(held);
+    expect(key).toBe('<https://ex.org/e> <https://ex.org/label> "اسم"@ar--rtl');
+    const [read] = ntriples(`${key} .`);
+    expect(read.object.equals(held.object)).toBe(true);
+    expect(store.getQuads(null, null, read.object as unknown as NamedNode, DG)).toHaveLength(1);
+    // The same text and language without the direction is another literal, with another key.
+    expect(quadKey(ntriples('<https://ex.org/e> <https://ex.org/label> "اسم"@ar .')[0])).not.toBe(key);
   });
 
   it('a named graph dropped or cleared by an update: the model is not read back, and no one is told (KD-23)', async () => {

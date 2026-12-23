@@ -11,7 +11,9 @@ Linked.Archi workspace. Its repository: <https://github.com/linked-archi/kernel>
   (core-vis 0.11), and a notation based on another (core-vis 0.12);
 - overlays (core-vis 0.13): notes, shapes, lines and highlights drawn over a diagram to present it, which are no
   part of the diagram and may be left out. They are optional: a model need have none;
-- diff and three-way merge;
+- diff and three-way merge, and the units of a model. A unit is a group of triples that only make sense together,
+  such as a node's bounds or a relationship's connection. A merge takes each unit whole from one version, and a live
+  collaboration room, such as la-gram's, can find the units with the same code;
 - SHACL validation;
 - model questions;
 - reading and writing model files in six RDF formats, with canonical Turtle.

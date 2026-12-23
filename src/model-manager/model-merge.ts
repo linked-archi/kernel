@@ -29,15 +29,22 @@
  *    merge as a whole. Merged triple by triple, two reroutes of one line would
  *    make a route neither person drew, and a move on one side and a resize on
  *    the other a box neither made.
- * 3. **A relationship's connection** — its types, `arch:source`, `arch:target`,
+ * 3. **A relationship's connection** (its types, `arch:source`, `arch:target`,
  *    `rdf:reifies`, the triple it reifies and the qualified predicate from its
- *    source — and **a concept's types** merge as a whole too: a retarget or a
- *    retype changes several triples that only make sense together. They are
- *    reported as conflicts of a single value.
+ *    source), **a line's ends** (`arch-vis:source` and `arch-vis:target`) and
+ *    **a concept's types** merge as a whole too. A retarget or a retype changes
+ *    several triples that only make sense together. A line's ends are one unit
+ *    so that a line reconnected at its source on one side and at its target on
+ *    the other does not get one end from each. A conflict over any of these
+ *    three units is reported as a conflict of a single value.
  * 4. **A single value** — a property that takes one value, or one per language
  *    (`rdf-engine/single-valued.ts`, shared with the room).
  * 5. **Everything else**, triple by triple: kept when either side added it,
  *    dropped when either side removed it.
+ *
+ * The units of items 2 and 3 are found by `rdf-engine/model-units.ts`, which a
+ * live room such as la-gram's can use as well, so that a merge and a room keep
+ * the same triples together (KReq 5.5, KD-49).
  *
  * A unit changed on one side only takes that side's version; changed alike on
  * both, that version; changed differently, it is a conflict and the merged
@@ -104,12 +111,13 @@ import type { Quad, Term } from '@rdfjs/types';
 import { NAMESPACES } from '../rdf-engine/namespaces.js';
 import { ensureNamespace } from '../rdf-engine/iri.js';
 import { SingleValued } from '../rdf-engine/single-valued.js';
+import { ModelUnits, POINTING_PREDICATES, unitKey as modelUnitKey, type ModelUnit } from '../rdf-engine/model-units.js';
 import type { RdfShaclValidator } from '../rdf-engine/shacl-validator.js';
 import { detectFormat, type AssetFormat } from '../metamodel-manager/asset-sources.js';
 import { parseModelText } from '../import-export/model-io.js';
 import { derivedNamespace } from './model-namespace.js';
 import { diffSnapshots, snapshotOf } from './version-history.js';
-import { BOUNDS_PREDICATES, IRI } from './vocabulary.js';
+import { IRI } from './vocabulary.js';
 import { iriOf, literalValue, parseLine, predicateOf, subjectOf, type Line } from './snapshot-lines.js';
 import { LA_GRAM_HOME } from './provenance.js';
 
@@ -215,8 +223,6 @@ const SIDES: readonly MergeSide[] = ['ours', 'theirs'];
 const other = (side: MergeSide): MergeSide => (side === 'ours' ? 'theirs' : 'ours');
 
 const RDF_TYPE = IRI.rdfType;
-const NIL = `<${IRI.rdfNil}>`;
-const BOUNDS = new Set<string>(BOUNDS_PREDICATES);
 /** A subject naming something with one of these cannot be without it: a relationship its ends, a node its element and view, a link its relationship and ends. */
 const REQUIRES = new Set<string>([
   IRI.source,
@@ -232,10 +238,11 @@ const REQUIRES = new Set<string>([
 /** What a subject names with one of these is part of it: a link's route cells and label, a cell's point and next cell. */
 const OWNS = new Set<string>([IRI.points, IRI.rdfFirst, IRI.rdfRest, IRI.visLabel]);
 const LINK_ENDS = new Set<string>([IRI.visSource, IRI.visTarget]);
-/** A relationship's own lines that say what it connects, and how. */
-const CONNECTION = new Set<string>([RDF_TYPE, IRI.source, IRI.target, IRI.reifies]);
-/** What makes a subject a relationship. */
-const RELATIONSHIP_MARKS = new Set<string>([IRI.source, IRI.target, IRI.reifies]);
+/**
+ * The predicates of the lines that `ModelUnits` looks up by their object: those that hold a route's parts, and
+ * `rdf:reifies`.
+ */
+const POINTING = new Set<string>(POINTING_PREDICATES);
 const KIND_ORDER: readonly MergeConflictKind[] = ['deleted', 'placement', 'value', 'bounds', 'route', 'count'];
 const COUNT_COMPONENTS = new Set(
   ['MinCount', 'MaxCount', 'QualifiedMinCount', 'QualifiedMaxCount'].map((c) => `${NAMESPACES.sh}${c}ConstraintComponent`),
@@ -539,16 +546,11 @@ function moveLines(
 
 // ── The merge ─────────────────────────────────────────────────────────────
 
-/** A unit merged as a whole. */
-type Unit =
-  | { kind: 'route'; subject: string }
-  | { kind: 'bounds'; subject: string }
-  /** A relationship's kind and ends: its types, `arch:source`/`arch:target`, `rdf:reifies`, the triple it reifies, the qualified predicate to it. */
-  | { kind: 'connection'; subject: string }
-  /** A concept's types. */
-  | { kind: 'types'; subject: string }
-  /** `latest`: changed differently on each side, the later value is taken (`dcterms:modified`). */
-  | { kind: 'value'; subject: string; predicate: string; language?: string; latest?: boolean };
+/**
+ * A unit merged as a whole: one of the model's units (`rdf-engine/model-units.ts`), or a single value.
+ * A single value marked `latest` that changed differently on each side takes the later value (`dcterms:modified`).
+ */
+type Unit = ModelUnit | { kind: 'value'; subject: string; predicate: string; language?: string; latest?: boolean };
 
 /** A deletion kept for now, until the person decides. */
 interface PendingDeletion {
@@ -573,6 +575,11 @@ class Version {
 
   of(subject: string): readonly string[] {
     return this.bySubject().get(subject) ?? EMPTY;
+  }
+
+  /** Returns the same lines as {@link of}. `ModelUnits` reads a version through a method of this name. */
+  about(subject: string): readonly string[] {
+    return this.of(subject);
   }
 
   hasSubject(subject: string): boolean {
@@ -604,13 +611,20 @@ class ThreeWay {
   private readonly given: Record<MergeSide, ReadonlySet<string>>;
   private readonly added: Record<MergeSide, string[]>;
   private readonly removed: Record<MergeSide, Set<string>>;
-  /** What owns a list cell, point or label node (by `OWNS`), in base and in what was added. */
+  /** What owns a list cell, point or label node in base (by `OWNS`). */
   private readonly ownersInBase = new Map<string, Array<{ parent: string; via: string }>>();
-  private readonly ownersAdded = new Map<string, Array<{ parent: string; via: string }>>();
-  /** The relationships reifying a triple, by the triple's line; and the triples a relationship reifies. */
-  private readonly reifiers = new Map<string, Set<string>>();
-  private readonly reified = new Map<string, Set<string>>();
-  private readonly relationships = new Map<string, boolean>();
+  /**
+   * The lines whose predicate is in `POINTING`, keyed by their object: those of base, then those that ours added,
+   * then those that theirs added. `ModelUnits` reads them to find the diagram line that a part of a route belongs
+   * to, and the relationship that reifies a triple.
+   */
+  private readonly pointing = new Map<string, string[]>();
+  /**
+   * The units of base, ours and theirs read together as one model, so that each version's lines are assigned to
+   * units by what all three versions say. For example, a triple that a relationship reifies stays in the
+   * relationship's connection in a version that has lost the `rdf:reifies` line.
+   */
+  private readonly units: ModelUnits;
   private readonly lines = new Map<string, Line>();
   private readonly conflicts: MergeConflict[] = [];
   private merged = new Set<string>();
@@ -629,6 +643,15 @@ class ThreeWay {
     const diff = { ours: diffSnapshots(baseLines, [...ours]), theirs: diffSnapshots(baseLines, [...theirs]) };
     this.added = { ours: diff.ours.added, theirs: diff.theirs.added };
     this.removed = { ours: new Set(diff.ours.removed), theirs: new Set(diff.theirs.removed) };
+    const versions = [this.base, this.side.ours, this.side.theirs];
+    this.units = new ModelUnits(
+      {
+        about: (subject) => versions.flatMap((version) => version.of(subject)),
+        pointingAt: (object) => this.pointing.get(object) ?? EMPTY,
+        has: (line) => versions.some((version) => version.has(line)),
+      },
+      (line) => this.parse(line),
+    );
   }
 
   run(): MergeResult {
@@ -660,32 +683,21 @@ class ThreeWay {
   }
 
   /**
-   * Who owns what, by `OWNS`, and which triples relationships reify: in base,
-   * and in what either side added.
+   * Records which subject owns each list cell, point and label node in base, by the predicates in `OWNS`. Also
+   * indexes by their object the lines that `ModelUnits` looks up that way, in base and in what either side added.
    */
   private readStructure(): void {
-    const read = (lines: Iterable<string>, into: Map<string, Array<{ parent: string; via: string }>>) => {
+    const read = (lines: Iterable<string>, inBase: boolean) => {
       for (const line of lines) {
         const p = predicateOf(line);
-        if (p === IRI.reifies) {
-          const { s, refs } = this.parse(line);
-          if (refs.length !== 3) continue;
-          const reified = `${refs[0]} ${refs[1]} ${refs[2]} .`;
-          const set = this.reifiers.get(reified) ?? new Set<string>();
-          set.add(s);
-          this.reifiers.set(reified, set);
-          const triples = this.reified.get(s) ?? new Set<string>();
-          triples.add(reified);
-          this.reified.set(s, triples);
-          continue;
-        }
-        if (!OWNS.has(p)) continue;
+        if (POINTING.has(p)) push(this.pointing, this.parse(line).o, line);
+        if (!inBase || !OWNS.has(p)) continue;
         const { s, refs } = this.parse(line);
-        for (const ref of refs) push(into, ref, { parent: s, via: p });
+        for (const ref of refs) push(this.ownersInBase, ref, { parent: s, via: p });
       }
     };
-    read(this.base.lines, this.ownersInBase);
-    for (const side of SIDES) read(this.added[side], this.ownersAdded);
+    read(this.base.lines, true);
+    for (const side of SIDES) read(this.added[side], false);
   }
 
   // ── 1. Deleted concepts ──────────────────────────────────────────────
@@ -704,7 +716,7 @@ class ThreeWay {
       const s = subjectOf(line);
       if (mine.hasSubject(s) || deleted.has(s)) continue;
       // A cell or point of a route whose line is still there: the route merges as a whole.
-      const link = this.routeOf(s);
+      const link = this.units.routeOf(s);
       if (link && mine.hasSubject(link)) continue;
       deleted.add(s);
     }
@@ -875,14 +887,9 @@ class ThreeWay {
 
   /** The unit a changed line merges in, or `undefined` for one merged on its own. */
   private unitOf(line: string): Unit | undefined {
+    const unit = this.units.unitOf(line);
+    if (unit) return unit;
     const { s, p, lang } = this.parse(line);
-    if (p === IRI.points) return { kind: 'route', subject: s };
-    const link = this.routeOf(s);
-    if (link) return { kind: 'route', subject: link };
-    if (BOUNDS.has(p)) return { kind: 'bounds', subject: s };
-    const relationship = this.connectionOf(line);
-    if (relationship) return { kind: 'connection', subject: relationship };
-    if (p === RDF_TYPE) return { kind: 'types', subject: s };
     if (!this.rules.mayLimit(p)) return undefined;
     const limit = this.rules.limitOf(p, () => this.typesOf(s));
     if (!limit) return undefined;
@@ -893,57 +900,6 @@ class ThreeWay {
       ...(limit === 'one-per-language' ? { language: lang } : {}),
       ...(limit === 'latest' ? { latest: true } : {}),
     };
-  }
-
-  /**
-   * The relationship whose connection a line is part of: one of its own
-   * `CONNECTION` lines, the triple it reifies, or the qualified predicate from
-   * its source to it.
-   */
-  private connectionOf(line: string): string | undefined {
-    const { s, p, refs } = this.parse(line);
-    if (CONNECTION.has(p) && this.isRelationship(s)) return s;
-    const reifier = this.reifiers.get(line);
-    if (reifier) return [...reifier].sort()[0];
-    const o = refs.length === 1 ? refs[0] : undefined;
-    if (o && this.isRelationship(o) && this.sourcesOf(o).has(s)) return o;
-    return undefined;
-  }
-
-  private isRelationship(subject: string): boolean {
-    let known = this.relationships.get(subject);
-    if (known === undefined) {
-      known = [this.base, this.side.ours, this.side.theirs].some((v) => v.of(subject).some((l) => RELATIONSHIP_MARKS.has(this.parse(l).p)));
-      this.relationships.set(subject, known);
-    }
-    return known;
-  }
-
-  /** A relationship's sources in any version. */
-  private sourcesOf(relationship: string): Set<string> {
-    const sources = new Set<string>();
-    for (const v of [this.base, this.side.ours, this.side.theirs]) {
-      for (const l of v.of(relationship)) {
-        const { p, o } = this.parse(l);
-        if (p === IRI.source) sources.add(o);
-      }
-    }
-    return sources;
-  }
-
-  /** The link whose route a list cell or point is part of. */
-  private routeOf(term: string): string | undefined {
-    const seen = new Set<string>();
-    let current = term;
-    for (;;) {
-      if (seen.has(current)) return undefined;
-      seen.add(current);
-      const owners = [...(this.ownersInBase.get(current) ?? []), ...(this.ownersAdded.get(current) ?? [])];
-      const owner = owners.find((o) => o.via !== IRI.visLabel);
-      if (!owner) return undefined;
-      if (owner.via === IRI.points) return owner.parent;
-      current = owner.parent;
-    }
   }
 
   /** A subject's types in any of the three versions. */
@@ -959,62 +915,15 @@ class ThreeWay {
   }
 
   private contentOf(unit: Unit, version: Version): string[] {
-    if (unit.kind === 'route') return this.routeIn(version, unit.subject);
-    if (unit.kind === 'connection') return this.connectionIn(version, unit.subject);
-    const lines = version.of(unit.subject);
-    if (unit.kind === 'bounds') return lines.filter((line) => BOUNDS.has(this.parse(line).p)).sort();
-    if (unit.kind === 'types') return lines.filter((line) => this.parse(line).p === RDF_TYPE).sort();
+    if (unit.kind !== 'value') return this.units.linesOf(unit, version);
     const { predicate, language } = unit;
-    return lines
+    return version
+      .of(unit.subject)
       .filter((line) => {
         const { p, lang } = this.parse(line);
         return p === predicate && (language === undefined || lang === language);
       })
       .sort();
-  }
-
-  /**
-   * A relationship's connection in a version: the version's lines that
-   * {@link connectionOf} gives to it — so a triple it reifies counts where the
-   * version still has it, with or without the `rdf:reifies` saying so.
-   */
-  private connectionIn(version: Version, relationship: string): string[] {
-    const out = version.of(relationship).filter((line) => CONNECTION.has(this.parse(line).p));
-    for (const triple of this.reified.get(relationship) ?? []) {
-      if (version.has(triple) && this.connectionOf(triple) === relationship) out.push(triple);
-    }
-    for (const source of this.sourcesOf(relationship)) {
-      for (const line of version.of(source)) {
-        if (this.parse(line).o === relationship && this.connectionOf(line) === relationship) out.push(line);
-      }
-    }
-    return [...new Set(out)].sort();
-  }
-
-  /** A link's route in a version: its `arch-vis:points`, and every cell and point reached from it. */
-  private routeIn(version: Version, link: string): string[] {
-    const out: string[] = [];
-    const seen = new Set<string>();
-    for (const line of version.of(link)) {
-      const { p, o } = this.parse(line);
-      if (p !== IRI.points) continue;
-      out.push(line);
-      let cell: string | undefined = o;
-      while (cell && cell !== NIL && !seen.has(cell)) {
-        seen.add(cell);
-        let next: string | undefined;
-        for (const cellLine of version.of(cell)) {
-          out.push(cellLine);
-          const parsed = this.parse(cellLine);
-          if (parsed.p === IRI.rdfFirst && !seen.has(parsed.o)) {
-            seen.add(parsed.o);
-            out.push(...version.of(parsed.o));
-          } else if (parsed.p === IRI.rdfRest) next = parsed.o;
-        }
-        cell = next;
-      }
-    }
-    return [...new Set(out)].sort();
   }
 
   private mergeUnit(unit: Unit): void {
@@ -1028,7 +937,15 @@ class ThreeWay {
     else {
       result = base;
       const predicate =
-        unit.kind === 'value' ? unit.predicate : unit.kind === 'types' ? RDF_TYPE : unit.kind === 'connection' ? differingEnd(ours, theirs) : undefined;
+        unit.kind === 'value'
+          ? unit.predicate
+          : unit.kind === 'types'
+            ? RDF_TYPE
+            : unit.kind === 'connection'
+              ? differingEnd(ours, theirs, RELATIONSHIP_ENDS, RDF_TYPE)
+              : unit.kind === 'ends'
+                ? differingEnd(ours, theirs, LINK_ENDS, IRI.visSource)
+                : undefined;
       this.conflicts.push({
         kind: unit.kind === 'route' || unit.kind === 'bounds' ? unit.kind : 'value',
         subjects: [iriOf(unit.subject)],
@@ -1169,14 +1086,22 @@ function latestOf(lines: readonly string[]): string {
   return lines.reduce((max, line) => (line > max ? line : max), '');
 }
 
-/** Which of a relationship's ends two connections differ in (its type when neither). */
-function differingEnd(a: readonly string[], b: readonly string[]): string {
+const RELATIONSHIP_ENDS: readonly string[] = [IRI.source, IRI.target];
+
+/**
+ * Returns the first predicate of `ends` whose triples differ between two versions of a unit, such as `arch:target`
+ * for a relationship's connection, or `arch-vis:source` for a diagram line's ends. Returns `otherwise` if the
+ * versions differ in none of `ends`. For a relationship's connection, `otherwise` is `rdf:type`, so a difference
+ * elsewhere in the connection, usually a change of type, is reported on its type.
+ */
+function differingEnd(a: readonly string[], b: readonly string[], ends: Iterable<string>, otherwise: string): string {
   const of = (lines: readonly string[], p: string) => lines.filter((l) => predicateOf(l) === p).join('\n');
-  return [IRI.source, IRI.target].find((p) => of(a, p) !== of(b, p)) ?? RDF_TYPE;
+  for (const p of ends) if (of(a, p) !== of(b, p)) return p;
+  return otherwise;
 }
 
 function unitKey(unit: Unit): string {
-  if (unit.kind !== 'value') return `${unit.kind} ${unit.subject}`;
+  if (unit.kind !== 'value') return modelUnitKey(unit);
   return `value ${unit.subject} ${unit.predicate} ${unit.language ?? '*'}`;
 }
 
