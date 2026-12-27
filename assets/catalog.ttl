@@ -14,7 +14,7 @@
   dcterms:language <http://id.loc.gov/vocabulary/iso639-1/en>;
   dcterms:license <https://creativecommons.org/licenses/by/4.0/>;
   dcterms:issued "2024-06-01"^^xsd:date;
-  dcterms:modified "2026-12-19"^^xsd:date;
+  dcterms:modified "2026-12-26"^^xsd:date;
   dcterms:publisher <https://linked.archi>;
   foaf:homepage <https://meta.linked.archi/>;
   dcat:themeTaxonomy <https://meta.linked.archi/catalog#themes>;
@@ -1219,7 +1219,7 @@ Or load manually alongside other shapes:
   vann:preferredNamespaceUri "https://meta.linked.archi/archimate3/principle-shapes#";
   vann:preferredNamespacePrefix "ampsh";
   owl:versionInfo "0.1.0";
-  dcterms:modified "2026-12-02"^^xsd:date;
+  dcterms:modified "2026-12-25"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -1755,7 +1755,7 @@ domain-based structure."""@en;
   vann:preferredNamespaceUri "https://meta.linked.archi/archimate4/principle-shapes#";
   vann:preferredNamespacePrefix "am4psh";
   owl:versionInfo "4.0";
-  dcterms:modified "2026-12-09"^^xsd:date;
+  dcterms:modified "2026-12-25"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -5129,6 +5129,7 @@ their intersections, and cross-cutting enterprise-wide perspectives."""@en;
   dcterms:conformsTo arch:Model;
   vann:preferredNamespaceUri "https://meta.linked.archi/examples/atlas-bank/";
   vann:preferredNamespacePrefix "atlasbank";
+  dcterms:modified "2026-12-26"^^xsd:date;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
       foaf:name "Kalin Maldzhanski"
@@ -7015,7 +7016,7 @@ core ontology conventions. This is not an official Open Group document."""@en;
   vann:preferredNamespaceUri "https://meta.linked.archi/togaf/onto#";
   vann:preferredNamespacePrefix "togaf";
   owl:versionInfo "10.0";
-  dcterms:modified "2026-11-22"^^xsd:date;
+  dcterms:modified "2026-12-26"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -7048,12 +7049,17 @@ core ontology conventions. This is not an official Open Group document."""@en;
 published TOGAF ontologies — TOGAF 10 (togaf:) and TOGAF 9.2 (togaf9:) — because both are
 live namespaces with the same abstract element roots.
 
+For TOGAF 10 the shapes also give the pairs of entities that each relationship relates, as the table
+of relationships of the TOGAF Enterprise Metamodel has them: for each relationship class its source
+entities with their target entities, and for each entity class the targets its direct statements may
+reach.
+
 This is not an official Open Group document."""@en;
   dcterms:conformsTo <http://www.w3.org/ns/shacl#>;
   vann:preferredNamespaceUri "https://meta.linked.archi/togaf/shapes#";
   vann:preferredNamespacePrefix "togafsh";
-  owl:versionInfo "0.1.0";
-  dcterms:modified "2026-08-04"^^xsd:date;
+  owl:versionInfo "0.2.0";
+  dcterms:modified "2026-12-26"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
@@ -7070,12 +7076,12 @@ This is not an official Open Group document."""@en;
 
 <https://meta.linked.archi/togaf/tax> a dcat:Dataset;
   dcterms:title "Linked.Archi TOGAF 10 Taxonomy"@en;
-  dcterms:description "Classification of TOGAF 10 entities by architecture domain."@en;
+  dcterms:description "Classification of TOGAF 10 entities by architecture domain, and of the relationship types."@en;
   dcterms:conformsTo skos:ConceptScheme;
   vann:preferredNamespaceUri "https://meta.linked.archi/togaf/tax#";
   vann:preferredNamespacePrefix "togaftax";
   owl:versionInfo "10.0";
-  dcterms:modified "2026-05-11"^^xsd:date;
+  dcterms:modified "2026-12-26"^^xsd:date;
   adms:status <http://purl.org/adms/status/UnderDevelopment>;
   dcterms:license <http://creativecommons.org/licenses/by/4.0/>;
   dcterms:creator [ a foaf:Person;
