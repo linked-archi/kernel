@@ -13,7 +13,9 @@ Linked.Archi workspace. Its repository: <https://github.com/linked-archi/kernel>
   part of the diagram and may be left out. They are optional: a model need have none;
 - diff and three-way merge, and the units of a model. A unit is a group of triples that only make sense together,
   such as a node's bounds or a relationship's connection. A merge takes each unit whole from one version, and a live
-  collaboration room, such as la-gram's, can find the units with the same code;
+  collaboration room, such as la-gram's, can find the units with the same code. Two relationships between the same
+  two elements, such as two flows, are written with one triple from the one element to the other. That triple
+  belongs to the connection of each relationship, and a model has it for as long as one of them stands for it;
 - SHACL validation;
 - model questions;
 - reading and writing model files in six RDF formats, with canonical Turtle.

@@ -2,9 +2,12 @@
  * The three-way merge on a fixture per kind of conflict
  * (`src/__tests__/fixtures/merge/`): each starts from `model.trig` and lists
  * what each side added and removed.
+ *
+ * The last block, on relationships that share a plain triple, has no fixtures.
+ * It builds each version with the managers.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { DataFactory, Parser } from 'n3';
 import type { Quad } from '@rdfjs/types';
@@ -14,6 +17,7 @@ import {
   applyChoice,
   mergeSnapshots,
   quadsOfSnapshot,
+  settleSharedTriples,
   shaclCountCheck,
   snapshotModel,
   snapshotOfText,
@@ -23,9 +27,17 @@ import {
 } from '../model-merge.js';
 import { RdfShaclValidator } from '../../rdf-engine/shacl-validator.js';
 import { OxigraphRdfStore } from '../../rdf-engine/rdf-store.js';
+import { N3TtlParser } from '../../rdf-engine/ttl-parser.js';
+import { indexLines } from '../../rdf-engine/model-units.js';
+import { N3MetamodelLoader } from '../../metamodel-manager/metamodel-loader.js';
 import { ModelIO } from '../../import-export/model-io.js';
+import { OxigraphElementManager } from '../element-manager.js';
+import { OxigraphRelationshipManager } from '../relationship-manager.js';
 import { modelQuads } from '../model-queries.js';
 import { namespaceQuads, planNamespaceChange } from '../model-namespace.js';
+import { parseLine } from '../snapshot-lines.js';
+import { IRI, langLiteral, nn, triple } from '../vocabulary.js';
+import { answeredEveryWay, relationshipFaults, type WrittenWith } from './merge-checks.js';
 
 const M = 'https://example.org/m/';
 const SKOS = 'http://www.w3.org/2004/02/skos/core#';
@@ -629,5 +641,509 @@ describe('a model moved to another namespace on one side (DD-41, scenario S7)', 
     const result = mergeSnapshots(MODEL, ours, theirs);
     expect(result.moved).toBeUndefined();
     expect(result.merged).toEqual(edited(theirs, [], declared));
+  });
+});
+
+/**
+ * Relationships between the same two elements, which share one plain triple
+ * (KReq 4.2, KD-50). Each version is built with the managers on the bundled
+ * ArchiMate 4 metamodel, so it holds a relationship's lines as an editor writes
+ * them.
+ *
+ * The model is a shop's: the application components Billing, Portal and CRM.
+ * "Invoices" and "Payments" are relationships from Billing to Portal. While both
+ * are flows, both reify the one plain triple `billing flowsTo portal`. Every case
+ * checks one rule: a model has a plain triple exactly while one of its
+ * relationships reifies it.
+ */
+describe('relationships that share a plain triple (KReq 4.2, KD-50)', () => {
+  const SHOP = 'https://example.org/shop/';
+  const AM4 = 'https://meta.linked.archi/archimate4/onto#';
+  const [SHOP_MODEL, BILLING, PORTAL, CRM, CUSTOMERS, INVOICES, PAYMENTS, ORDERS, READS, WRITES] = [
+    'model',
+    'billing',
+    'portal',
+    'crm',
+    'customers',
+    'invoices',
+    'payments',
+    'orders',
+    'reads',
+    'writes',
+  ].map((local) => `${SHOP}${local}`);
+  const FLOW = `${AM4}Flow`;
+  const SERVING = `${AM4}Serving`;
+  const READ_ACCESS = `${AM4}ReadAccess`;
+  const WRITE_ACCESS = `${AM4}WriteAccess`;
+  /** The relationship classes of the cases, each with the two predicates that the managers write it with. */
+  const CLASSES: Record<string, WrittenWith> = {
+    [FLOW]: { plain: `${AM4}flowsTo`, qualified: `${AM4}qualifiedFlow` },
+    [SERVING]: { plain: `${AM4}serves`, qualified: `${AM4}qualifiedServing` },
+    [READ_ACCESS]: { plain: `${AM4}accesses`, qualified: `${AM4}qualifiedAccess` },
+    [WRITE_ACCESS]: { plain: `${AM4}accesses`, qualified: `${AM4}qualifiedAccess` },
+  };
+  const faults = (lines: readonly string[]) => relationshipFaults(lines, CLASSES);
+
+  // One store with the metamodel for the whole block. A version is built in it and read off as lines.
+  let store: OxigraphRdfStore;
+  let elements: OxigraphElementManager;
+  let relationships: OxigraphRelationshipManager;
+  beforeAll(async () => {
+    store = new OxigraphRdfStore();
+    await new N3MetamodelLoader(new N3TtlParser(), store).loadBundledMetamodel('archimate4');
+    elements = new OxigraphElementManager(store);
+    relationships = new OxigraphRelationshipManager(store);
+  }, 30_000);
+  afterAll(() => store.dispose());
+
+  type Edit = () => void;
+  /** Returns `from` with the edits made to it, as lines. */
+  const version = (from: readonly string[], ...edits: Edit[]): string[] => {
+    const before = modelQuads(store);
+    if (before.length > 0) store.removeQuads(before);
+    if (from.length > 0) store.addQuads(quadsOfSnapshot(from));
+    for (const edit of edits) edit();
+    return snapshotOf(modelQuads(store));
+  };
+  const draw =
+    (iri: string, name: string, typeIri = FLOW, targetIri = PORTAL): Edit =>
+    () =>
+      void relationships.createQualifiedRelationship({ iri, typeIri, sourceIri: BILLING, targetIri, modelIri: SHOP_MODEL, label: name });
+  const remove = (iri: string): Edit => () => relationships.deleteRelationship(iri);
+  const retype = (iri: string, typeIri: string): Edit => () => void relationships.retypeRelationship(iri, typeIri);
+  const reconnect = (iri: string, targetIri: string): Edit => () => void relationships.reconnectRelationship(iri, BILLING, targetIri);
+  const rename =
+    (iri: string, name: string): Edit =>
+    () => {
+      store.removeQuads(store.getQuads(nn(iri), nn(IRI.prefLabel)));
+      store.addQuads([triple(nn(iri), nn(IRI.prefLabel), langLiteral(name))]);
+    };
+  /** Returns the shop's model: its components, and the relationships that `edits` draw. */
+  const shop = (...edits: Edit[]): string[] =>
+    version(
+      [],
+      () => {
+        store.addQuads([triple(nn(SHOP_MODEL), nn(IRI.rdfType), nn(IRI.Model))]);
+        for (const [iri, name] of [
+          [BILLING, 'Billing'],
+          [PORTAL, 'Portal'],
+          [CRM, 'CRM'],
+        ]) {
+          elements.createElement(`${AM4}ApplicationComponent`, SHOP_MODEL, { iri, label: name });
+        }
+      },
+      ...edits,
+    );
+  const twoFlows = () => shop(draw(INVOICES, 'Invoices'), draw(PAYMENTS, 'Payments'));
+
+  /** Returns a line with each IRI shortened to its local name and without its final dot: `billing flowsTo portal`. */
+  const brief = (line: string) => line.replace(/<[^<>\s]*[/#]([^<>\s/#]+)>/g, '$1').replace(/ \.$/, '');
+  const briefly = (lines: readonly string[]) => lines.map(brief).sort();
+  const isPlain = (line: string) => Object.values(CLASSES).some((written) => parseLine(line).p === written.plain);
+  /** Returns the plain triples among `lines`, briefly. */
+  const plain = (lines: readonly string[]) => briefly(lines.filter(isPlain));
+  /** Returns the lines of the relationships among `lines`, and the plain triples, briefly. */
+  const ofRelationships = (lines: readonly string[]) =>
+    briefly(lines.filter((line) => isPlain(line) || [INVOICES, PAYMENTS, ORDERS].some((iri) => line.includes(`<${iri}>`))));
+  /**
+   * Returns what a model has between its elements: each relationship by its name, its class and its target, such as
+   * `Invoices: Flow to portal`, and the plain triples.
+   */
+  const stateOf = (lines: readonly string[]) => {
+    const parsed = lines.map(parseLine);
+    const values = (subject: string, predicate: string) => parsed.filter((l) => l.s === subject && l.p === predicate).map((l) => brief(l.o));
+    const relationshipsThere = [...new Set(parsed.filter((l) => l.p === IRI.source).map((l) => l.s))].map((subject) => {
+      const names = values(subject, IRI.prefLabel).map((name) => name.replace(/^"(.*)"@en$/, '$1'));
+      return `${names.join('+')}: ${values(subject, IRI.rdfType).join('+')} to ${values(subject, IRI.target).join('+')}`;
+    });
+    return { relationships: relationshipsThere.sort(), plain: plain(lines) };
+  };
+  /** Returns each conflict by what it is about, with the plain triples of its three lists and the ones it shares. */
+  const conflictsOf = (result: MergeResult) =>
+    result.conflicts.map((c) => ({
+      about: `${c.kind}: ${c.subjects.map((subject) => brief(`<${subject}>`)).join(' and ')}${c.deletedBy ? `, by ${c.deletedBy}` : ''}`,
+      held: plain(c.held),
+      ours: plain(c.options.ours),
+      theirs: plain(c.options.theirs),
+      shared: briefly(c.shared ?? []),
+    }));
+
+  /** A conflict as the other side sees it. */
+  const mirrored = (c: MergeConflict): MergeConflict => ({
+    ...c,
+    ...(c.deletedBy ? { deletedBy: c.deletedBy === 'ours' ? 'theirs' : 'ours' } : {}),
+    options: { ours: c.options.theirs, theirs: c.options.ours },
+  });
+  const canonical = (conflicts: readonly MergeConflict[]) => conflicts.map((c) => JSON.stringify(c)).sort();
+
+  /**
+   * Merges two versions of `base`, and checks what holds for every case: none of the three versions has a fault, the
+   * merged model has none while its conflicts are open, and the merge with the sides swapped gives the same model
+   * and the same conflicts.
+   */
+  const mergeOf = (base: readonly string[], ours: readonly string[], theirs: readonly string[]): MergeResult => {
+    for (const lines of [base, ours, theirs]) expect(faults(lines)).toEqual([]);
+    const result = mergeSnapshots(base, ours, theirs);
+    expect(faults(result.merged)).toEqual([]);
+    const swapped = mergeSnapshots(base, theirs, ours);
+    expect(swapped.merged).toEqual(result.merged);
+    expect(canonical(swapped.conflicts.map(mirrored))).toEqual(canonical(result.conflicts));
+    return result;
+  };
+
+  /**
+   * Gives a merge's conflicts every combination of answers, with the checks of `answeredEveryWay`, and returns what
+   * each combination ends with, by its answers in the order of the conflicts: `ours theirs`.
+   */
+  const outcomes = (result: MergeResult): Record<string, ReturnType<typeof stateOf>> =>
+    Object.fromEntries([...answeredEveryWay(result, faults)].map(([answers, lines]) => [answers, stateOf(lines)]));
+
+  it('two flows, one deleted on each side: no conflict, and the plain triple leaves with the second flow', () => {
+    const base = twoFlows();
+    const ours = version(base, remove(INVOICES));
+    const theirs = version(base, remove(PAYMENTS));
+    // Each side's own version keeps the plain triple, for the flow that it did not delete.
+    expect(stateOf(ours)).toEqual({ relationships: ['Payments: Flow to portal'], plain: ['billing flowsTo portal'] });
+    expect(stateOf(theirs)).toEqual({ relationships: ['Invoices: Flow to portal'], plain: ['billing flowsTo portal'] });
+    const result = mergeOf(base, ours, theirs);
+    expect(result.conflicts).toEqual([]);
+    expect(stateOf(result.merged)).toEqual({ relationships: [], plain: [] });
+  });
+
+  it('a flow deleted on one side and a second flow drawn beside it on the other: no conflict, and the new flow has the plain triple', () => {
+    const base = shop(draw(INVOICES, 'Invoices'));
+    const result = mergeOf(base, version(base, remove(INVOICES)), version(base, draw(PAYMENTS, 'Payments')));
+    expect(result.conflicts).toEqual([]);
+    expect(stateOf(result.merged)).toEqual({ relationships: ['Payments: Flow to portal'], plain: ['billing flowsTo portal'] });
+  });
+
+  it('a flow deleted on one side and renamed on the other: one conflict, and the flow is kept with its plain triple', () => {
+    const base = shop(draw(INVOICES, 'Invoices'));
+    const result = mergeOf(base, version(base, remove(INVOICES)), version(base, rename(INVOICES, 'Invoices and reminders')));
+    expect(stateOf(result.merged)).toEqual({ relationships: ['Invoices and reminders: Flow to portal'], plain: ['billing flowsTo portal'] });
+    expect(conflictsOf(result)).toEqual([
+      { about: 'deleted: invoices, by ours', held: ['billing flowsTo portal'], ours: [], theirs: ['billing flowsTo portal'], shared: [] },
+    ]);
+    // The conflict holds the whole flow as the other side has it, and deleting it takes all eight lines.
+    const [conflict] = result.conflicts;
+    expect(briefly(conflict.held)).toEqual([
+      'billing flowsTo portal',
+      'billing qualifiedFlow invoices',
+      'invoices inModel model',
+      'invoices prefLabel "Invoices and reminders"@en',
+      'invoices reifies <<( billing flowsTo portal )>>',
+      'invoices source billing',
+      'invoices target portal',
+      'invoices type Flow',
+    ]);
+    expect(conflict.options).toEqual({ ours: [], theirs: conflict.held });
+    // A conflict that shares no plain triple with another conflict does not name any.
+    expect(conflict).not.toHaveProperty('shared');
+    expect(outcomes(result)).toEqual({
+      ours: { relationships: [], plain: [] },
+      theirs: { relationships: ['Invoices and reminders: Flow to portal'], plain: ['billing flowsTo portal'] },
+    });
+  });
+
+  it('a flow deleted on one side and made a serving on the other: one conflict, on the serving with its plain triple', () => {
+    const base = shop(draw(INVOICES, 'Invoices'));
+    const result = mergeOf(base, version(base, remove(INVOICES)), version(base, retype(INVOICES, SERVING)));
+    expect(stateOf(result.merged)).toEqual({ relationships: ['Invoices: Serving to portal'], plain: ['billing serves portal'] });
+    expect(conflictsOf(result)).toEqual([
+      { about: 'deleted: invoices, by ours', held: ['billing serves portal'], ours: [], theirs: ['billing serves portal'], shared: [] },
+    ]);
+    expect(outcomes(result)).toEqual({
+      ours: { relationships: [], plain: [] },
+      theirs: { relationships: ['Invoices: Serving to portal'], plain: ['billing serves portal'] },
+    });
+  });
+
+  it('of two flows, one made a serving on one side and the other deleted on the other side: no conflict, and the flows’ plain triple leaves', () => {
+    const base = twoFlows();
+    const result = mergeOf(base, version(base, retype(INVOICES, SERVING)), version(base, remove(PAYMENTS)));
+    expect(result.conflicts).toEqual([]);
+    expect(stateOf(result.merged)).toEqual({ relationships: ['Invoices: Serving to portal'], plain: ['billing serves portal'] });
+  });
+
+  it('two flows deleted on one side and renamed on the other: one conflict for both, because they come back with one plain triple', () => {
+    const base = twoFlows();
+    const result = mergeOf(
+      base,
+      version(base, remove(INVOICES), remove(PAYMENTS)),
+      version(base, rename(INVOICES, 'Invoices and reminders'), rename(PAYMENTS, 'Payments and refunds')),
+    );
+    const kept = { relationships: ['Invoices and reminders: Flow to portal', 'Payments and refunds: Flow to portal'], plain: ['billing flowsTo portal'] };
+    expect(stateOf(result.merged)).toEqual(kept);
+    expect(conflictsOf(result)).toEqual([
+      { about: 'deleted: invoices and payments, by ours', held: ['billing flowsTo portal'], ours: [], theirs: ['billing flowsTo portal'], shared: [] },
+    ]);
+    // Seven lines for each flow, and their one plain triple.
+    expect(result.conflicts[0].held).toHaveLength(15);
+    expect(outcomes(result)).toEqual({ ours: { relationships: [], plain: [] }, theirs: kept });
+  });
+
+  it('each side deletes one of two flows and renames the other: two conflicts that share the plain triple', () => {
+    const base = twoFlows();
+    const result = mergeOf(
+      base,
+      version(base, remove(INVOICES), rename(PAYMENTS, 'Payments and refunds')),
+      version(base, remove(PAYMENTS), rename(INVOICES, 'Invoices and reminders')),
+    );
+    expect(stateOf(result.merged)).toEqual({
+      relationships: ['Invoices and reminders: Flow to portal', 'Payments and refunds: Flow to portal'],
+      plain: ['billing flowsTo portal'],
+    });
+    // Neither conflict lists the plain triple. Whether it stays depends on both answers, so both name it as shared.
+    expect(conflictsOf(result)).toEqual([
+      { about: 'deleted: invoices, by ours', held: [], ours: [], theirs: [], shared: ['billing flowsTo portal'] },
+      { about: 'deleted: payments, by theirs', held: [], ours: [], theirs: [], shared: ['billing flowsTo portal'] },
+    ]);
+    expect(outcomes(result)).toEqual({
+      // Each side's own version: its deletion, and the flow that it renamed.
+      'ours ours': { relationships: ['Payments and refunds: Flow to portal'], plain: ['billing flowsTo portal'] },
+      'theirs theirs': { relationships: ['Invoices and reminders: Flow to portal'], plain: ['billing flowsTo portal'] },
+      // Both flows deleted: the plain triple leaves with the second.
+      'ours theirs': { relationships: [], plain: [] },
+      // Both flows kept.
+      'theirs ours': {
+        relationships: ['Invoices and reminders: Flow to portal', 'Payments and refunds: Flow to portal'],
+        plain: ['billing flowsTo portal'],
+      },
+    });
+  });
+
+  // The first flow by IRI and the second: the plain triple must not depend on which of the two is changed.
+  for (const [changed, name, other] of [
+    [INVOICES, 'Invoices', 'Payments'],
+    [PAYMENTS, 'Payments', 'Invoices'],
+  ]) {
+    it(`of two flows, ${name} made a serving on one side and reconnected on the other: one conflict, and the other flow keeps the plain triple whatever is chosen`, () => {
+      const base = twoFlows();
+      const result = mergeOf(base, version(base, retype(changed, SERVING)), version(base, reconnect(changed, CRM)));
+      expect(stateOf(result.merged)).toEqual({ relationships: ['Invoices: Flow to portal', 'Payments: Flow to portal'], plain: ['billing flowsTo portal'] });
+      // The flows' plain triple is in none of the three lists, because the flow that nobody changed reifies it.
+      expect(conflictsOf(result)).toEqual([
+        { about: `value: ${name.toLowerCase()}`, held: [], ours: ['billing serves portal'], theirs: ['billing flowsTo crm'], shared: [] },
+      ]);
+      expect(outcomes(result)).toEqual({
+        ours: { relationships: [`${name}: Serving to portal`, `${other}: Flow to portal`].sort(), plain: ['billing flowsTo portal', 'billing serves portal'] },
+        theirs: { relationships: [`${name}: Flow to crm`, `${other}: Flow to portal`].sort(), plain: ['billing flowsTo crm', 'billing flowsTo portal'] },
+      });
+    });
+  }
+
+  it('a flow made a serving on one side and reconnected on the other, to where another flow leads already: the other flow’s plain triple is in no list', () => {
+    const base = shop(draw(INVOICES, 'Invoices'), draw(ORDERS, 'Orders', FLOW, CRM));
+    const result = mergeOf(base, version(base, retype(INVOICES, SERVING)), version(base, reconnect(INVOICES, CRM)));
+    expect(stateOf(result.merged)).toEqual({
+      relationships: ['Invoices: Flow to portal', 'Orders: Flow to crm'],
+      plain: ['billing flowsTo crm', 'billing flowsTo portal'],
+    });
+    // `billing flowsTo crm` is the plain triple of the reconnected flow too, and stays for Orders whatever is chosen.
+    expect(conflictsOf(result)).toEqual([
+      { about: 'value: invoices', held: ['billing flowsTo portal'], ours: ['billing serves portal'], theirs: [], shared: [] },
+    ]);
+    expect(outcomes(result)).toEqual({
+      ours: { relationships: ['Invoices: Serving to portal', 'Orders: Flow to crm'], plain: ['billing flowsTo crm', 'billing serves portal'] },
+      theirs: { relationships: ['Invoices: Flow to crm', 'Orders: Flow to crm'], plain: ['billing flowsTo crm'] },
+    });
+  });
+
+  it('two flows both made servings on one side and both reconnected on the other: two conflicts that share three plain triples', () => {
+    const base = twoFlows();
+    const result = mergeOf(
+      base,
+      version(base, retype(INVOICES, SERVING), retype(PAYMENTS, SERVING)),
+      version(base, reconnect(INVOICES, CRM), reconnect(PAYMENTS, CRM)),
+    );
+    expect(stateOf(result.merged)).toEqual({ relationships: ['Invoices: Flow to portal', 'Payments: Flow to portal'], plain: ['billing flowsTo portal'] });
+    const lists = { held: ['billing flowsTo portal'], ours: ['billing serves portal'], theirs: ['billing flowsTo crm'] };
+    const shared = ['billing flowsTo crm', 'billing flowsTo portal', 'billing serves portal'];
+    expect(conflictsOf(result)).toEqual([
+      { about: 'value: invoices', ...lists, shared },
+      { about: 'value: payments', ...lists, shared },
+    ]);
+    expect(outcomes(result)).toEqual({
+      'ours ours': { relationships: ['Invoices: Serving to portal', 'Payments: Serving to portal'], plain: ['billing serves portal'] },
+      'theirs theirs': { relationships: ['Invoices: Flow to crm', 'Payments: Flow to crm'], plain: ['billing flowsTo crm'] },
+      // One side's version of each: each relationship has the plain triple of its own class and target.
+      'ours theirs': { relationships: ['Invoices: Serving to portal', 'Payments: Flow to crm'], plain: ['billing flowsTo crm', 'billing serves portal'] },
+      'theirs ours': { relationships: ['Invoices: Flow to crm', 'Payments: Serving to portal'], plain: ['billing flowsTo crm', 'billing serves portal'] },
+    });
+  });
+
+  // Again for the first flow by IRI and for the second.
+  for (const [deleted, deletedName, longer, changed, changedName] of [
+    [PAYMENTS, 'Payments', 'Payments and refunds', INVOICES, 'Invoices'],
+    [INVOICES, 'Invoices', 'Invoices and reminders', PAYMENTS, 'Payments'],
+  ]) {
+    it(`one side deletes ${deletedName} and makes ${changedName} a serving, the other renames ${deletedName} and reconnects ${changedName}: two conflicts, right after every answer`, () => {
+      const base = twoFlows();
+      const result = mergeOf(
+        base,
+        version(base, remove(deleted), retype(changed, SERVING)),
+        version(base, rename(deleted, longer), reconnect(changed, CRM)),
+      );
+      expect(stateOf(result.merged)).toEqual({
+        relationships: [`${longer}: Flow to portal`, `${changedName}: Flow to portal`].sort(),
+        plain: ['billing flowsTo portal'],
+      });
+      // The kept flow's conflict decides the flows' plain triple with the other conflict, so the other one lists none.
+      expect(conflictsOf(result)).toEqual([
+        {
+          about: `deleted: ${deletedName.toLowerCase()}, by ours`,
+          held: ['billing flowsTo portal'],
+          ours: [],
+          theirs: ['billing flowsTo portal'],
+          shared: ['billing flowsTo portal'],
+        },
+        {
+          about: `value: ${changedName.toLowerCase()}`,
+          held: [],
+          ours: ['billing serves portal'],
+          theirs: ['billing flowsTo crm'],
+          shared: ['billing flowsTo portal'],
+        },
+      ]);
+      expect(outcomes(result)).toEqual({
+        'ours ours': { relationships: [`${changedName}: Serving to portal`], plain: ['billing serves portal'] },
+        'ours theirs': { relationships: [`${changedName}: Flow to crm`], plain: ['billing flowsTo crm'] },
+        'theirs ours': {
+          relationships: [`${longer}: Flow to portal`, `${changedName}: Serving to portal`].sort(),
+          plain: ['billing flowsTo portal', 'billing serves portal'],
+        },
+        'theirs theirs': {
+          relationships: [`${longer}: Flow to portal`, `${changedName}: Flow to crm`].sort(),
+          plain: ['billing flowsTo crm', 'billing flowsTo portal'],
+        },
+      });
+    });
+  }
+
+  it('a flow and a serving deleted on one side; on the other the flow made a serving and the serving renamed: one conflict for both', () => {
+    const base = shop(draw(INVOICES, 'Invoices'), draw(PAYMENTS, 'Payments', SERVING));
+    const result = mergeOf(
+      base,
+      version(base, remove(INVOICES), remove(PAYMENTS)),
+      version(base, retype(INVOICES, SERVING), rename(PAYMENTS, 'Payments and refunds')),
+    );
+    // In the other side's version both are servings to Portal, with one plain triple.
+    const kept = { relationships: ['Invoices: Serving to portal', 'Payments and refunds: Serving to portal'], plain: ['billing serves portal'] };
+    expect(stateOf(result.merged)).toEqual(kept);
+    expect(conflictsOf(result)).toEqual([
+      { about: 'deleted: invoices and payments, by ours', held: ['billing serves portal'], ours: [], theirs: ['billing serves portal'], shared: [] },
+    ]);
+    expect(outcomes(result)).toEqual({ ours: { relationships: [], plain: [] }, theirs: kept });
+  });
+
+  it('two flows deleted on one side; on the other one made a serving and the other renamed: two conflicts, each with its own plain triple', () => {
+    const base = twoFlows();
+    const result = mergeOf(
+      base,
+      version(base, remove(INVOICES), remove(PAYMENTS)),
+      version(base, retype(INVOICES, SERVING), rename(PAYMENTS, 'Payments and refunds')),
+    );
+    expect(stateOf(result.merged)).toEqual({
+      relationships: ['Invoices: Serving to portal', 'Payments and refunds: Flow to portal'],
+      plain: ['billing flowsTo portal', 'billing serves portal'],
+    });
+    expect(conflictsOf(result)).toEqual([
+      { about: 'deleted: invoices, by ours', held: ['billing serves portal'], ours: [], theirs: ['billing serves portal'], shared: [] },
+      { about: 'deleted: payments, by ours', held: ['billing flowsTo portal'], ours: [], theirs: ['billing flowsTo portal'], shared: [] },
+    ]);
+    expect(outcomes(result)).toEqual({
+      'ours ours': { relationships: [], plain: [] },
+      'ours theirs': { relationships: ['Payments and refunds: Flow to portal'], plain: ['billing flowsTo portal'] },
+      'theirs ours': { relationships: ['Invoices: Serving to portal'], plain: ['billing serves portal'] },
+      'theirs theirs': {
+        relationships: ['Invoices: Serving to portal', 'Payments and refunds: Flow to portal'],
+        plain: ['billing flowsTo portal', 'billing serves portal'],
+      },
+    });
+  });
+
+  describe('one side deletes one flow and reconnects the other, and the other side makes both servings', () => {
+    // The servings' plain triple, `billing serves portal`, is that of both relationships in the other side's version.
+    const merged = () => {
+      const base = twoFlows();
+      return mergeOf(
+        base,
+        version(base, remove(INVOICES), reconnect(PAYMENTS, CRM)),
+        version(base, retype(INVOICES, SERVING), retype(PAYMENTS, SERVING)),
+      );
+    };
+    const serves = `<${BILLING}> <${AM4}serves> <${PORTAL}> .`;
+
+    it('two conflicts that share the servings’ plain triple, right after every answer', () => {
+      const result = merged();
+      expect(stateOf(result.merged)).toEqual({
+        relationships: ['Invoices: Serving to portal', 'Payments: Flow to portal'],
+        plain: ['billing flowsTo portal', 'billing serves portal'],
+      });
+      expect(conflictsOf(result)).toEqual([
+        { about: 'deleted: invoices, by ours', held: [], ours: [], theirs: [], shared: ['billing serves portal'] },
+        { about: 'value: payments', held: ['billing flowsTo portal'], ours: ['billing flowsTo crm'], theirs: [], shared: ['billing serves portal'] },
+      ]);
+      expect(outcomes(result)).toEqual({
+        // Invoices deleted and Payments a flow to CRM: no serving is left, so `billing serves portal` has to go.
+        'ours ours': { relationships: ['Payments: Flow to crm'], plain: ['billing flowsTo crm'] },
+        // In the other three, a serving to Portal is left, so it has to stay.
+        'ours theirs': { relationships: ['Payments: Serving to portal'], plain: ['billing serves portal'] },
+        'theirs ours': { relationships: ['Invoices: Serving to portal', 'Payments: Flow to crm'], plain: ['billing flowsTo crm', 'billing serves portal'] },
+        'theirs theirs': { relationships: ['Invoices: Serving to portal', 'Payments: Serving to portal'], plain: ['billing serves portal'] },
+      });
+    });
+
+    it('applyChoice takes the shared plain triple out with the last relationship that reifies it', () => {
+      const { merged: lines, conflicts } = merged();
+      // Invoices deleted. Payments is still a flow to Portal while its conflict is open, so no serving is left.
+      const deleted = applyChoice(lines, conflicts[0], 'ours');
+      expect(stateOf(deleted)).toEqual({ relationships: ['Payments: Flow to portal'], plain: ['billing flowsTo portal'] });
+      // Then one side's own Payments: the model ends with Payments alone, eight lines, and nothing left behind.
+      expect(ofRelationships(applyChoice(deleted, conflicts[1], 'ours'))).toEqual([
+        'billing flowsTo crm',
+        'billing qualifiedFlow payments',
+        'payments inModel model',
+        'payments prefLabel "Payments"@en',
+        'payments reifies <<( billing flowsTo crm )>>',
+        'payments source billing',
+        'payments target crm',
+        'payments type Flow',
+      ]);
+    });
+
+    it('settleSharedTriples tells a caller that applies the lists itself which shared plain triple to remove, and later to add', () => {
+      const { merged: lines, conflicts } = merged();
+      const [invoices, payments] = conflicts;
+      const model = new Set(lines);
+      // Invoices deleted: the seven held lines of the serving leave. They do not have the shared triple.
+      expect(invoices.held).toHaveLength(7);
+      for (const line of invoices.held) model.delete(line);
+      expect(model.has(serves)).toBe(true);
+      expect(settleSharedTriples(indexLines(model), invoices)).toEqual({ add: [], remove: [serves] });
+      model.delete(serves);
+      expect(faults([...model])).toEqual([]);
+      // The other side's Payments, a serving to Portal: its lists do not have the shared triple either.
+      for (const line of payments.held) model.delete(line);
+      for (const line of payments.options.theirs) model.add(line);
+      expect(model.has(serves)).toBe(false);
+      expect(settleSharedTriples(indexLines(model), payments)).toEqual({ add: [serves], remove: [] });
+      model.add(serves);
+      expect(faults([...model])).toEqual([]);
+      // Settled, there is nothing more to do.
+      expect(settleSharedTriples(indexLines(model), payments)).toEqual({ add: [], remove: [] });
+    });
+  });
+
+  it('a read access deleted on one side and the write access beside it renamed on the other: no conflict, and the write access keeps the plain triple', () => {
+    // Read Access and Write Access are two classes with one plain predicate, `accesses`.
+    const base = shop(
+      () => void elements.createElement(`${AM4}DataObject`, SHOP_MODEL, { iri: CUSTOMERS, label: 'Customers' }),
+      draw(READS, 'Reads customers', READ_ACCESS, CUSTOMERS),
+      draw(WRITES, 'Writes customers', WRITE_ACCESS, CUSTOMERS),
+    );
+    const result = mergeOf(base, version(base, remove(READS)), version(base, rename(WRITES, 'Updates customers')));
+    expect(result.conflicts).toEqual([]);
+    expect(stateOf(result.merged)).toEqual({ relationships: ['Updates customers: WriteAccess to customers'], plain: ['billing accesses customers'] });
   });
 });

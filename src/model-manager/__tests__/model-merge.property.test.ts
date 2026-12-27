@@ -11,10 +11,18 @@
  * And of the diff by element (`model-diff.ts`) on the same edits: every line
  * changed is under one concept, never under a shape or a route cell of its own;
  * compared the other way round, what was added is removed.
+ *
+ * The last block is about relationships between the same two elements, which
+ * share one plain triple. It has a model and edits of its own, and one more
+ * property: after any answers to the conflicts, in any order, every
+ * relationship has its plain triple and every plain triple a relationship.
  */
 
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
+import { DataFactory } from 'n3';
+import type { Quad } from '@rdfjs/types';
+import { NAMESPACES } from '../../rdf-engine/namespaces.js';
 import { OxigraphRdfStore } from '../../rdf-engine/rdf-store.js';
 import { OxigraphElementManager } from '../element-manager.js';
 import { OxigraphRelationshipManager } from '../relationship-manager.js';
@@ -24,6 +32,7 @@ import { quadsOf, snapshotOf } from '../version-history.js';
 import { IRI, langLiteral, nn, triple } from '../vocabulary.js';
 import { mergeSnapshots, type MergeConflict } from '../model-merge.js';
 import { diffByElement } from '../model-diff.js';
+import { answeredEveryWay, relationshipFaults, type WrittenWith } from './merge-checks.js';
 
 const MODEL = 'https://example.org/m/model';
 const COMPONENT = 'https://meta.linked.archi/archimate4/onto#ApplicationComponent';
@@ -286,6 +295,148 @@ describe('the diff by element, on the same edits', () => {
         const back = diffByElement(version, base.snapshot);
         const flip = { added: 'removed', removed: 'added', changed: 'changed' } as const;
         expect(back.changes.map((c) => `${c.subject} ${c.status}`).sort()).toEqual(diff.changes.map((c) => `${c.subject} ${flip[c.status]}`).sort());
+      }),
+      RUNS,
+    );
+  });
+});
+
+/**
+ * Relationships between the same two elements, which share one plain triple
+ * (KReq 4.2, KD-50). A shop's model: Billing, Portal and CRM, with flows and a
+ * serving from Billing. "Invoices" and "Payments" both flow to Portal, so both
+ * reify the one triple `billing flowsTo portal`. Each side deletes, renames,
+ * retypes and reconnects relationships, and draws new ones beside them.
+ */
+describe('the three-way merge of relationships that share a plain triple', () => {
+  const AM4 = 'https://meta.linked.archi/archimate4/onto#';
+  const FLOW = `${AM4}Flow`;
+  const SHOP = 'https://example.org/shop/';
+  const [SHOP_MODEL, BILLING, PORTAL, CRM] = ['model', 'billing', 'portal', 'crm'].map((local) => `${SHOP}${local}`);
+  const CLASSES: Record<string, WrittenWith> = {
+    [FLOW]: { plain: `${AM4}flowsTo`, qualified: `${AM4}qualifiedFlow` },
+    [SERVING]: { plain: SERVES, qualified: `${AM4}qualifiedServing` },
+  };
+  /**
+   * What the managers read of the two classes, stated as the ArchiMate 4 ontology states it: each class is a
+   * qualified relationship with a plain predicate, and a qualified predicate leads to it. With these lines in its
+   * store, a manager keeps the plain triples as it does in an editor that has the metamodel loaded.
+   */
+  const METAMODEL: Quad[] = Object.entries(CLASSES).flatMap(([classIri, written]) =>
+    [
+      [classIri, IRI.subClassOf, IRI.QualifiedRelationship],
+      [classIri, IRI.unqualifiedForm, written.plain],
+      [written.qualified, `${NAMESPACES.rdfs}range`, classIri],
+      [written.qualified, IRI.unqualifiedForm, written.plain],
+    ].map(([s, p, o]) => DataFactory.quad(DataFactory.namedNode(s), DataFactory.namedNode(p), DataFactory.namedNode(o), DataFactory.namedNode(AM4)) as unknown as Quad),
+  );
+  const faults = (lines: readonly string[]) => relationshipFaults(lines, CLASSES);
+
+  /** The relationships that a base can have, all from Billing. An edit names one by its place in this list. */
+  const MENU = [
+    { iri: `${SHOP}invoices`, name: 'Invoices', typeIri: FLOW, targetIri: PORTAL },
+    { iri: `${SHOP}payments`, name: 'Payments', typeIri: FLOW, targetIri: PORTAL },
+    { iri: `${SHOP}orders`, name: 'Orders', typeIri: FLOW, targetIri: CRM },
+    { iri: `${SHOP}support`, name: 'Support', typeIri: SERVING, targetIri: PORTAL },
+  ];
+  type SharedEdit =
+    | { kind: 'delete' | 'retype' | 'reconnect'; relationship: number }
+    | { kind: 'rename'; relationship: number; text: string }
+    | { kind: 'draw'; typeIri: string; targetIri: string };
+
+  /**
+   * Returns a version of the shop's model as lines. Without `from` it is a base with the relationships of `MENU`
+   * that `drawn` names. With `from` it is that version with `edits` made through the manager. An edit of a
+   * relationship that the version does not have is left out.
+   */
+  function shop(from: readonly string[] | undefined, drawn: readonly number[], edits: readonly SharedEdit[], side: string): string[] {
+    const store = new OxigraphRdfStore();
+    try {
+      store.addQuads(METAMODEL);
+      const { elements, relationships } = managers(store);
+      const draw = (iri: string, name: string, typeIri: string, targetIri: string) =>
+        relationships.createQualifiedRelationship({ iri, typeIri, sourceIri: BILLING, targetIri, modelIri: SHOP_MODEL, label: name });
+      if (from) {
+        store.addQuads(quadsOf(from));
+      } else {
+        store.addQuads([triple(nn(SHOP_MODEL), nn(IRI.rdfType), nn(IRI.Model))]);
+        for (const iri of [BILLING, PORTAL, CRM]) elements.createElement(COMPONENT, SHOP_MODEL, { iri, label: iri.slice(SHOP.length) });
+        for (const index of drawn) draw(MENU[index].iri, MENU[index].name, MENU[index].typeIri, MENU[index].targetIri);
+      }
+      edits.forEach((edit, n) => {
+        if (edit.kind === 'draw') {
+          draw(`${SHOP}new-${side}-${n}`, `New ${side} ${n}`, edit.typeIri, edit.targetIri);
+          return;
+        }
+        const { iri } = MENU[edit.relationship];
+        const now = relationships.getRelationship(iri);
+        if (!now) return;
+        if (edit.kind === 'delete') relationships.deleteRelationship(iri);
+        else if (edit.kind === 'retype') relationships.retypeRelationship(iri, now.classIri === FLOW ? SERVING : FLOW);
+        else if (edit.kind === 'reconnect') relationships.reconnectRelationship(iri, BILLING, now.targetIri === PORTAL ? CRM : PORTAL);
+        else {
+          store.removeQuads(store.getQuads(nn(iri), nn(IRI.prefLabel)));
+          store.addQuads([triple(nn(iri), nn(IRI.prefLabel), langLiteral(edit.text, 'en'))]);
+        }
+      });
+      return snapshotOf(modelQuads(store));
+    } finally {
+      store.dispose();
+    }
+  }
+
+  const relationship = fc.nat(MENU.length - 1);
+  const sharedEdit: fc.Arbitrary<SharedEdit> = fc.oneof(
+    { weight: 6, arbitrary: fc.record({ kind: fc.constantFrom('delete' as const, 'retype' as const, 'reconnect' as const), relationship }) },
+    { weight: 1, arbitrary: fc.record({ kind: fc.constant('rename' as const), relationship, text: fc.constantFrom('Renamed', 'Named again') }) },
+    { weight: 1, arbitrary: fc.record({ kind: fc.constant('draw' as const), typeIri: fc.constantFrom(FLOW, SERVING), targetIri: fc.constantFrom(PORTAL, CRM) }) },
+  );
+  /** A base and each side's edits. Three bases in four have both flows to Portal, so that a plain triple is shared. */
+  const sharedScenario = fc
+    .record({
+      drawn: fc.oneof(
+        { weight: 3, arbitrary: fc.subarray([2, 3]).map((others) => [0, 1, ...others]) },
+        { weight: 1, arbitrary: fc.subarray([0, 1, 2, 3], { minLength: 1 }) },
+      ),
+      ours: fc.array(sharedEdit, { minLength: 1, maxLength: 3 }),
+      theirs: fc.array(sharedEdit, { minLength: 1, maxLength: 3 }),
+    })
+    .map(({ drawn, ours, theirs }) => {
+      const base = shop(undefined, drawn, [], 'base');
+      return { base, ours: shop(base, drawn, ours, 'ours'), theirs: shop(base, drawn, theirs, 'theirs') };
+    });
+
+  it('leaves every relationship with its plain triple and every plain triple with a relationship, in the merged model and after any answers in any order', () => {
+    fc.assert(
+      fc.property(sharedScenario, ({ base, ours, theirs }) => {
+        // Each side's own version is right, as the managers leave it.
+        for (const version of [base, ours, theirs]) expect(faults(version)).toEqual([]);
+        const result = mergeSnapshots(base, ours, theirs);
+        expect(faults(result.merged)).toEqual([]);
+        answeredEveryWay(result, faults);
+      }),
+      RUNS,
+    );
+  });
+
+  it('does not depend on which side is ours', () => {
+    fc.assert(
+      fc.property(sharedScenario, ({ base, ours, theirs }) => {
+        const one = mergeSnapshots(base, ours, theirs);
+        const other = mergeSnapshots(base, theirs, ours);
+        expect(other.merged).toEqual(one.merged);
+        expect(canonical(other.conflicts.map(swapped))).toEqual(canonical(one.conflicts));
+      }),
+      RUNS,
+    );
+  });
+
+  it('gives a version back when merged with itself or with an unchanged base', () => {
+    fc.assert(
+      fc.property(sharedScenario, ({ base, ours: version }) => {
+        expect(mergeSnapshots(base, version, version)).toEqual({ merged: version, conflicts: [] });
+        expect(mergeSnapshots(base, base, version)).toEqual({ merged: version, conflicts: [] });
+        expect(mergeSnapshots(base, version, base)).toEqual({ merged: version, conflicts: [] });
       }),
       RUNS,
     );

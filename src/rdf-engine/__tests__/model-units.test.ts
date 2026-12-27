@@ -32,7 +32,7 @@ describe('the units of a model', () => {
     const found = units();
     const bounds = MODEL.filter((l) => l.startsWith(`${m('node-billing')} <${VIS}bounds-`));
     expect(bounds).toHaveLength(4);
-    for (const line of bounds) expect(found.unitOf(line)).toEqual({ kind: 'bounds', subject: m('node-billing') });
+    for (const line of bounds) expect(found.unitsOf(line)).toEqual([{ kind: 'bounds', subject: m('node-billing') }]);
     expect(found.linesOf({ kind: 'bounds', subject: m('node-billing') })).toEqual([...bounds].sort());
   });
 
@@ -49,7 +49,7 @@ describe('the units of a model', () => {
     // The route has 11 triples: its arch-vis:points triple, two for each of the two list cells, and three for each
     // of the two points.
     expect(lines).toHaveLength(11);
-    for (const line of lines) expect(found.unitOf(line)).toEqual(route);
+    for (const line of lines) expect(found.unitsOf(line)).toEqual([route]);
     expect(found.linesOf(route)).toEqual([...lines].sort());
   });
 
@@ -57,7 +57,7 @@ describe('the units of a model', () => {
     const found = units();
     const ends = [...about(m('link-serving'), `${VIS}source`), ...about(m('link-serving'), `${VIS}target`)];
     expect(ends).toHaveLength(2);
-    for (const line of ends) expect(found.unitOf(line)).toEqual({ kind: 'ends', subject: m('link-serving') });
+    for (const line of ends) expect(found.unitsOf(line)).toEqual([{ kind: 'ends', subject: m('link-serving') }]);
     expect(short(found.linesOf({ kind: 'ends', subject: m('link-serving') }))).toEqual([
       '<m:link-serving> <https://meta.linked.archi/core-vis#source> <m:node-billing> .',
       '<m:link-serving> <https://meta.linked.archi/core-vis#target> <m:node-portal> .',
@@ -77,7 +77,7 @@ describe('the units of a model', () => {
     ].sort();
     for (const line of expected) {
       expect(MODEL).toContain(line);
-      expect(found.unitOf(line)).toEqual(connection);
+      expect(found.unitsOf(line)).toEqual([connection]);
     }
     expect(found.linesOf(connection)).toEqual(expected);
   });
@@ -86,7 +86,7 @@ describe('the units of a model', () => {
     const found = units();
     const types = about(m('view'), `${RDF}type`);
     expect(types).toHaveLength(2);
-    for (const line of types) expect(found.unitOf(line)).toEqual({ kind: 'types', subject: m('view') });
+    for (const line of types) expect(found.unitsOf(line)).toEqual([{ kind: 'types', subject: m('view') }]);
     expect(found.linesOf({ kind: 'types', subject: m('view') })).toEqual([...types].sort());
     expect(found.linesOf({ kind: 'types', subject: m('serving') })).toEqual([]);
   });
@@ -103,18 +103,18 @@ describe('the units of a model', () => {
       ...about(m('link-serving'), `${VIS}archRelationship`),
     ];
     expect(alone).toHaveLength(8);
-    for (const line of alone) expect(found.unitOf(line)).toBeUndefined();
+    for (const line of alone) expect(found.unitsOf(line)).toEqual([]);
   });
 
   it('gives each line of a unit to that unit, and lists every line that belongs to a unit among its lines', () => {
     const found = units();
     const byUnit = new Map<string, string[]>();
     for (const line of MODEL) {
-      const unit = found.unitOf(line);
-      if (!unit) continue;
-      const key = unitKey(unit);
-      byUnit.set(key, [...(byUnit.get(key) ?? []), line]);
-      expect(found.linesOf(unit)).toContain(line);
+      for (const unit of found.unitsOf(line)) {
+        const key = unitKey(unit);
+        byUnit.set(key, [...(byUnit.get(key) ?? []), line]);
+        expect(found.linesOf(unit)).toContain(line);
+      }
     }
     for (const [key, lines] of byUnit) {
       const [kind, subject] = [key.slice(0, key.indexOf(' ')), key.slice(key.indexOf(' ') + 1)];
@@ -221,7 +221,7 @@ describe('routeOf', () => {
     ];
     for (const order of [route, [...route].reverse()]) {
       const found = units(order);
-      for (const line of route) expect(found.unitOf(line)).toEqual({ kind: 'route', subject: m('link-odd') });
+      for (const line of route) expect(found.unitsOf(line)).toEqual([{ kind: 'route', subject: m('link-odd') }]);
       expect(found.linesOf({ kind: 'route', subject: m('link-odd') })).toEqual([...route].sort());
     }
   });
@@ -230,33 +230,13 @@ describe('routeOf', () => {
 describe('a relationship’s connection, in models that la-gram does not make', () => {
   const triple = `${m('billing')} <${AM4}serves> ${m('portal')} .`;
 
-  it('gives a triple that two relationships reify to the first of them by IRI, in any order of the lines', () => {
-    const access = [
-      `${m('access')} <${RDF}type> <${AM4}Serving> .`,
-      `${m('access')} <${ARCH}source> ${m('billing')} .`,
-      `${m('access')} <${ARCH}target> ${m('portal')} .`,
-      `${m('access')} <${RDF}reifies> <<( ${m('billing')} <${AM4}serves> ${m('portal')} )>> .`,
-      `${m('billing')} <${ARCH}hasQualifiedRelationship> ${m('access')} .`,
-    ];
-    const lines = [...MODEL, ...access];
-    for (const order of [lines, [...lines].reverse()]) {
-      const found = units(order);
-      expect(found.unitOf(triple)).toEqual({ kind: 'connection', subject: m('access') });
-      expect(found.linesOf({ kind: 'connection', subject: m('access') })).toEqual([...access, triple].sort());
-      // The other relationship keeps its own four lines and the qualified predicate from its source.
-      const serving = found.linesOf({ kind: 'connection', subject: m('serving') });
-      expect(serving).not.toContain(triple);
-      expect(serving).toHaveLength(5);
-    }
-  });
-
   it('gives both triples to a relationship that reifies two', () => {
     const flows = `${m('billing')} <${AM4}flows> ${m('portal')} .`;
     const reifiesFlows = `${m('serving')} <${RDF}reifies> <<( ${m('billing')} <${AM4}flows> ${m('portal')} )>> .`;
     const found = units([...MODEL, flows, reifiesFlows]);
     const connection: ModelUnit = { kind: 'connection', subject: m('serving') };
-    expect(found.unitOf(flows)).toEqual(connection);
-    expect(found.unitOf(reifiesFlows)).toEqual(connection);
+    expect(found.unitsOf(flows)).toEqual([connection]);
+    expect(found.unitsOf(reifiesFlows)).toEqual([connection]);
     // Its type, source, target and two rdf:reifies, the two triples, and the qualified predicate from its source.
     expect(found.linesOf(connection)).toEqual(expect.arrayContaining([triple, flows, reifiesFlows]));
     expect(found.linesOf(connection)).toHaveLength(8);
@@ -268,9 +248,75 @@ describe('a relationship’s connection, in models that la-gram does not make', 
     const found = units(former);
     const type = `${m('serving')} <${RDF}type> <${AM4}Serving> .`;
     expect(found.linesOf({ kind: 'connection', subject: m('serving') })).toEqual([]);
-    expect(found.unitOf(type)).toEqual({ kind: 'types', subject: m('serving') });
+    expect(found.unitsOf(type)).toEqual([{ kind: 'types', subject: m('serving') }]);
     expect(found.linesOf({ kind: 'types', subject: m('serving') })).toEqual([type]);
     expect(units().linesOf({ kind: 'connection', subject: m('billing') })).toEqual([]);
+  });
+});
+
+describe('a plain triple that two relationships reify', () => {
+  // Two servings from Billing to Portal: the fixture's `serving`, and `support` beside it. Both reify the one
+  // plain triple `billing serves portal`.
+  const triple = `${m('billing')} <${AM4}serves> ${m('portal')} .`;
+  const reifies = (relationship: string) => `${m(relationship)} <${RDF}reifies> <<( ${m('billing')} <${AM4}serves> ${m('portal')} )>> .`;
+  const support = [
+    `${m('support')} <${RDF}type> <${AM4}Serving> .`,
+    `${m('support')} <${ARCH}source> ${m('billing')} .`,
+    `${m('support')} <${ARCH}target> ${m('portal')} .`,
+    reifies('support'),
+    `${m('billing')} <${ARCH}hasQualifiedRelationship> ${m('support')} .`,
+  ];
+  const both = [...MODEL, ...support];
+  const ofServing: ModelUnit = { kind: 'connection', subject: m('serving') };
+  const ofSupport: ModelUnit = { kind: 'connection', subject: m('support') };
+
+  it('belongs to the connection of each of them, in any order of the lines (KD-50)', () => {
+    for (const order of [both, [...both].reverse()]) {
+      const found = units(order);
+      expect(found.unitsOf(triple)).toEqual([ofServing, ofSupport]);
+      expect(found.linesOf(ofSupport)).toEqual([...support, triple].sort());
+      // The fixture's relationship has the triple too, with its own four lines and the qualified predicate from its source.
+      expect(found.linesOf(ofServing)).toContain(triple);
+      expect(found.linesOf(ofServing)).toHaveLength(6);
+      // Every other line of a connection belongs to that connection alone.
+      for (const line of support) expect(found.unitsOf(line)).toEqual([ofSupport]);
+    }
+  });
+
+  it('is grouped with the lines of both connections, while every other line stays in one place', () => {
+    for (const order of [both, [...both].reverse()]) {
+      const { units: grouped, others } = groupByUnit(order);
+      expect(grouped.get(unitKey(ofServing))).toContain(triple);
+      expect(grouped.get(unitKey(ofSupport))).toContain(triple);
+      const placed = [...[...grouped.values()].flat(), ...others];
+      expect(placed.filter((line) => line === triple)).toHaveLength(2);
+      expect(placed.filter((line) => line !== triple).sort()).toEqual(both.filter((line) => line !== triple).sort());
+    }
+  });
+
+  it('counts for one of them alone in a version that has the rdf:reifies line of that one only', () => {
+    const found = units(both);
+    // A version that deleted `serving`. The triple is still there, because `support` reifies it.
+    const deleted = indexLines(both.filter((line) => !line.includes(m('serving'))));
+    expect(deleted.has(triple)).toBe(true);
+    expect(found.linesOf(ofServing, deleted)).toEqual([]);
+    expect(found.linesOf(ofSupport, deleted)).toEqual([...support, triple].sort());
+    // A version in which `serving` lost its rdf:reifies line and nothing else. Its connection there is its type, its
+    // two ends and the qualified predicate from its source, without the triple.
+    const lost = indexLines(both.filter((line) => line !== reifies('serving')));
+    expect(found.linesOf(ofServing, lost)).not.toContain(triple);
+    expect(found.linesOf(ofServing, lost)).toHaveLength(4);
+    expect(found.linesOf(ofSupport, lost)).toContain(triple);
+  });
+
+  it('counts for each of them in a version that has the triple and no rdf:reifies line for it', () => {
+    const found = units(both);
+    const version = indexLines(both.filter((line) => line !== reifies('serving') && line !== reifies('support')));
+    for (const connection of [ofServing, ofSupport]) {
+      // Its type, its two ends, the qualified predicate from its source, and the triple.
+      expect(found.linesOf(connection, version)).toContain(triple);
+      expect(found.linesOf(connection, version)).toHaveLength(5);
+    }
   });
 });
 
@@ -304,16 +350,17 @@ describe('unitKey and indexLines', () => {
 });
 
 describe('groupByUnit', () => {
-  it('puts each line of a model in one place, the unit that unitOf gives it or the other lines, and counts a line given twice once', () => {
+  it('puts each line of a model into every unit that unitsOf gives it, or among the other lines, and counts a line given twice once', () => {
     const { units: grouped, others } = groupByUnit([...MODEL, MODEL[0]]);
     const found = units();
+    // No two relationships of this model reify one triple, so each of its lines is in one place.
     expect([...[...grouped.values()].flat(), ...others].sort()).toEqual([...MODEL].sort());
     for (const [key, lines] of grouped) {
       const unit = unitOfKey(key) as ModelUnit;
-      for (const line of lines) expect(found.unitOf(line)).toEqual(unit);
+      for (const line of lines) expect(found.unitsOf(line)).toEqual([unit]);
       expect([...lines].sort()).toEqual(found.linesOf(unit));
     }
-    for (const line of others) expect(found.unitOf(line)).toBeUndefined();
+    for (const line of others) expect(found.unitsOf(line)).toEqual([]);
     expect([...grouped.keys()]).toEqual(
       expect.arrayContaining([
         `bounds ${m('node-billing')}`,

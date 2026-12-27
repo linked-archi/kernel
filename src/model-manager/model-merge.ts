@@ -23,7 +23,10 @@
  *    on both sides, or deleting a relationship the other side's deletion also
  *    took, merges cleanly. While the conflict is open the concept is kept: the
  *    deletion is undone, with what went with it (its relationships, nodes,
- *    links, routes) where those can come back whole.
+ *    links, routes) where those can come back whole. A relationship that is
+ *    kept comes back with the triple it reifies. Relationships that are kept
+ *    and reify one triple in the other side's version are one conflict,
+ *    because that triple stays or goes with all of them.
  * 2. **A line's route** — `arch-vis:points` and every list cell and point reached
  *    from it — and **a node's bounds** — the four `arch-vis:bounds-*` — each
  *    merge as a whole. Merged triple by triple, two reroutes of one line would
@@ -37,6 +40,14 @@
  *    so that a line reconnected at its source on one side and at its target on
  *    the other does not get one end from each. A conflict over any of these
  *    three units is reported as a conflict of a single value.
+ *
+ *    A triple that several relationships reify, such as the one triple of two
+ *    flows between the same two elements, is part of the connection of each of
+ *    them. So a connection is merged together with every connection that
+ *    shares a triple with it, whether that one changed or not: the base lines
+ *    of all of them leave the merged model, and then the merged lines of all of
+ *    them come in. The merged model then has the triple exactly while the
+ *    merged version of one of the relationships reifies it (KD-50).
  * 4. **A single value** — a property that takes one value, or one per language
  *    (`rdf-engine/single-valued.ts`, shared with the room).
  * 5. **Everything else**, triple by triple: kept when either side added it,
@@ -44,7 +55,7 @@
  *
  * The units of items 2 and 3 are found by `rdf-engine/model-units.ts`, which a
  * live room such as la-gram's can use as well, so that a merge and a room keep
- * the same triples together (KReq 5.5, KD-49).
+ * the same triples together (KReq 5.5, KD-49, KD-50).
  *
  * A unit changed on one side only takes that side's version; changed alike on
  * both, that version; changed differently, it is a conflict and the merged
@@ -91,6 +102,15 @@
  * side hung on it — its new relationships to it, its new nodes for it and their
  * links — so nothing is left pointing at nothing.
  *
+ * The model has a relationship's plain triple exactly while a relationship
+ * reifies it (KReq 4.2), also after any answer. So a plain triple is in a
+ * conflict's lists only where the answer to that conflict alone decides whether
+ * a relationship still reifies it. It is in none of them while a relationship
+ * that is in no conflict reifies it. When two conflicts can each leave a
+ * relationship that reifies one plain triple, no fixed lists are right: both
+ * conflicts name the triple in `shared`, and after each answer it is kept
+ * exactly while a relationship reifies it ({@link settleSharedTriples}; KD-50).
+ *
  * ## Blank nodes
  *
  * A blank node is matched by its name alone. {@link snapshotOfText} names a
@@ -111,7 +131,7 @@ import type { Quad, Term } from '@rdfjs/types';
 import { NAMESPACES } from '../rdf-engine/namespaces.js';
 import { ensureNamespace } from '../rdf-engine/iri.js';
 import { SingleValued } from '../rdf-engine/single-valued.js';
-import { ModelUnits, POINTING_PREDICATES, unitKey as modelUnitKey, type ModelUnit } from '../rdf-engine/model-units.js';
+import { ModelUnits, POINTING_PREDICATES, unitKey as modelUnitKey, type ModelLines, type ModelUnit } from '../rdf-engine/model-units.js';
 import type { RdfShaclValidator } from '../rdf-engine/shacl-validator.js';
 import { detectFormat, type AssetFormat } from '../metamodel-manager/asset-sources.js';
 import { parseModelText } from '../import-export/model-io.js';
@@ -148,6 +168,19 @@ export interface MergeConflict {
   held: string[];
   /** For each side, the lines that replace {@link held} when that side's version is chosen. */
   options: Record<MergeSide, string[]>;
+  /**
+   * The plain triples that this conflict shares with another conflict: a
+   * relationship of this conflict reifies the triple in one of the three lists
+   * above, and a relationship of another conflict reifies it in one of that
+   * conflict's lists. Whether the model keeps such a triple depends on the
+   * answers to both conflicts, so the lists of one conflict cannot decide it.
+   * After a choice is applied, each of these triples has to be in the model
+   * exactly while a relationship of the model reifies it. {@link applyChoice}
+   * sees to that, and a caller that applies the lists itself calls
+   * {@link settleSharedTriples} afterwards. Absent when the conflict shares no
+   * triple: then the three lists are all there is to apply.
+   */
+  shared?: string[];
 }
 
 /** The merged snapshot, and what is left to decide. */
@@ -315,12 +348,67 @@ export function settleEditProvenance(lines: readonly string[]): string[] {
   return kept;
 }
 
-/** The merged snapshot with one conflict resolved to one side's version. */
+/**
+ * Returns the merged snapshot with one conflict resolved to one side's version.
+ * The conflict's held lines leave, the chosen side's lines come in, and then
+ * each plain triple that the conflict shares with another conflict is settled
+ * ({@link settleSharedTriples}).
+ */
 export function applyChoice(merged: readonly string[], conflict: MergeConflict, side: MergeSide): string[] {
   const result = new Set(merged);
   for (const line of conflict.held) result.delete(line);
   for (const line of conflict.options[side]) result.add(line);
+  const shared = conflict.shared ?? [];
+  if (shared.length > 0) {
+    // Only the lines that reify one of the shared triples are read, so that a choice does not parse the whole model.
+    const reifying = new Map<string, string[]>(shared.map((triple) => [tripleTermOf(triple), []]));
+    for (const line of result) {
+      if (!line.endsWith(')>> .')) continue;
+      const { p, o } = parseLine(line);
+      if (p === IRI.reifies) reifying.get(o)?.push(line);
+    }
+    const model = { has: (line: string) => result.has(line), pointingAt: (term: string) => reifying.get(term) ?? EMPTY };
+    const { add, remove } = settleSharedTriples(model, conflict);
+    for (const line of remove) result.delete(line);
+    for (const line of add) result.add(line);
+  }
   return sortedOf(result);
+}
+
+/**
+ * Returns what to change in `model` so that each plain triple that `conflict`
+ * shares with another conflict ({@link MergeConflict.shared}) is in the model
+ * exactly while a relationship of the model reifies it: the triples to add and
+ * the triples to remove, as lines. Returns two empty lists for a conflict that
+ * shares no triple.
+ *
+ * This is for a caller that applies a choice's lines itself instead of calling
+ * {@link applyChoice}, such as an editor that changes its store. Call it after
+ * the lines of the choice are applied, with the model as it is then. A model
+ * that is read from a store can answer `pointingAt` from its `rdf:reifies`
+ * statements alone.
+ *
+ * An example. Ana deleted the flow Invoices and reconnected the flow Payments
+ * to CRM. Ben made both flows servings from Billing to Portal. The merge
+ * reports one conflict on each flow, and both conflicts share
+ * `billing serves portal`, the triple of Ben's two servings. When Ana answers
+ * the first conflict with her deletion, Payments is still a flow, so no serving
+ * is left and this function returns the triple to remove. If she then takes
+ * Ben's serving for Payments, the function returns the triple to add.
+ */
+export function settleSharedTriples(
+  model: Pick<ModelLines, 'has' | 'pointingAt'>,
+  conflict: MergeConflict,
+): { add: string[]; remove: string[] } {
+  const add: string[] = [];
+  const remove: string[] = [];
+  for (const triple of conflict.shared ?? []) {
+    const reified = model.pointingAt(tripleTermOf(triple)).some((line) => predicateOf(line) === IRI.reifies);
+    const present = model.has(triple);
+    if (reified && !present) add.push(triple);
+    else if (!reified && present) remove.push(triple);
+  }
+  return { add, remove };
 }
 
 /**
@@ -552,6 +640,13 @@ function moveLines(
  */
 type Unit = ModelUnit | { kind: 'value'; subject: string; predicate: string; language?: string; latest?: boolean };
 
+/** A unit's lines in base and on each side. */
+interface UnitContents {
+  base: string[];
+  ours: string[];
+  theirs: string[];
+}
+
 /** A deletion kept for now, until the person decides. */
 interface PendingDeletion {
   deletedBy: MergeSide;
@@ -621,8 +716,9 @@ class ThreeWay {
   private readonly pointing = new Map<string, string[]>();
   /**
    * The units of base, ours and theirs read together as one model, so that each version's lines are assigned to
-   * units by what all three versions say. For example, a triple that a relationship reifies stays in the
-   * relationship's connection in a version that has lost the `rdf:reifies` line.
+   * units by what all three versions say. For example, a file edited by hand may have lost a relationship's
+   * `rdf:reifies` line. The triple still counts for the relationship's connection in that version, because the
+   * other versions say which relationship reifies it.
    */
   private readonly units: ModelUnits;
   private readonly lines = new Map<string, Line>();
@@ -664,6 +760,7 @@ class ThreeWay {
     this.placements(IRI.archElement, placed);
     this.placements(IRI.archRelationship, placed);
     if (this.options.counts) this.countLimits(this.options.counts);
+    this.placePlainTriples();
     return { merged: sortedOf(this.merged), conflicts: this.conflicts.sort(byConflict) };
   }
 
@@ -680,6 +777,14 @@ class ThreeWay {
   private nodesOf(line: string): string[] {
     const { s, refs } = this.parse(line);
     return [s, ...refs];
+  }
+
+  /** Returns the triple that an `rdf:reifies` line reifies, as a line. Returns `undefined` for any other line. */
+  private reifiedTripleOf(line: string): string | undefined {
+    const { p, refs } = this.parse(line);
+    // A relationship's triple has three IRIs or blank nodes. A line's `refs` leave out a literal, so a triple
+    // term with a literal object has two and is passed over.
+    return p === IRI.reifies && refs.length === 3 ? `${refs[0]} ${refs[1]} ${refs[2]} .` : undefined;
   }
 
   /**
@@ -731,10 +836,19 @@ class ThreeWay {
     if (seeds.length === 0) return [];
 
     const kept = this.keptOf(deleted, seeds.flat());
-    const back: string[] = [];
+    const back = new Set<string>();
     for (const line of this.removed[side]) {
       const nodes = this.nodesOf(line);
-      if (nodes.some((n) => kept.has(n)) && nodes.every((n) => !deleted.has(n) || kept.has(n))) back.push(line);
+      if (nodes.some((n) => kept.has(n)) && nodes.every((n) => !deleted.has(n) || kept.has(n))) back.add(line);
+    }
+    // A relationship that is kept comes back with the triple it reifies in base, where this side removed the
+    // triple. The triple names the relationship's two ends and not the relationship, so the rule above passes
+    // it over, and the relationship would be kept without its plain triple (KReq 4.2).
+    for (const subject of kept) {
+      for (const line of this.base.of(subject)) {
+        const triple = this.reifiedTripleOf(line);
+        if (triple && this.removed[side].has(triple)) back.add(triple);
+      }
     }
     mine.add(back);
     for (const line of back) this.removed[side].delete(line);
@@ -746,6 +860,19 @@ class ThreeWay {
       for (const line of this.base.of(s)) for (const ref of this.parse(line).refs) if (kept.has(ref)) groups.union(s, ref);
     }
     for (const hit of seeds) for (const n of hit.slice(1)) groups.union(hit[0], n);
+    // Kept relationships that reify one triple in the other side's version are one conflict (KD-50). That
+    // version is the one the merged model keeps of them, and in it the triple stays or goes with all of them.
+    // As a conflict each, the triple would depend on both answers.
+    const firstReifier = new Map<string, string>();
+    for (const s of kept) {
+      for (const line of this.side[other(side)].of(s)) {
+        const { p, o } = this.parse(line);
+        if (p !== IRI.reifies) continue;
+        const first = firstReifier.get(o);
+        if (first === undefined) firstReifier.set(o, s);
+        else groups.union(first, s);
+      }
+    }
     return groups.sets().map((subjects) => ({
       deletedBy: side,
       // The concepts, not their parts (route cells and points, label nodes).
@@ -834,16 +961,29 @@ class ThreeWay {
     deletions.forEach((deletion, i) => {
       for (const n of deletion.scope) push(scopes, n, i);
     });
-    const touching = (lines: Iterable<string>) => {
+    const touching = (lines: ReadonlySet<string>) => {
       const out = deletions.map(() => [] as string[]);
+      // The relationships that reify each triple in these lines.
+      const reifiers = new Map<string, string[]>();
       for (const line of lines) {
-        const { s, refs } = parseLine(line);
+        const { s, p, refs } = parseLine(line);
+        if (p === IRI.reifies && refs.length === 3) push(reifiers, `${refs[0]} ${refs[1]} ${refs[2]} .`, s);
         const own = scopes.get(s);
         const named = refs.flatMap((r) => scopes.get(r) ?? []);
         if (!own && named.length === 0) continue;
         for (const i of new Set([...(own ?? []), ...named])) out[i].push(line);
       }
-      return out.map((list) => list.sort());
+      // A plain triple names a relationship's two ends and not the relationship, so the pass above gives it to a
+      // deletion only when one of the ends is in the deletion's scope. It also goes with a deletion when every
+      // relationship that reifies it in these lines is in the scope. If a relationship outside the scope reifies
+      // it too, it stays whatever is chosen.
+      for (const [triple, subjects] of reifiers) {
+        if (!lines.has(triple)) continue;
+        for (const i of scopes.get(subjects[0]) ?? []) {
+          if (subjects.every((subject) => deletions[i].scope.has(subject))) out[i].push(triple);
+        }
+      }
+      return out.map((list) => [...new Set(list)].sort());
     };
     const held = touching(this.merged);
     const given = { ours: touching(this.given.ours), theirs: touching(this.given.theirs) };
@@ -871,9 +1011,9 @@ class ThreeWay {
       for (const line of this.removed[side]) changed.add(line);
     }
     for (const line of changed) {
-      const unit = this.unitOf(line);
-      if (unit) {
-        units.set(unitKey(unit), unit);
+      const found = this.unitsOf(line);
+      if (found.length > 0) {
+        for (const unit of found) units.set(unitKey(unit), unit);
         continue;
       }
       const present = this.base.has(line)
@@ -882,24 +1022,52 @@ class ThreeWay {
       if (present) this.merged.add(line);
       else this.merged.delete(line);
     }
-    for (const unit of units.values()) this.mergeUnit(unit);
+    // A connection that shares a triple with a connection to merge is merged with it, whether it changed or not.
+    // The base lines of the changed connection leave the merged model, the shared triple among them. Only the
+    // merged lines of the other connection put the triple back for the relationship that still reifies it.
+    const contents = new Map<string, UnitContents>();
+    const queue = [...units.values()];
+    for (let unit = queue.pop(); unit !== undefined; unit = queue.pop()) {
+      if (unit.kind !== 'connection') continue;
+      const content = this.contentsOf(unit);
+      contents.set(unitKey(unit), content);
+      for (const line of new Set([...content.base, ...content.ours, ...content.theirs])) {
+        for (const sharing of this.units.unitsOf(line)) {
+          const key = unitKey(sharing);
+          if (units.has(key)) continue;
+          units.set(key, sharing);
+          queue.push(sharing);
+        }
+      }
+    }
+    // Two passes: every unit's base lines leave the merged model, and then every unit's merged lines come in.
+    // If the units were applied one after another, a unit applied later would remove a shared triple that an
+    // earlier unit had put in.
+    const results = [...units.entries()].map(([key, unit]) => this.mergeUnit(unit, contents.get(key)));
+    for (const { base } of results) for (const line of base) this.merged.delete(line);
+    for (const { result } of results) for (const line of result) this.merged.add(line);
   }
 
-  /** The unit a changed line merges in, or `undefined` for one merged on its own. */
-  private unitOf(line: string): Unit | undefined {
-    const unit = this.units.unitOf(line);
-    if (unit) return unit;
+  /**
+   * Returns the units that a changed line merges in: the model's units that the line belongs to, or the single
+   * value it is. Returns an empty list for a line that is merged on its own.
+   */
+  private unitsOf(line: string): Unit[] {
+    const found = this.units.unitsOf(line);
+    if (found.length > 0) return found;
     const { s, p, lang } = this.parse(line);
-    if (!this.rules.mayLimit(p)) return undefined;
+    if (!this.rules.mayLimit(p)) return [];
     const limit = this.rules.limitOf(p, () => this.typesOf(s));
-    if (!limit) return undefined;
-    return {
-      kind: 'value',
-      subject: s,
-      predicate: p,
-      ...(limit === 'one-per-language' ? { language: lang } : {}),
-      ...(limit === 'latest' ? { latest: true } : {}),
-    };
+    if (!limit) return [];
+    return [
+      {
+        kind: 'value',
+        subject: s,
+        predicate: p,
+        ...(limit === 'one-per-language' ? { language: lang } : {}),
+        ...(limit === 'latest' ? { latest: true } : {}),
+      },
+    ];
   }
 
   /** A subject's types in any of the three versions. */
@@ -926,10 +1094,21 @@ class ThreeWay {
       .sort();
   }
 
-  private mergeUnit(unit: Unit): void {
-    const base = this.contentOf(unit, this.base);
-    const ours = this.contentOf(unit, this.side.ours);
-    const theirs = this.contentOf(unit, this.side.theirs);
+  private contentsOf(unit: Unit): UnitContents {
+    return {
+      base: this.contentOf(unit, this.base),
+      ours: this.contentOf(unit, this.side.ours),
+      theirs: this.contentOf(unit, this.side.theirs),
+    };
+  }
+
+  /**
+   * Merges one unit. Returns the unit's lines in base, which leave the merged model, and its merged lines, which
+   * come in. A unit that the two sides changed differently is recorded as a conflict, and its merged lines are
+   * then those of base.
+   */
+  private mergeUnit(unit: Unit, content: UnitContents = this.contentsOf(unit)): { base: string[]; result: string[] } {
+    const { base, ours, theirs } = content;
     let result: string[];
     if (sameList(ours, base)) result = theirs;
     else if (sameList(theirs, base) || sameList(ours, theirs)) result = ours;
@@ -955,8 +1134,7 @@ class ThreeWay {
         options: { ours, theirs },
       });
     }
-    for (const line of base) this.merged.delete(line);
-    for (const line of result) this.merged.add(line);
+    return { base, result };
   }
 
   // ── Two placements ───────────────────────────────────────────────────
@@ -1064,6 +1242,102 @@ class ThreeWay {
       });
     }
   }
+
+  // ── Plain triples in the conflicts' lists ────────────────────────────
+
+  /**
+   * Decides which of each conflict's lists hold a plain triple that a relationship of the conflict reifies, and
+   * names the plain triples that two conflicts share (KD-50).
+   *
+   * The model has a plain triple exactly while a relationship reifies it (KReq 4.2). So a conflict's lists may
+   * hold a plain triple only if the answer to this conflict alone decides whether a relationship still reifies
+   * it. For a plain triple that the merged model has, there are three cases:
+   *
+   * - A relationship whose connection is in no conflict reifies the triple in the merged model. The triple stays
+   *   whatever is chosen, so it is in none of the conflict's lists.
+   * - A relationship of another conflict reifies the triple in one of that conflict's two options. Whether the
+   *   triple stays depends on both answers, so it is in none of the conflict's lists either. It is one of the
+   *   `shared` triples, which are settled after each answer.
+   * - Otherwise the triple is in `held` if a relationship of the conflict reifies it there, and in the option of
+   *   each side whose version reifies it.
+   *
+   * A plain triple that the merged model does not have stays in each option that brings it.
+   */
+  private placePlainTriples(): void {
+    /** Returns the relationships that reify each plain triple in a list of lines. */
+    const reifiedIn = (lines: readonly string[]): Map<string, Set<string>> => {
+      const found = new Map<string, Set<string>>();
+      for (const line of lines) {
+        const triple = this.reifiedTripleOf(line);
+        if (!triple) continue;
+        let subjects = found.get(triple);
+        if (!subjects) found.set(triple, (subjects = new Set<string>()));
+        subjects.add(this.parse(line).s);
+      }
+      return found;
+    };
+    const parts = this.conflicts.map((conflict) => {
+      const held = reifiedIn(conflict.held);
+      const options = { ours: reifiedIn(conflict.options.ours), theirs: reifiedIn(conflict.options.theirs) };
+      // The relationships whose connection this conflict decides: those that reify a triple in one of its lists.
+      const decides = new Set<string>();
+      for (const found of [held, options.ours, options.theirs]) {
+        for (const subjects of found.values()) for (const subject of subjects) decides.add(subject);
+      }
+      return { conflict, held, options, decides };
+    });
+    const decided = new Set<string>();
+    for (const part of parts) for (const subject of part.decides) decided.add(subject);
+    if (decided.size === 0) return;
+
+    // For each plain triple, the conflicts with a relationship that reifies it: in one of the conflict's two
+    // options, and in any of its three lists.
+    const reifiedBy = new Map<string, Array<{ index: number; inOptions: Set<string>; inLists: Set<string> }>>();
+    parts.forEach((part, index) => {
+      for (const triple of new Set([...part.held.keys(), ...part.options.ours.keys(), ...part.options.theirs.keys()])) {
+        const inOptions = new Set([...(part.options.ours.get(triple) ?? []), ...(part.options.theirs.get(triple) ?? [])]);
+        const inLists = new Set([...inOptions, ...(part.held.get(triple) ?? [])]);
+        push(reifiedBy, triple, { index, inOptions, inLists });
+      }
+    });
+    const without = (list: string[], triple: string) => (list.includes(triple) ? list.filter((line) => line !== triple) : list);
+    const withTriple = (list: string[], triple: string) => (list.includes(triple) ? list : [...list, triple].sort());
+
+    for (const [triple, entries] of reifiedBy) {
+      // Checks whether a conflict other than `index` reifies the triple, with a relationship that the conflict
+      // `index` does not decide itself.
+      const reifiedElsewhere = (index: number, where: 'inOptions' | 'inLists') =>
+        entries.some((entry) => entry.index !== index && [...entry[where]].some((subject) => !parts[index].decides.has(subject)));
+      const inMerged = this.merged.has(triple);
+      const staysAnyway =
+        inMerged &&
+        (this.pointing.get(tripleTermOf(triple)) ?? EMPTY).some((line) => {
+          if (!this.merged.has(line)) return false;
+          const reifier = this.parse(line);
+          return reifier.p === IRI.reifies && !decided.has(reifier.s);
+        });
+      for (const { index } of entries) {
+        const part = parts[index];
+        const { conflict } = part;
+        if (reifiedElsewhere(index, 'inLists')) (conflict.shared ??= []).push(triple);
+        if (!inMerged) continue;
+        if (staysAnyway || reifiedElsewhere(index, 'inOptions')) {
+          conflict.held = without(conflict.held, triple);
+          conflict.options = { ours: without(conflict.options.ours, triple), theirs: without(conflict.options.theirs, triple) };
+          continue;
+        }
+        if (part.held.has(triple)) conflict.held = withTriple(conflict.held, triple);
+        for (const side of SIDES) {
+          if (!part.options[side].has(triple)) continue;
+          // For a deleted concept, the option of the side that kept it is what the merged model holds.
+          const sideHasTriple =
+            conflict.kind === 'deleted' ? side !== conflict.deletedBy || this.given[side].has(triple) : this.side[side].has(triple);
+          if (sideHasTriple) conflict.options = { ...conflict.options, [side]: withTriple(conflict.options[side], triple) };
+        }
+      }
+    }
+    for (const { conflict } of parts) conflict.shared?.sort();
+  }
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────
@@ -1103,6 +1377,11 @@ function differingEnd(a: readonly string[], b: readonly string[], ends: Iterable
 function unitKey(unit: Unit): string {
   if (unit.kind !== 'value') return modelUnitKey(unit);
   return `value ${unit.subject} ${unit.predicate} ${unit.language ?? '*'}`;
+}
+
+/** Returns the triple term that names the triple a line states, as an `rdf:reifies` line has it for its object. */
+function tripleTermOf(triple: string): string {
+  return `<<( ${triple.slice(0, -2)} )>>`;
 }
 
 function byConflict(a: MergeConflict, b: MergeConflict): number {

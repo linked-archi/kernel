@@ -12,9 +12,9 @@
  * - the qualified predicate leading to it from its source (`am4:qualifiedServing`,
  *   or core's `arch:hasQualifiedRelationship`), which would otherwise point at
  *   nothing;
- * - its unqualified triple `source predicate target` — unless another qualified
- *   resource of the same kind still connects the same pair, in which case the
- *   triple is still true and stays;
+ * - its unqualified triple `source predicate target` — unless another
+ *   relationship still stands for that triple, in which case it is still true
+ *   and stays ({@link plainTripleSiblings});
  * - every `arch-vis:Link` drawing it, in any view, with its route and its label node;
  * - its `arch:inView` statements (they are its own triples, covered above).
  *
@@ -125,6 +125,56 @@ export function relationshipClassOf(store: RdfStore, relationshipIri: string): s
 }
 
 /**
+ * Returns a relationship's plain predicate: its class's `arch:unqualifiedForm`, or else the retired
+ * `arch:relPredicate` that the relationship itself names. Returns `undefined` if it has neither.
+ */
+function plainPredicateOf(store: RdfStore, relationshipIri: string): string | undefined {
+  const classIri = relationshipClassOf(store, relationshipIri);
+  return (classIri && unqualifiedFormOf(store, classIri)) ?? objects(store, nn(relationshipIri), nn(IRI.legacyRelPredicate))[0];
+}
+
+/**
+ * Returns the other relationships that stand for the plain triple
+ * `sourceIri predicateIri targetIri`, apart from `relationshipIri`. A
+ * relationship stands for the triple when it has the same source and the same
+ * target, and either it reifies the triple or `predicateIri` is its plain
+ * predicate.
+ *
+ * The model has a plain triple exactly while a relationship stands for it
+ * (KReq 4.2, KD-50). So a relationship that is deleted, retyped or reconnected
+ * takes its plain triple with it only when this list is empty.
+ *
+ * The relationships' classes are not compared, because two classes can have one
+ * plain predicate. ArchiMate's Read Access and Write Access both have
+ * `accesses`. When a read access and a write access connect the same two
+ * elements, deleting the read access must leave the triple for the write access.
+ */
+export function plainTripleSiblings(
+  store: RdfStore,
+  relationshipIri: string,
+  sourceIri: string,
+  predicateIri: string,
+  targetIri: string,
+): string[] {
+  const candidates = new Set<string>();
+  for (const end of [T.source, nn(IRI.legacyRelSource)]) {
+    for (const q of store.getQuads(null, end, nn(sourceIri))) candidates.add(q.subject.value);
+  }
+  candidates.delete(relationshipIri);
+  return [...candidates].filter((other) => {
+    const rel = nn(other);
+    const targets = [...objects(store, rel, T.target), ...objects(store, rel, nn(IRI.legacyRelTarget))];
+    if (!targets.includes(targetIri)) return false;
+    const reifiesIt = store.getQuads(rel, T.reifies).some((q) => {
+      if (q.object.termType !== 'Quad') return false;
+      const term = q.object as unknown as Quad;
+      return term.subject.value === sourceIri && term.predicate.value === predicateIri && term.object.value === targetIri;
+    });
+    return reifiesIt || plainPredicateOf(store, other) === predicateIri;
+  });
+}
+
+/**
  * The quads of a link: its own, its point list cells and points — and those of
  * every link ending on it (core-vis 0.6), which cannot outlive it.
  */
@@ -206,25 +256,13 @@ export function collectRelationshipQuads(store: RdfStore, relationshipIri: strin
   // Its names for each audience go with it.
   const quads: Quad[] = [...store.getQuads(rel, null, null), ...ownedQuads(store, rel)];
 
-  // The unqualified triple, unless a sibling occurrence keeps it true.
+  // The unqualified triple, unless another relationship still stands for it.
   const sourceIri = objects(store, rel, T.source)[0] ?? objects(store, rel, nn(IRI.legacyRelSource))[0];
   const targetIri = objects(store, rel, T.target)[0] ?? objects(store, rel, nn(IRI.legacyRelTarget))[0];
   if (sourceIri) quads.push(...qualifiedPointerQuads(store, relationshipIri, sourceIri));
-  const classIri = relationshipClassOf(store, relationshipIri);
-  const predicateIri =
-    (classIri && unqualifiedFormOf(store, classIri)) ??
-    objects(store, rel, nn(IRI.legacyRelPredicate))[0];
+  const predicateIri = plainPredicateOf(store, relationshipIri);
   if (sourceIri && targetIri && predicateIri) {
-    const siblings = store
-      .getQuads(null, T.source, nn(sourceIri))
-      .map((q) => q.subject.value)
-      .filter(
-        (other) =>
-          other !== relationshipIri &&
-          objects(store, nn(other), T.target).includes(targetIri) &&
-          relationshipClassOf(store, other) === classIri,
-      );
-    if (siblings.length === 0) {
+    if (plainTripleSiblings(store, relationshipIri, sourceIri, predicateIri, targetIri).length === 0) {
       quads.push(...store.getQuads(nn(sourceIri), nn(predicateIri), nn(targetIri)));
     }
   }
