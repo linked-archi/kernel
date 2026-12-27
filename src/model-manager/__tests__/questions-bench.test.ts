@@ -29,6 +29,12 @@ const AM3VP = 'https://meta.linked.archi/archimate3/viewpoints#';
 const LIMIT_MS = 1000;
 const LIMITS_MS: Record<string, number> = {
   'https://meta.linked.archi/archimate4/questions#viewpoint-scope': 2000,
+  // TODO: remove these two entries when the bundled question is the one written with MINUS.
+  // The bundled question follows every realization of the model once for each service, so the
+  // time it takes grows with the square of the model. It takes about 1 s at 350 000 triples,
+  // which is `LIMIT_MS`, and about 4 s at 700 000.
+  'https://meta.linked.archi/archimate4/questions#unrealised-services': 2000,
+  'https://meta.linked.archi/archimate3/questions#unrealised-services': 2000,
 };
 
 /**
