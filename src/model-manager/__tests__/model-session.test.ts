@@ -324,6 +324,44 @@ describe('ModelSession', () => {
     expect(into('urn:z:r1')).toHaveLength(1);
   });
 
+  it('gives a relationship that the model states its missing plain triple on adopt (KReq 4.2, KD-50)', () => {
+    const [billing, portal, payments, support] = ['billing', 'portal', 'payments', 'support'].map((local) => namedNode(`urn:shop:${local}`));
+    store.addQuads([
+      quad(billing, namedNode(RDF_TYPE), namedNode(AM4 + 'ApplicationComponent')),
+      quad(portal, namedNode(RDF_TYPE), namedNode(AM4 + 'ApplicationComponent')),
+      // Payments, as a merge of an earlier version could leave it: every line of a flow from Billing to Portal
+      // except the plain triple `billing flowsTo portal`.
+      quad(payments, namedNode(RDF_TYPE), namedNode(AM4 + 'Flow')),
+      quad(payments, namedNode(ARCH + 'source'), billing),
+      quad(payments, namedNode(ARCH + 'target'), portal),
+      quad(payments, namedNode(RDF_REIFIES), tripleTerm(billing as never, namedNode(AM4 + 'flowsTo') as never, portal as never) as never),
+      quad(billing, namedNode(AM4 + 'qualifiedFlow'), payments),
+      // Support, as another tool can write a relationship: its class and its two ends, and nothing else.
+      quad(support, namedNode(RDF_TYPE), namedNode(AM4 + 'Serving')),
+      quad(support, namedNode(ARCH + 'source'), billing),
+      quad(support, namedNode(ARCH + 'target'), portal),
+    ] as never);
+    const stated = (predicate: string) => store.getQuads(nn('urn:shop:billing'), nn(AM4 + predicate), nn('urn:shop:portal'));
+    expect(stated('flowsTo')).toHaveLength(0);
+    expect(stated('serves')).toHaveLength(0);
+
+    expect(session.adopt({ fallbackLabel: 'Shop' }).qualified).toBe(0);
+
+    expect(stated('flowsTo')).toHaveLength(1);
+    // Support gets its rdf:reifies first, and then the triple that it reifies.
+    expect(store.getQuads(nn('urn:shop:support'), nn(RDF_REIFIES))).toHaveLength(1);
+    expect(stated('serves')).toHaveLength(1);
+    // Each triple belongs to the relationship that was there, so no second relationship is made for it.
+    expect(store.getQuads(null, nn(ARCH + 'target'), nn('urn:shop:portal')).map((q) => q.subject.value).sort()).toEqual([
+      'urn:shop:payments',
+      'urn:shop:support',
+    ]);
+    // Adopting again adds nothing.
+    const lines = modelQuads(store).length;
+    session.adopt();
+    expect(modelQuads(store)).toHaveLength(lines);
+  });
+
   it('completes a relationship typed with a class beside its own as of its class on adopt, and makes no second one for its triple (KReq 4.18)', () => {
     // A file of another tool: each serving also typed with a profile that is no specialization, its plain triple
     // stated, and neither rdf:reifies nor a qualified predicate. A store gives a resource's types in an order of
@@ -481,10 +519,14 @@ describe('ModelSession', () => {
     expect(links('urn:p:stated')).toHaveLength(1);
     expect(members('urn:p:trimmed')).toHaveLength(1);
     expect(links('urn:p:trimmed')).toHaveLength(1);
+    // The converter's relationship is the model's, so it gets the plain triple that it reifies. The proposal
+    // states no triple until somebody confirms it (KReq 4.2).
+    expect(store.getQuads(nn('urn:p:a'), nn(AM4 + 'accesses'), nn('urn:p:b'))).toHaveLength(1);
 
     session.adopt();
     expect(into('urn:p:proposed')).toEqual([]);
     expect(members('urn:p:proposed')).toEqual([]);
+    expect(triples()).toEqual([]);
 
     // Confirmed, it is a relationship of the model.
     store.addQuads([

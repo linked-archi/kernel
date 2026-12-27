@@ -166,7 +166,8 @@ export class ModelSession {
    * import, a collaboration room).
    *
    * Migrates retired vocabulary, makes sure there is an `arch:Model` and that
-   * every concept names it, makes sure there is a view to open, and — when the
+   * every concept names it, gives every relationship the lines it is written
+   * with, makes sure there is a view to open, and — when the
    * data carries no geometry at all — lays the elements out in a grid so the
    * model is not an empty canvas.
    */
@@ -204,6 +205,9 @@ export class ModelSession {
     const unstated = this.unstated();
     this.ensureMembership(modelIri, unstated);
     this.ensureReifies();
+    // After `ensureReifies`, so that a relationship that just got its `rdf:reifies` gets its plain triple too.
+    // Before `ensureRelationshipResources`, which makes a resource for a plain triple that nothing reifies.
+    this.ensurePlainTriples(unstated);
     const qualified = this.ensureRelationshipResources(modelIri);
     this.ensureQualifiedPointers(unstated);
 
@@ -563,6 +567,31 @@ export class ModelSession {
     }
     if (remove.length > 0) this.store.removeQuads(remove);
     if (add.length > 0) this.store.addQuads(add);
+  }
+
+  /**
+   * Give every relationship that the model states the plain triple it reifies, where the model lacks it. The
+   * model has that triple exactly while a relationship reifies it (KReq 4.2), and whatever reads the plain
+   * triples, a query or another tool, misses a relationship without one. Such a relationship is in a model that
+   * an earlier version's merge or deletion left so (KD-50), and in a file that another tool wrote without the
+   * triple.
+   *
+   * A relationship that the model does not state gets none. A rule's proposal, for example, reifies a triple
+   * that is not stated until somebody confirms the proposal (`derivations.ts`).
+   */
+  private ensurePlainTriples(unstated: ReadonlySet<string>): void {
+    const add = new Map<string, Quad>();
+    const model = MODEL_GRAPH;
+    for (const q of this.store.getQuads(null, T.reifies, null, model)) {
+      if (q.subject.termType !== 'NamedNode' || q.object.termType !== 'Quad' || unstated.has(q.subject.value)) continue;
+      // Only a relationship's triple: something else may reify a triple too, to say something about it.
+      if (this.store.getQuads(q.subject as NamedNode, T.source, null, model).length === 0) continue;
+      const term = q.object as unknown as Quad;
+      if (term.subject.termType !== 'NamedNode' || term.predicate.termType !== 'NamedNode' || term.object.termType !== 'NamedNode') continue;
+      const [s, p, o] = [nn(term.subject.value), nn(term.predicate.value), nn(term.object.value)];
+      if (this.store.getQuads(s, p, o, model).length === 0) add.set(`${s.value} ${p.value} ${o.value}`, triple(s, p, o));
+    }
+    if (add.size > 0) this.store.addQuads([...add.values()]);
   }
 
   /**
