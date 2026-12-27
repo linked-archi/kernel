@@ -659,21 +659,28 @@ describe('a model moved to another namespace on one side (DD-41, scenario S7)', 
 describe('relationships that share a plain triple (KReq 4.2, KD-50)', () => {
   const SHOP = 'https://example.org/shop/';
   const AM4 = 'https://meta.linked.archi/archimate4/onto#';
-  const [SHOP_MODEL, BILLING, PORTAL, CRM, INVOICES, PAYMENTS, ORDERS] = [
+  const [SHOP_MODEL, BILLING, PORTAL, CRM, CUSTOMERS, INVOICES, PAYMENTS, ORDERS, READS, WRITES] = [
     'model',
     'billing',
     'portal',
     'crm',
+    'customers',
     'invoices',
     'payments',
     'orders',
+    'reads',
+    'writes',
   ].map((local) => `${SHOP}${local}`);
   const FLOW = `${AM4}Flow`;
   const SERVING = `${AM4}Serving`;
+  const READ_ACCESS = `${AM4}ReadAccess`;
+  const WRITE_ACCESS = `${AM4}WriteAccess`;
   /** The relationship classes of the cases, each with the two predicates that the managers write it with. */
   const CLASSES: Record<string, WrittenWith> = {
     [FLOW]: { plain: `${AM4}flowsTo`, qualified: `${AM4}qualifiedFlow` },
     [SERVING]: { plain: `${AM4}serves`, qualified: `${AM4}qualifiedServing` },
+    [READ_ACCESS]: { plain: `${AM4}accesses`, qualified: `${AM4}qualifiedAccess` },
+    [WRITE_ACCESS]: { plain: `${AM4}accesses`, qualified: `${AM4}qualifiedAccess` },
   };
   const faults = (lines: readonly string[]) => relationshipFaults(lines, CLASSES);
 
@@ -1126,5 +1133,17 @@ describe('relationships that share a plain triple (KReq 4.2, KD-50)', () => {
       // Settled, there is nothing more to do.
       expect(settleSharedTriples(indexLines(model), payments)).toEqual({ add: [], remove: [] });
     });
+  });
+
+  it('a read access deleted on one side and the write access beside it renamed on the other: no conflict, and the write access keeps the plain triple', () => {
+    // Read Access and Write Access are two classes with one plain predicate, `accesses`.
+    const base = shop(
+      () => void elements.createElement(`${AM4}DataObject`, SHOP_MODEL, { iri: CUSTOMERS, label: 'Customers' }),
+      draw(READS, 'Reads customers', READ_ACCESS, CUSTOMERS),
+      draw(WRITES, 'Writes customers', WRITE_ACCESS, CUSTOMERS),
+    );
+    const result = mergeOf(base, version(base, remove(READS)), version(base, rename(WRITES, 'Updates customers')));
+    expect(result.conflicts).toEqual([]);
+    expect(stateOf(result.merged)).toEqual({ relationships: ['Updates customers: WriteAccess to customers'], plain: ['billing accesses customers'] });
   });
 });

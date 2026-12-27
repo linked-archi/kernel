@@ -1,11 +1,16 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { DataFactory } from 'n3';
 import type { Quad, NamedNode } from '@rdfjs/types';
 import { OxigraphRdfStore } from '../../rdf-engine/rdf-store.js';
 import { N3TtlParser } from '../../rdf-engine/ttl-parser.js';
+import { N3MetamodelLoader } from '../../metamodel-manager/metamodel-loader.js';
 import { OxigraphRelationshipManager, resetQrCounter } from '../relationship-manager.js';
+import { plainTripleSiblings } from '../cascade.js';
+import { modelQuads } from '../model-queries.js';
+import { snapshotOf } from '../version-history.js';
+import { triple, tripleTerm } from '../vocabulary.js';
 import { NAMESPACES } from '../../rdf-engine/namespaces.js';
 
 const { namedNode, literal, quad } = DataFactory;
@@ -638,5 +643,149 @@ describe('OxigraphRelationshipManager', () => {
       // Should not throw
       manager.deleteRelationship('https://example.org/nonexistent');
     });
+  });
+});
+
+/**
+ * Two relationships between the same two elements that stand for one plain
+ * triple (KReq 4.2, KD-50), on the bundled ArchiMate 4 metamodel.
+ *
+ * Billing reads the data object Customers and writes it. Read Access and Write
+ * Access are two classes with one plain predicate, `accesses`, so both
+ * relationships reify the one triple `billing accesses customers`. The model has
+ * that triple exactly while one of them stands for it.
+ */
+describe('relationships that stand for one plain triple (KReq 4.2, KD-50)', () => {
+  const AM4 = 'https://meta.linked.archi/archimate4/onto#';
+  const SHOP = 'https://example.org/shop/';
+  const [MODEL, BILLING, CUSTOMERS, ARCHIVE, READS, WRITES] = ['model', 'billing', 'customers', 'archive', 'reads', 'writes'].map(
+    (local) => SHOP + local,
+  );
+  const ACCESSES = AM4 + 'accesses';
+
+  // One store with the metamodel for the block. Each test starts from the read access and the write access.
+  let store: OxigraphRdfStore;
+  let manager: OxigraphRelationshipManager;
+  beforeAll(async () => {
+    store = new OxigraphRdfStore();
+    await new N3MetamodelLoader(new N3TtlParser(), store).loadBundledMetamodel('archimate4');
+    manager = new OxigraphRelationshipManager(store);
+  }, 30_000);
+  afterAll(() => store.dispose());
+
+  const access = (iri: string, kind: 'ReadAccess' | 'WriteAccess', label: string, targetIri = CUSTOMERS) =>
+    manager.createQualifiedRelationship({ iri, typeIri: AM4 + kind, sourceIri: BILLING, targetIri, modelIri: MODEL, label });
+  beforeEach(() => {
+    const before = modelQuads(store);
+    if (before.length > 0) store.removeQuads(before);
+    access(READS, 'ReadAccess', 'Reads customers');
+    access(WRITES, 'WriteAccess', 'Writes customers');
+  });
+
+  /** Returns lines with each IRI shortened to its local name and without the final dot: `billing accesses customers`. */
+  const brief = (lines: readonly string[]) => lines.map((line) => line.replace(/<[^<>\s]*[/#]([^<>\s/#]+)>/g, '$1').replace(/ \.$/, '')).sort();
+  const model = () => brief(snapshotOf(modelQuads(store)));
+  const plain = () => model().filter((line) => /^billing (accesses|flowsTo) /.test(line));
+  const reified = () => model().filter((line) => line.includes(' reifies '));
+  const READ_ACCESS = [
+    'billing accesses customers',
+    'billing qualifiedAccess reads',
+    'reads inModel model',
+    'reads prefLabel "Reads customers"@en',
+    'reads reifies <<( billing accesses customers )>>',
+    'reads source billing',
+    'reads target customers',
+    'reads type ReadAccess',
+  ];
+  const WRITE_ACCESS = [
+    'billing accesses customers',
+    'billing qualifiedAccess writes',
+    'writes inModel model',
+    'writes prefLabel "Writes customers"@en',
+    'writes reifies <<( billing accesses customers )>>',
+    'writes source billing',
+    'writes target customers',
+    'writes type WriteAccess',
+  ];
+
+  it('are written with one plain triple between them', () => {
+    expect(model()).toEqual([...new Set([...READ_ACCESS, ...WRITE_ACCESS])].sort());
+    expect(plain()).toEqual(['billing accesses customers']);
+  });
+
+  it('deleting the read access leaves the plain triple for the write access, though their classes differ', () => {
+    manager.deleteRelationship(READS);
+    expect(model()).toEqual(WRITE_ACCESS);
+    // The last relationship that stands for the triple takes it along.
+    manager.deleteRelationship(WRITES);
+    expect(model()).toEqual([]);
+  });
+
+  it('deleting the write access leaves the plain triple for the read access', () => {
+    manager.deleteRelationship(WRITES);
+    expect(model()).toEqual(READ_ACCESS);
+    manager.deleteRelationship(READS);
+    expect(model()).toEqual([]);
+  });
+
+  it('collectRelationshipQuads lists the plain triple only for the last relationship that stands for it', () => {
+    const collected = (iri: string) => brief(snapshotOf(manager.collectRelationshipQuads(iri)));
+    // Seven lines of the read access, without the triple that the write access still reifies.
+    expect(collected(READS)).toEqual(READ_ACCESS.filter((line) => line !== 'billing accesses customers'));
+    manager.deleteRelationship(WRITES);
+    expect(collected(READS)).toEqual(READ_ACCESS);
+  });
+
+  it('reconnecting the read access leaves the plain triple for the write access, and the new triple comes in', () => {
+    manager.reconnectRelationship(READS, BILLING, ARCHIVE);
+    expect(plain()).toEqual(['billing accesses archive', 'billing accesses customers']);
+    expect(reified()).toEqual(['reads reifies <<( billing accesses archive )>>', 'writes reifies <<( billing accesses customers )>>']);
+    // Reconnected as well, the write access takes the old triple along.
+    manager.reconnectRelationship(WRITES, BILLING, ARCHIVE);
+    expect(plain()).toEqual(['billing accesses archive']);
+  });
+
+  it('making the read access a flow leaves the plain triple for the write access, and the flow’s triple comes in', () => {
+    manager.retypeRelationship(READS, AM4 + 'Flow');
+    expect(plain()).toEqual(['billing accesses customers', 'billing flowsTo customers']);
+    expect(reified()).toEqual(['reads reifies <<( billing flowsTo customers )>>', 'writes reifies <<( billing accesses customers )>>']);
+    // Made a flow as well, the write access takes the old triple along.
+    manager.retypeRelationship(WRITES, AM4 + 'Flow');
+    expect(plain()).toEqual(['billing flowsTo customers']);
+  });
+
+  it('of two read accesses between the same two elements, deleting one leaves the plain triple for the other', () => {
+    manager.deleteRelationship(WRITES);
+    access(SHOP + 'reads-again', 'ReadAccess', 'Reads customers again');
+    manager.deleteRelationship(READS);
+    expect(plain()).toEqual(['billing accesses customers']);
+    expect(reified()).toEqual(['reads-again reifies <<( billing accesses customers )>>']);
+  });
+
+  it('plainTripleSiblings names the other relationships between the same two elements that reify the triple, or whose class has its predicate', () => {
+    const [OLDER, USES, RETIRED, ARCHIVES, SENDS] = ['older', 'uses', 'retired', 'archives', 'sends'].map((local) => SHOP + local);
+    const statement = (s: string, p: string, o: string) => triple(nn(s), nn(p), nn(o));
+    store.addQuads([
+      // A relationship of an older model, without rdf:reifies. Its class has the plain predicate.
+      statement(OLDER, RDF_TYPE, AM4 + 'ReadAccess'),
+      statement(OLDER, ARCH + 'source', BILLING),
+      statement(OLDER, ARCH + 'target', CUSTOMERS),
+      // A relationship of a class that no loaded metamodel has. It reifies the triple.
+      statement(USES, RDF_TYPE, 'https://example.org/vocab#Uses'),
+      statement(USES, ARCH + 'source', BILLING),
+      statement(USES, ARCH + 'target', CUSTOMERS),
+      triple(nn(USES), nn(NAMESPACES.rdf + 'reifies'), tripleTerm(nn(BILLING), nn(ACCESSES), nn(CUSTOMERS))),
+      // A relationship in the retired vocabulary, which names its plain predicate itself.
+      statement(RETIRED, RDF_TYPE, ARCH + 'QualifiedRelationship'),
+      statement(RETIRED, ARCH + 'relSource', BILLING),
+      statement(RETIRED, ARCH + 'relTarget', CUSTOMERS),
+      statement(RETIRED, ARCH + 'relPredicate', ACCESSES),
+    ]);
+    // Two that do not stand for the triple: an access to another element, and a flow between the same two elements.
+    access(ARCHIVES, 'WriteAccess', 'Archives', ARCHIVE);
+    manager.createQualifiedRelationship({ iri: SENDS, typeIri: AM4 + 'Flow', sourceIri: BILLING, targetIri: CUSTOMERS, modelIri: MODEL, label: 'Sends' });
+
+    expect(plainTripleSiblings(store, READS, BILLING, ACCESSES, CUSTOMERS).sort()).toEqual([OLDER, RETIRED, USES, WRITES]);
+    expect(plainTripleSiblings(store, SENDS, BILLING, AM4 + 'flowsTo', CUSTOMERS)).toEqual([]);
   });
 });

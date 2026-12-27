@@ -125,6 +125,7 @@ import { readDirectPermissions, readDrawnPermissions, type TablePermissions } fr
 import { compareProposals, isProposed, readProposalOrders, type ProposalOrders, type Proposal } from './proposal-order.js';
 import {
   collectRelationshipQuads,
+  plainTripleSiblings,
   qualifiedFormOf,
   qualifiedPointerQuads,
   relationshipClassOf,
@@ -835,8 +836,9 @@ export class OxigraphRelationshipManager implements RelationshipManager {
   /**
    * Change a relationship's kind in place. The IRI, the endpoints, the label
    * and every other property stay; the class type, the qualified predicate
-   * from the source and the unqualified triple are swapped (the old triple only
-   * when no sibling still justifies it).
+   * from the source and the unqualified triple are swapped. The old triple
+   * leaves only when no other relationship stands for it, whatever that
+   * relationship's class is ({@link plainTripleSiblings}).
    */
   retypeRelationship(relationshipIri: string, typeIri: string): RelationshipInfo | undefined {
     const current = this.getRelationship(relationshipIri);
@@ -852,9 +854,7 @@ export class OxigraphRelationshipManager implements RelationshipManager {
       ...qualifiedPointerQuads(this.store, relationshipIri, current.sourceIri),
     ];
     if (current.predicateIri) {
-      const siblings = this.getRelationshipsOf(current.sourceIri).filter(
-        (r) => r.iri !== relationshipIri && r.targetIri === current.targetIri && r.classIri === current.classIri,
-      );
+      const siblings = plainTripleSiblings(this.store, relationshipIri, current.sourceIri, current.predicateIri, current.targetIri);
       if (siblings.length === 0) {
         remove.push(...this.store.getQuads(nn(current.sourceIri), nn(current.predicateIri), nn(current.targetIri)));
       }
@@ -877,7 +877,8 @@ export class OxigraphRelationshipManager implements RelationshipManager {
   /**
    * Reattach a relationship to other elements. Its IRI, type and properties
    * stay; the ends, the qualified predicate from the source and the
-   * unqualified triple move.
+   * unqualified triple move. The old triple leaves only when no other
+   * relationship stands for it ({@link plainTripleSiblings}).
    */
   reconnectRelationship(relationshipIri: string, sourceIri: string, targetIri: string): RelationshipInfo | undefined {
     const current = this.getRelationship(relationshipIri);
@@ -894,9 +895,7 @@ export class OxigraphRelationshipManager implements RelationshipManager {
       ...pointers,
     ];
     if (current.predicateIri) {
-      const siblings = this.getRelationshipsOf(current.sourceIri).filter(
-        (r) => r.iri !== relationshipIri && r.targetIri === current.targetIri && r.classIri === current.classIri,
-      );
+      const siblings = plainTripleSiblings(this.store, relationshipIri, current.sourceIri, current.predicateIri, current.targetIri);
       if (siblings.length === 0) {
         remove.push(...this.store.getQuads(nn(current.sourceIri), nn(current.predicateIri), nn(current.targetIri)));
       }
