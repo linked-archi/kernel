@@ -14,6 +14,8 @@
  * depends on the kinds of unit, on the lines that each unit holds and on the
  * keys. So a change to any of them changes what the clients of such a room
  * exchange, and two clients that find units differently cannot share a room.
+ * A triple that belongs to several units is in the entry of each of them, and
+ * the model has it while any of those entries holds it.
  *
  * ## The units
  *
@@ -29,6 +31,13 @@
  * Every other triple is settled on its own. A value of a property that takes one
  * value, or one per language, is settled as `single-valued.ts` says, and any
  * other triple as a member of a set.
+ *
+ * A line belongs to one unit, with one exception. A triple that several
+ * relationships reify belongs to the connection of each of them. Two flows from
+ * Billing to Portal, for example, reify the one triple `billing flowsTo portal`.
+ * A model has such a triple exactly while one of its relationships reifies it.
+ * If the triple belonged to one of the two flows alone, a change to that flow
+ * would take it from the other (KReq 5.5, KD-50).
  *
  * ## Lines
  *
@@ -148,18 +157,24 @@ export class ModelUnits {
     }
   }
 
-  /** Returns the unit that `line` belongs to, or `undefined` if the line is settled on its own. */
-  unitOf(line: string): ModelUnit | undefined {
+  /**
+   * Returns every unit that `line` belongs to. A line of a unit belongs to that
+   * one unit, except a triple that several relationships reify: it belongs to
+   * the connection of each of them, and the units are returned in the sort
+   * order of the relationships. Returns an empty list if the line is settled on
+   * its own.
+   */
+  unitsOf(line: string): ModelUnit[] {
     const { s, p } = this.parse(line);
-    if (p === IRI.points) return { kind: 'route', subject: s };
+    if (p === IRI.points) return [{ kind: 'route', subject: s }];
     const routed = this.routeOf(s);
-    if (routed) return { kind: 'route', subject: routed };
-    if (BOUNDS.has(p)) return { kind: 'bounds', subject: s };
-    if (ENDS.has(p)) return { kind: 'ends', subject: s };
-    const relationship = this.connectionOf(line);
-    if (relationship) return { kind: 'connection', subject: relationship };
-    if (p === RDF_TYPE) return { kind: 'types', subject: s };
-    return undefined;
+    if (routed) return [{ kind: 'route', subject: routed }];
+    if (BOUNDS.has(p)) return [{ kind: 'bounds', subject: s }];
+    if (ENDS.has(p)) return [{ kind: 'ends', subject: s }];
+    const relationships = this.connectionsOf(line);
+    if (relationships.length > 0) return relationships.map((subject): ModelUnit => ({ kind: 'connection', subject }));
+    if (p === RDF_TYPE) return [{ kind: 'types', subject: s }];
+    return [];
   }
 
   /**
@@ -170,8 +185,9 @@ export class ModelUnits {
    * belong to the unit: whether the subject is a relationship, what its sources
    * are and which triples it reifies. The merge passes its three versions
    * together as the model, so it reads a connection in each version by what all
-   * three versions say. Returns an empty list if the version has none of the
-   * unit's lines.
+   * three versions say. A triple that several relationships reify counts, in a
+   * version, for those of them that reify it in that version. Returns an empty
+   * list if the version has none of the unit's lines.
    */
   linesOf(unit: ModelUnit, version: Pick<ModelLines, 'about' | 'has'> = this.model): string[] {
     switch (unit.kind) {
@@ -224,35 +240,64 @@ export class ModelUnits {
   }
 
   /**
-   * Returns the relationship whose connection `line` is part of: one of the
-   * relationship's own `CONNECTION` lines, the triple it reifies, or the
-   * qualified predicate from its source to it. Returns `undefined` if the line is
-   * none of these.
+   * Returns the relationships whose connection `line` is part of. A line is part
+   * of a relationship's connection when it is one of the relationship's own
+   * `CONNECTION` lines, the triple it reifies, or the qualified predicate from
+   * its source to it. Only a reified triple can be part of more than one
+   * connection. Returns an empty list if the line is none of these.
    */
-  private connectionOf(line: string): string | undefined {
+  private connectionsOf(line: string): string[] {
     const { s, p, refs } = this.parse(line);
-    if (CONNECTION.has(p) && this.isRelationship(s)) return s;
-    const reifier = this.reifierOf(line);
-    if (reifier) return reifier;
+    if (CONNECTION.has(p) && this.isRelationship(s)) return [s];
+    const reifiers = this.reifiersOf(line);
+    if (reifiers.length > 0) return reifiers;
     const object = refs.length === 1 ? refs[0] : undefined;
-    if (object && this.isRelationship(object) && this.sourcesOf(object).has(s)) return object;
-    return undefined;
+    if (object && this.isRelationship(object) && this.sourcesOf(object).has(s)) return [object];
+    return [];
   }
 
   /**
-   * Returns the relationship that reifies the triple `line` states, the first by
-   * IRI when several do, or `undefined` when none does. A triple whose object is a
-   * literal is never a relationship's triple.
+   * Returns the relationships that reify the triple `line` states, sorted, so
+   * that the answer is the same in whichever order the model holds its lines.
+   * Returns an empty list when none does. A triple whose object is a literal is
+   * never a relationship's triple.
    */
-  private reifierOf(line: string): string | undefined {
+  private reifiersOf(line: string): string[] {
     const { s, p, o, refs } = this.parse(line);
-    if (refs.length !== 1 || refs[0] !== o) return undefined;
+    if (refs.length !== 1 || refs[0] !== o) return [];
     const reifiers = new Set<string>();
-    for (const holder of this.model.pointingAt(`<<( ${s} <${p}> ${o} )>>`)) {
+    for (const holder of this.model.pointingAt(tripleTerm(s, p, o))) {
       const parsed = this.parse(holder);
       if (parsed.p === IRI.reifies) reifiers.add(parsed.s);
     }
-    return reifiers.size === 0 ? undefined : [...reifiers].sort()[0];
+    return [...reifiers].sort();
+  }
+
+  /**
+   * Checks whether the triple that `line` states is part of `relationship`'s
+   * connection in `version`. It is when the relationship reifies the triple in
+   * the model and the version has the relationship's `rdf:reifies` line for it.
+   * So in a version that deleted one of two relationships that reify a triple,
+   * the triple is part of the other relationship's connection only, and the
+   * connection of the deleted one is empty.
+   *
+   * A version in which no relationship has an `rdf:reifies` line for the triple
+   * is read differently, for example a file edited by hand. There the triple is
+   * part of the connection of every relationship that reifies it in the model.
+   * Otherwise a version that lost an `rdf:reifies` line would seem to have
+   * deleted the relationship's triple as well.
+   */
+  private standsForIn(version: Pick<ModelLines, 'about'>, line: string, relationship: string): boolean {
+    const reifiers = this.reifiersOf(line);
+    if (!reifiers.includes(relationship)) return false;
+    const { s, p, o } = this.parse(line);
+    const term = tripleTerm(s, p, o);
+    const reifiesThere = (reifier: string) =>
+      version.about(reifier).some((held) => {
+        const parsed = this.parse(held);
+        return parsed.p === IRI.reifies && parsed.o === term;
+      });
+    return reifiesThere(relationship) || !reifiers.some(reifiesThere);
   }
 
   private isRelationship(subject: string): boolean {
@@ -295,10 +340,10 @@ export class ModelUnits {
   }
 
   /**
-   * Returns a relationship's connection in `version`: the lines of the version
-   * that {@link connectionOf} gives to the relationship. So a triple that the
-   * relationship reifies counts where the version has the triple, whether or not
-   * the version has the `rdf:reifies` line too. Returns an empty list if the
+   * Returns a relationship's connection in `version`: the relationship's own
+   * `CONNECTION` lines there, each triple that it reifies where the version has
+   * the triple and {@link standsForIn} gives it to the relationship, and the
+   * qualified predicates from its sources to it. Returns an empty list if the
    * model does not make `relationship` a relationship, because the types of
    * anything else are a `types` unit.
    */
@@ -306,11 +351,11 @@ export class ModelUnits {
     if (!this.isRelationship(relationship)) return [];
     const out = version.about(relationship).filter((line) => CONNECTION.has(this.parse(line).p));
     for (const triple of this.reifiedBy(relationship)) {
-      if (version.has(triple) && this.connectionOf(triple) === relationship) out.push(triple);
+      if (version.has(triple) && this.standsForIn(version, triple, relationship)) out.push(triple);
     }
     for (const source of this.sourcesOf(relationship)) {
       for (const line of version.about(source)) {
-        if (this.parse(line).o === relationship && this.connectionOf(line) === relationship) out.push(line);
+        if (this.parse(line).o === relationship && this.connectionsOf(line).includes(relationship)) out.push(line);
       }
     }
     return [...new Set(out)].sort();
@@ -375,10 +420,11 @@ export function indexLines(lines: Iterable<string>): ModelLines {
 
 /**
  * Groups a model's lines by unit. Returns the lines of each unit, by the unit's
- * key, and the other lines, which are settled on their own. Each line goes to
- * the unit that {@link ModelUnits.unitOf} gives it, so no line is in two units.
- * The lines keep the order they were given in, and a line given twice counts
- * once.
+ * key, and the other lines, which are settled on their own. A line goes to
+ * every unit that {@link ModelUnits.unitsOf} gives it. So a triple that several
+ * relationships reify is among the lines of each of their connections, and
+ * every other line is in one place. The lines keep the order they were given
+ * in, and a line given twice counts once.
  */
 export function groupByUnit(lines: Iterable<string>): { units: Map<string, string[]>; others: string[] } {
   const all = [...new Set(lines)];
@@ -386,9 +432,9 @@ export function groupByUnit(lines: Iterable<string>): { units: Map<string, strin
   const units = new Map<string, string[]>();
   const others: string[] = [];
   for (const line of all) {
-    const unit = found.unitOf(line);
-    if (unit) push(units, unitKey(unit), line);
-    else others.push(line);
+    const unitsOfLine = found.unitsOf(line);
+    if (unitsOfLine.length === 0) others.push(line);
+    for (const unit of unitsOfLine) push(units, unitKey(unit), line);
   }
   return { units, others };
 }
@@ -397,4 +443,9 @@ function push(map: Map<string, string[]>, key: string, line: string): void {
   const list = map.get(key);
   if (list) list.push(line);
   else map.set(key, [line]);
+}
+
+/** Returns the triple term that names the triple `s p o`, as a line has it for its object. `p` is a bare IRI. */
+function tripleTerm(s: string, p: string, o: string): string {
+  return `<<( ${s} <${p}> ${o} )>>`;
 }
