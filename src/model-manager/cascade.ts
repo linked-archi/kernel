@@ -21,8 +21,8 @@
  * ## An element
  *
  * - every relationship with it at either end, as above;
- * - every `arch-vis:ArchNode` placing it, in any view, and every link ending at
- *   those nodes;
+ * - every `arch-vis:ArchNode` placing it, in any view, every link ending at
+ *   those nodes, and the `arch-vis:inNode` of every node drawn inside them;
  * - every triple with it as subject, and every triple pointing at it.
  *
  * Retired endpoint vocabulary (`arch:relSource` / `arch:relTarget`) is matched
@@ -302,6 +302,8 @@ export function collectElementQuads(store: RdfStore, elementIri: string): Quad[]
     const node = q.subject;
     // A placement's own style — its look, what its label says — goes with it.
     quads.push(...store.getQuads(node as NamedNode, null, null), ...ownedQuads(store, node));
+    // The nodes drawn inside it stay where they are, and are inside nothing afterwards.
+    quads.push(...store.getQuads(null, T.inNode, node as NamedNode));
     for (const end of [T.visSource, T.visTarget]) {
       for (const link of store.getQuads(null, end, node as NamedNode)) {
         quads.push(...linkQuads(store, link.subject));

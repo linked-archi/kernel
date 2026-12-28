@@ -493,11 +493,8 @@ export class OxigraphViewManager implements ViewManager {
     }
     // The lines at it drew relationships of the view it opened: they go, as a line whose end is no longer placed
     // does (`refreshLinksOf`); a line standing for no relationship stays (VC-9).
-    for (const end of [T.visSource, T.visTarget]) {
-      for (const link of this.read(null, end, node)) {
-        if (this.objects(link.subject, T.archRelationship).length > 0) removed.push(...this.linkQuads(link.subject, holder));
-      }
-    }
+    const lines = this.linksEndingAt([node]).filter((link) => this.objects(link, T.archRelationship).length > 0);
+    removed.push(...this.linksQuads(lines, holder));
     return { removed: dedupe(removed), added };
   }
 
@@ -560,13 +557,9 @@ export class OxigraphViewManager implements ViewManager {
       quads.push(...this.laidOverQuads(node));
       // What was drawn inside it is no longer inside anything.
       quads.push(...this.read(null, T.inNode, node));
-      // Links ending at this node cannot outlive it.
-      for (const end of [T.visSource, T.visTarget]) {
-        for (const link of this.read(null, end, node)) {
-          quads.push(...this.linkQuads(link.subject, view));
-        }
-      }
     }
+    // Links ending at these nodes cannot outlive them.
+    quads.push(...this.linksQuads(this.linksEndingAt(nodeIris.map(nn)), view));
     return quads;
   }
 
@@ -778,12 +771,7 @@ export class OxigraphViewManager implements ViewManager {
   }
 
   collectLinkQuads(viewIri: string, relationshipIri: string): Quad[] {
-    const view = nn(viewIri);
-    const quads: Quad[] = [];
-    for (const linkIri of this.linkIrisFor(viewIri, relationshipIri)) {
-      quads.push(...this.linkQuads(nn(linkIri), view));
-    }
-    return dedupe(quads);
+    return dedupe(this.linksQuads(this.linkIrisFor(viewIri, relationshipIri).map(nn), nn(viewIri)));
   }
 
   getLinks(viewIri: string): LinkInfo[] {
@@ -838,7 +826,7 @@ export class OxigraphViewManager implements ViewManager {
       const targetNode = targetIri ? this.endFor(viewIri, targetIri) : undefined;
       if (!sourceNode || !targetNode) {
         // An end is not placed in this view: the link cannot stay.
-        this.remove(this.linkQuads(link, nn(viewIri)));
+        this.remove(this.linksQuads([link], nn(viewIri)));
         continue;
       }
       const stale: Quad[] = [];
@@ -997,30 +985,44 @@ export class OxigraphViewManager implements ViewManager {
     return quads;
   }
 
+  /** Returns the links that start or end at one of these nodes or links. */
+  private linksEndingAt(ends: readonly Term[]): Term[] {
+    return ends.flatMap((end) => [T.visSource, T.visTarget].flatMap((at) => this.read(null, at, end).map((q) => q.subject)));
+  }
+
   /**
-   * The link's own quads, its route, and the relationship's membership in the
-   * view — and the same for every link ending on it, which cannot outlive it.
+   * Returns what goes when these links are removed from the view together: each link with its route, its label node and
+   * its styles, the same for every link that ends on one of them, which cannot outlive it, and the `arch:inView` of each
+   * relationship that has no link left in the view.
+   *
+   * The links are taken together because two of them can draw one relationship. Neither is its last link while the
+   * other one is still in the store, so a caller that asked for one link at a time would leave the `arch:inView` behind.
    */
-  private linkQuads(link: Term, view: NamedNode, seen: Set<string> = new Set()): Quad[] {
-    if (seen.has(link.value)) return [];
-    seen.add(link.value);
-    const quads = [
-      ...this.subjectQuads(link),
-      ...this.pointListQuads(link),
-      ...this.labelNodeQuads(link),
-      ...this.blankStyleQuads(link),
-      // Its own styles — for every presentation context and for each — its look in this view.
-      ...this.ownStylesQuads(link),
-      // The overlays' styles laid over it (core-vis 0.13).
-      ...this.laidOverQuads(link),
-    ];
-    for (const relationshipIri of this.objects(link, T.archRelationship)) {
-      // Only drop inView when this is the relationship's last link in the view.
-      const others = this.linkIrisFor(view.value, relationshipIri).filter((iri) => iri !== link.value);
-      if (others.length === 0) quads.push(...this.read(nn(relationshipIri), T.inView, view));
+  private linksQuads(links: readonly Term[], view: NamedNode): Quad[] {
+    const gone = new Map<string, Term>();
+    for (let level = links; level.length > 0; level = this.linksEndingAt(level)) {
+      level = level.filter((link) => !gone.has(link.value));
+      for (const link of level) gone.set(link.value, link);
     }
-    for (const end of [T.visSource, T.visTarget]) {
-      for (const attached of this.read(null, end, link)) quads.push(...this.linkQuads(attached.subject, view, seen));
+    const quads: Quad[] = [];
+    const relationshipIris = new Set<string>();
+    for (const link of gone.values()) {
+      quads.push(
+        ...this.subjectQuads(link),
+        ...this.pointListQuads(link),
+        ...this.labelNodeQuads(link),
+        ...this.blankStyleQuads(link),
+        // Its own styles — for every presentation context and for each — its look in this view.
+        ...this.ownStylesQuads(link),
+        // The overlays' styles laid over it (core-vis 0.13).
+        ...this.laidOverQuads(link),
+      );
+      for (const relationshipIri of this.objects(link, T.archRelationship)) relationshipIris.add(relationshipIri);
+    }
+    for (const relationshipIri of relationshipIris) {
+      if (this.linkIrisFor(view.value, relationshipIri).every((iri) => gone.has(iri))) {
+        quads.push(...this.read(nn(relationshipIri), T.inView, view));
+      }
     }
     return quads;
   }

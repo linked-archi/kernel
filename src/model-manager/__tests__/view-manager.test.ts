@@ -962,6 +962,17 @@ describe('a reference to another view (core-vis 0.9): a figure standing for the 
       expect(views.getLinks(index).map((l) => l.relationshipIri).sort()).toEqual([connector, refines].sort());
     });
 
+    it('pointed at another view, takes a relationship out of the view when it had several lines, all of them at the reference', () => {
+      const third = views.createView('Diagram', undefined, { modelIri, label: 'Third' }).value;
+      const second = views.addElementToView(index, element, { ...bounds, x: 300, y: 200 }, { another: true });
+      views.addRelationshipToView(index, refines, undefined, { targetNodeIri: elementNode });
+      views.addRelationshipToView(index, refines, undefined, { targetNodeIri: second }, { another: true });
+      expect(views.getLinks(index)).toHaveLength(2);
+      views.setReferenceView(index, reference, third);
+      expect(views.getLinks(index)).toEqual([]);
+      expect(objects(store, refines, IN_VIEW)).toEqual([]);
+    });
+
     it('a line from a note to it stands for no relationship, its end the reference itself', () => {
       const note = views.addFigure(index, { kind: 'note', text: 'n', bounds: { ...bounds, y: 300 } });
       const connector = views.addConnector(index, { sourceNodeIri: note, targetNodeIri: reference })!;
@@ -1053,7 +1064,10 @@ describe('a relationship drawn more than once in a view', () => {
   const ARCH_NS = NAMESPACES.arch;
   let store: OxigraphRdfStore;
   let views: OxigraphViewManager;
+  let elements: OxigraphElementManager;
+  let rels: OxigraphRelationshipManager;
   let view: string;
+  let api: string;
   let serving: string;
   let first: string;
   let second: string;
@@ -1062,10 +1076,10 @@ describe('a relationship drawn more than once in a view', () => {
   beforeEach(() => {
     store = new OxigraphRdfStore();
     views = new OxigraphViewManager(store);
-    const elements = new OxigraphElementManager(store);
-    const rels = new OxigraphRelationshipManager(store);
+    elements = new OxigraphElementManager(store);
+    rels = new OxigraphRelationshipManager(store);
     view = views.createView('Diagram', undefined, { modelIri: 'https://example.org/model', label: 'V' }).value;
-    const api = elements.createElement('https://example.org/lang#Component', 'https://example.org/model', { label: 'API' }).value;
+    api = elements.createElement('https://example.org/lang#Component', 'https://example.org/model', { label: 'API' }).value;
     const web = elements.createElement('https://example.org/lang#Component', 'https://example.org/model', { label: 'Web' }).value;
     first = views.addElementToView(view, api, { x: 0, y: 0, width: 120, height: 55 });
     second = views.addElementToView(view, api, { x: 0, y: 300, width: 120, height: 55 }, { another: true });
@@ -1093,6 +1107,63 @@ describe('a relationship drawn more than once in a view', () => {
     expect(objects(store, serving, ARCH_NS + 'inView')).toEqual([view]);
     views.removeRelationshipFromView(view, one);
     expect(objects(store, serving, ARCH_NS + 'inView')).toEqual([]);
+  });
+
+  describe('with a line to each of its source’s two boxes', () => {
+    let lines: string[];
+
+    beforeEach(() => {
+      lines = [first, second].map(
+        (sourceNodeIri) => views.addRelationshipToView(view, serving, undefined, { sourceNodeIri, targetNodeIri: webNode }, { another: true })!,
+      );
+    });
+
+    it.each<[string, () => string]>([
+      ['the box at which they end', () => webNode],
+      ['the element at whose boxes they start', () => api],
+      ['the relationship', () => serving],
+    ])('leaves the view with its lines when one call removes them all: %s is removed', (_, removed) => {
+      const iri = removed();
+      const isRelationship = iri === serving;
+      const before = store.size();
+      const snapshot = isRelationship ? views.collectLinkQuads(view, iri) : views.collectNodeQuads(view, iri);
+
+      if (isRelationship) views.removeRelationshipFromView(view, iri);
+      else views.removeElementFromView(view, iri);
+
+      expect(views.getLinks(view)).toEqual([]);
+      expect(objects(store, serving, ARCH_NS + 'inView')).toEqual([]);
+      expect(views.viewsContaining(serving)).toEqual([]);
+      // Undone, it is in the view again, with both lines.
+      store.addQuads(snapshot);
+      expect(store.size()).toBe(before);
+      expect(objects(store, serving, ARCH_NS + 'inView')).toEqual([view]);
+      expect(views.getLinks(view).map((l) => l.linkIri).sort()).toEqual([...lines].sort());
+    });
+
+    it('stays in the view while one of its lines does, and in every other view that draws it', () => {
+      const other = views.duplicateView(view).value;
+      views.removeElementFromView(view, first);
+      expect(views.getLinks(view).map((l) => l.linkIri)).toEqual([lines[1]]);
+      expect(objects(store, serving, ARCH_NS + 'inView').sort()).toEqual([other, view].sort());
+      views.removeRelationshipFromView(view, serving);
+      expect(objects(store, serving, ARCH_NS + 'inView')).toEqual([other]);
+      expect(views.getLinks(other)).toHaveLength(2);
+    });
+
+    it('takes out of the view a relationship that ends at it and is drawn to each of its lines', () => {
+      const ledger = elements.createElement('https://example.org/lang#Component', 'https://example.org/model', { label: 'Ledger' }).value;
+      views.addElementToView(view, ledger, { x: 200, y: 500, width: 120, height: 55 });
+      const about = rels.createQualifiedRelationship({ typeIri: 'https://example.org/lang#Association', sourceIri: ledger, targetIri: serving }).iri;
+      for (const targetNodeIri of lines) views.addRelationshipToView(view, about, undefined, { targetNodeIri }, { another: true });
+      expect(views.getLinks(view)).toHaveLength(4);
+      views.removeRelationshipFromView(view, serving);
+      expect(views.getLinks(view)).toEqual([]);
+      expect(objects(store, about, ARCH_NS + 'inView')).toEqual([]);
+      // Both relationships stay in the model.
+      expect(objects(store, about, ARCH_NS + 'target')).toEqual([serving]);
+      expect(objects(store, serving, ARCH_NS + 'source')).toEqual([api]);
+    });
   });
 
   it('a copy of the view draws it as often, between the copies of its placements', () => {

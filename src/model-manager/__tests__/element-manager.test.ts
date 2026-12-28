@@ -164,6 +164,30 @@ describe('OxigraphElementManager', () => {
       expect(store.getQuads(b).length).toBeGreaterThan(0);
     });
 
+    it('takes what is drawn inside its boxes out of them, in every view, and leaves it where it is', () => {
+      const billing = manager.createElement(typeIri, modelIri, { label: 'Billing' }).value;
+      const portal = manager.createElement(typeIri, modelIri, { label: 'Portal' }).value;
+      const inside = { x: 20, y: 40, width: 120, height: 55 };
+      const drawn = ['Overview', 'Landscape'].map((label) => {
+        const view = views.createView('Diagram', undefined, { modelIri, label }).value;
+        views.addElementToView(view, billing, { x: 0, y: 0, width: 300, height: 200 });
+        views.addElementToView(view, portal, inside);
+        views.setNodeParent(view, portal, billing);
+        return view;
+      });
+      const before = store.size();
+      const snapshot = manager.collectElementQuads(billing);
+
+      manager.deleteElement(billing);
+
+      expect(store.getQuads(null, nn(VIS + 'inNode'))).toEqual([]);
+      for (const view of drawn) expect(views.getNode(view, portal)?.bounds).toEqual(inside);
+      // Undone, Portal is inside Billing again.
+      store.addQuads(snapshot);
+      expect(store.size()).toBe(before);
+      for (const view of drawn) expect(views.getNode(view, portal)?.parentElementIri).toBe(billing);
+    });
+
     it('exposes the exact quads it removes, so the removal can be undone', () => {
       const a = manager.createElement(typeIri, modelIri, { label: 'A' });
       const v = views.createView('Diagram', undefined, { modelIri }).value;
