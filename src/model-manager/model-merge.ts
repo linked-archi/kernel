@@ -19,14 +19,28 @@
  * 1. **A deleted concept** — something that has triples in base and none on one
  *    side — conflicts when the other side *added* a triple about it or pointing
  *    to it: changed it, related something to it, placed it in a view, filed it
- *    in a folder. Removals on the other side agree with a deletion, so deleting
- *    on both sides, or deleting a relationship the other side's deletion also
- *    took, merges cleanly. While the conflict is open the concept is kept: the
- *    deletion is undone, with what went with it (its relationships, nodes,
- *    links, routes) where those can come back whole. A relationship that is
+ *    in a folder, drew a note in it (an overlay, KReq 4.28). Removals on the
+ *    other side agree with a deletion, so deleting on both sides, or deleting a
+ *    relationship the other side's deletion also took, merges cleanly. While the
+ *    conflict is open the concept is kept: the deletion is undone, with what went
+ *    with it (its relationships, nodes, links, routes, looks, and for an overlay
+ *    everything in it) where those can come back whole. A relationship that is
  *    kept comes back with the triple it reifies. Relationships that are kept
  *    and reify one triple in the other side's version are one conflict,
  *    because that triple stays or goes with all of them.
+ *
+ *    It is the other side's version that is kept (KD-51). So if the other side
+ *    moved a note from the deleted overlay to another one, the note is kept there,
+ *    and the overlay stays deleted. A change that the deleting side made to
+ *    something it did not delete stays too, such as a note that it took out of the
+ *    overlay first.
+ *
+ *    Something that both sides deleted stays deleted, unless on each side it went
+ *    with something that is kept. For example, Ana deleted Billing and Ben deleted
+ *    Portal, each of them with the flow between the two elements, and each of them
+ *    renamed the element that the other one deleted. Then the flow comes back as
+ *    base has it. It is part of both conflicts, so it goes when either element is
+ *    deleted after all.
  * 2. **A line's route** — `arch-vis:points` and every list cell and point reached
  *    from it — and **a node's bounds** — the four `arch-vis:bounds-*` — each
  *    merge as a whole. Merged triple by triple, two reroutes of one line would
@@ -61,7 +75,8 @@
  * both, that version; changed differently, it is a conflict and the merged
  * model holds base's version — neither side's change wins unseen, the model
  * stays as valid as base was, and the result is the same whichever side is
- * "ours".
+ * "ours". If one side deleted something that base's version names, such as the
+ * overlay it had moved a note out of, the merged model holds that side's version.
  *
  * ## A model moved to another namespace
  *
@@ -100,7 +115,14 @@
  * for each side, the lines that replace them ({@link applyChoice}). For a
  * deleted concept, the deleting side's lines remove it with everything the other
  * side hung on it — its new relationships to it, its new nodes for it and their
- * links — so nothing is left pointing at nothing.
+ * links, its new notes and highlights in a deleted overlay — so nothing is left
+ * pointing at nothing. What the other side did not make but only re-pointed at it
+ * stays: a note moved into the deleted overlay, or a line reconnected to a
+ * deleted node, goes back to where the deleting side has it. The answer about the
+ * deletion alone decides where such a thing belongs, so no other answer can
+ * contradict it (KD-51). One case is left, in which both sides delete: the place
+ * that the thing goes back to can be one that the other side deleted. The thing
+ * then names something that is gone, which validation reports.
  *
  * The model has a relationship's plain triple exactly while a relationship
  * reifies it (KReq 4.2), also after any answer. So a plain triple is in a
@@ -164,7 +186,14 @@ export interface MergeConflict {
   deletedBy?: MergeSide;
   /** The validator's message (`count`). */
   message?: string;
-  /** Lines of the merged snapshot that stand for this conflict until it is resolved. */
+  /**
+   * Lines of the merged snapshot that stand for this conflict until it is resolved.
+   *
+   * Two conflicts can have lines in common. For example, if each side deleted one end of a relationship, the
+   * relationship goes with either deletion. {@link applyChoice} sees to that. A caller that applies the lists itself
+   * and lets a person change an answer has to see to it as well: it must not bring a line back that the answer to
+   * another conflict took away, which is a line in that conflict's `held` that the side chosen for it does not have.
+   */
   held: string[];
   /** For each side, the lines that replace {@link held} when that side's version is chosen. */
   options: Record<MergeSide, string[]>;
@@ -256,7 +285,11 @@ const SIDES: readonly MergeSide[] = ['ours', 'theirs'];
 const other = (side: MergeSide): MergeSide => (side === 'ours' ? 'theirs' : 'ours');
 
 const RDF_TYPE = IRI.rdfType;
-/** A subject naming something with one of these cannot be without it: a relationship its ends, a node its element and view, a link its relationship and ends. */
+/**
+ * The predicates by which a subject names something it cannot be without: a relationship its ends, a node its
+ * element and its view, a diagram line its relationship and its ends, whatever is in an overlay that overlay, and
+ * a highlight the node or line it is laid over.
+ */
 const REQUIRES = new Set<string>([
   IRI.source,
   IRI.target,
@@ -267,10 +300,21 @@ const REQUIRES = new Set<string>([
   IRI.visView,
   IRI.visSource,
   IRI.visTarget,
+  IRI.inOverlay,
+  IRI.styleFor,
 ]);
-/** What a subject names with one of these is part of it: a link's route cells and label, a cell's point and next cell. */
-const OWNS = new Set<string>([IRI.points, IRI.rdfFirst, IRI.rdfRest, IRI.visLabel]);
+/**
+ * The predicates by which a subject names a part of itself: a diagram line the cells of its route and its label, a
+ * cell its point and the next cell, a node or a diagram line its look.
+ */
+const OWNS = new Set<string>([IRI.points, IRI.rdfFirst, IRI.rdfRest, IRI.visLabel, IRI.visStyle]);
 const LINK_ENDS = new Set<string>([IRI.visSource, IRI.visTarget]);
+/**
+ * The predicates that say where something drawn belongs: a line's two ends, the overlay, and the node it is drawn
+ * inside. They only make sense together: a line is in the overlay that an end is in, and a node is in the same
+ * overlay as the node it is drawn inside.
+ */
+const PLACE = new Set<string>([IRI.visSource, IRI.visTarget, IRI.inOverlay, IRI.inNode]);
 /**
  * The predicates of the lines that `ModelUnits` looks up by their object: those that hold a route's parts, and
  * `rdf:reifies`.
@@ -353,11 +397,18 @@ export function settleEditProvenance(lines: readonly string[]): string[] {
  * The conflict's held lines leave, the chosen side's lines come in, and then
  * each plain triple that the conflict shares with another conflict is settled
  * ({@link settleSharedTriples}).
+ *
+ * A held line that the chosen side has as well stays as it is, so it does not
+ * come back if the answer to another conflict took it away. Two conflicts can
+ * have lines in common: when each side deleted one end of a relationship, the
+ * relationship goes with either deletion.
  */
 export function applyChoice(merged: readonly string[], conflict: MergeConflict, side: MergeSide): string[] {
   const result = new Set(merged);
-  for (const line of conflict.held) result.delete(line);
-  for (const line of conflict.options[side]) result.add(line);
+  const held = new Set(conflict.held);
+  const chosen = new Set(conflict.options[side]);
+  for (const line of held) if (!chosen.has(line)) result.delete(line);
+  for (const line of chosen) if (!held.has(line)) result.add(line);
   const shared = conflict.shared ?? [];
   if (shared.length > 0) {
     // Only the lines that reify one of the shared triples are read, so that a choice does not parse the whole model.
@@ -703,10 +754,14 @@ class ThreeWay {
   private readonly base: Version;
   private readonly side: Record<MergeSide, Version>;
   /** Each side's lines as given, before deletions were undone. */
-  private readonly given: Record<MergeSide, ReadonlySet<string>>;
+  private readonly given: Record<MergeSide, Version>;
   private readonly added: Record<MergeSide, string[]>;
   private readonly removed: Record<MergeSide, Set<string>>;
-  /** What owns a list cell, point or label node in base (by `OWNS`). */
+  /** What each side deleted: the subjects that base has and the side has not. */
+  private readonly deleted: Record<MergeSide, Set<string>> = { ours: new Set(), theirs: new Set() };
+  /** Those of them that are kept until the person decides. */
+  private readonly kept: Record<MergeSide, ReadonlySet<string>> = { ours: new Set(), theirs: new Set() };
+  /** What owns a list cell, point, label node or look in base (by `OWNS`). */
   private readonly ownersInBase = new Map<string, Array<{ parent: string; via: string }>>();
   /**
    * The lines whose predicate is in `POINTING`, keyed by their object: those of base, then those that ours added,
@@ -733,7 +788,7 @@ class ThreeWay {
   ) {
     this.rules = options.singleValued ?? SingleValued.builtIn();
     this.base = new Version(base);
-    this.given = { ours, theirs };
+    this.given = { ours: new Version(ours), theirs: new Version(theirs) };
     this.side = { ours: new Version(new Set(ours)), theirs: new Version(new Set(theirs)) };
     const baseLines = [...base];
     const diff = { ours: diffSnapshots(baseLines, [...ours]), theirs: diffSnapshots(baseLines, [...theirs]) };
@@ -752,7 +807,11 @@ class ThreeWay {
 
   run(): MergeResult {
     this.readStructure();
-    const deletions = SIDES.flatMap((side) => this.keepDeleted(side));
+    for (const side of SIDES) this.findDeleted(side);
+    const named = { ours: this.namedDeletions('ours'), theirs: this.namedDeletions('theirs') };
+    for (const side of SIDES) this.kept[side] = this.keptOf(side, named[side].flat());
+    for (const side of SIDES) this.undoDeletions(side);
+    const deletions = SIDES.flatMap((side) => this.pendingDeletions(side, named[side]));
     this.merged = new Set(this.base.lines);
     this.mergeChanges();
     this.recordDeletions(deletions);
@@ -807,16 +866,10 @@ class ThreeWay {
 
   // ── 1. Deleted concepts ──────────────────────────────────────────────
 
-  /**
-   * Undo `side`'s deletions that the other side added to: put back, on `side`,
-   * the base triples of what is kept. What is kept: the deleted subjects the
-   * other side's additions name; what those need (their element, view, ends —
-   * `REQUIRES`) and are made of (`OWNS`, both ways); and what was deleted with
-   * them that needs them and can come back whole.
-   */
-  private keepDeleted(side: MergeSide): PendingDeletion[] {
+  /** Records what `side` deleted. */
+  private findDeleted(side: MergeSide): void {
     const mine = this.side[side];
-    const deleted = new Set<string>();
+    const deleted = this.deleted[side];
     for (const line of this.removed[side]) {
       const s = subjectOf(line);
       if (mine.hasSubject(s) || deleted.has(s)) continue;
@@ -825,22 +878,34 @@ class ThreeWay {
       if (link && mine.hasSubject(link)) continue;
       deleted.add(s);
     }
+  }
+
+  /**
+   * Returns the things deleted by `side` that the other side's additions name: a
+   * list for each added line that names any.
+   */
+  private namedDeletions(side: MergeSide): string[][] {
+    const deleted = this.deleted[side];
     if (deleted.size === 0) return [];
-
-    const seeds: string[][] = [];
+    const named: string[][] = [];
     for (const line of this.added[other(side)]) {
-      if (mine.has(line)) continue;
-      const hit = this.nodesOf(line).filter((n) => deleted.has(n));
-      if (hit.length > 0) seeds.push(hit);
+      if (this.side[side].has(line)) continue;
+      const hit = this.namedWith(line, other(side)).filter((n) => deleted.has(n));
+      if (hit.length > 0) named.push(hit);
     }
-    if (seeds.length === 0) return [];
+    return named;
+  }
 
-    const kept = this.keptOf(deleted, seeds.flat());
+  /**
+   * Undoes the deletions by `side` that the other side added to: puts back, on
+   * `side`, the base triples of what is kept, so that the merge takes the other
+   * side's version of it.
+   */
+  private undoDeletions(side: MergeSide): void {
+    const kept = this.kept[side];
+    if (kept.size === 0) return;
     const back = new Set<string>();
-    for (const line of this.removed[side]) {
-      const nodes = this.nodesOf(line);
-      if (nodes.some((n) => kept.has(n)) && nodes.every((n) => !deleted.has(n) || kept.has(n))) back.add(line);
-    }
+    for (const line of this.removed[side]) if (this.comesBack(side, line)) back.add(line);
     // A relationship that is kept comes back with the triple it reifies in base, where this side removed the
     // triple. The triple names the relationship's two ends and not the relationship, so the rule above passes
     // it over, and the relationship would be kept without its plain triple (KReq 4.2).
@@ -850,22 +915,33 @@ class ThreeWay {
         if (triple && this.removed[side].has(triple)) back.add(triple);
       }
     }
-    mine.add(back);
+    this.side[side].add(back);
     for (const line of back) this.removed[side].delete(line);
+  }
 
-    // One conflict per group of kept subjects that base connects (or one added line names together).
+  /**
+   * Returns what each conflict over a deletion by `side` is about. The deletions of both sides are undone before, so
+   * something that both sides deleted is in the other side's version here only if it comes back on both sides.
+   * `named` are the kept subjects that the other side's additions name, a list for each addition.
+   */
+  private pendingDeletions(side: MergeSide, named: readonly string[][]): PendingDeletion[] {
+    const kept = this.kept[side];
+    if (kept.size === 0) return [];
+    const theirs = this.side[other(side)];
+    // One conflict per group of kept subjects that the other side's version connects (or one added line names
+    // together).
     const groups = new UnionFind();
     for (const s of kept) {
       groups.add(s);
-      for (const line of this.base.of(s)) for (const ref of this.parse(line).refs) if (kept.has(ref)) groups.union(s, ref);
+      for (const line of theirs.of(s)) for (const ref of this.parse(line).refs) if (kept.has(ref)) groups.union(s, ref);
     }
-    for (const hit of seeds) for (const n of hit.slice(1)) groups.union(hit[0], n);
+    for (const hit of named) for (const n of hit.slice(1)) groups.union(hit[0], n);
     // Kept relationships that reify one triple in the other side's version are one conflict (KD-50). That
     // version is the one the merged model keeps of them, and in it the triple stays or goes with all of them.
     // As a conflict each, the triple would depend on both answers.
     const firstReifier = new Map<string, string>();
     for (const s of kept) {
-      for (const line of this.side[other(side)].of(s)) {
+      for (const line of theirs.of(s)) {
         const { p, o } = this.parse(line);
         if (p !== IRI.reifies) continue;
         const first = firstReifier.get(o);
@@ -873,16 +949,77 @@ class ThreeWay {
         else groups.union(first, s);
       }
     }
-    return groups.sets().map((subjects) => ({
+    // What the other side made goes with what it cannot be without: a relationship with the element at its end, a node
+    // with its element, a note with its overlay, each with its own parts. If it needs two of the kept subjects, those
+    // are one conflict, and so are two that the other side re-pointed one thing at, such as both ends of a line.
+    const isNew = (s: string) => !this.base.hasSubject(s) && theirs.hasSubject(s);
+    const needing = new Map<string, string>();
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const line of this.added[other(side)]) {
+        const { s, p, refs } = this.parse(line);
+        for (const ref of refs) {
+          if (OWNS.has(p) && groups.has(s) && isNew(ref)) grew = groups.union(s, ref) || grew;
+          if (!REQUIRES.has(p) || !groups.has(ref)) continue;
+          const first = isNew(s) ? s : (needing.get(s) ?? ref);
+          needing.set(s, first);
+          grew = groups.union(first, ref) || grew;
+        }
+      }
+    }
+    return groups.sets().map((members) => ({
       deletedBy: side,
-      // The concepts, not their parts (route cells and points, label nodes).
-      subjects: subjects.filter((s) => !(this.ownersInBase.get(s) ?? []).some((o) => kept.has(o.parent))).sort(),
-      scope: this.hungOn(other(side), subjects),
+      // The concepts, not their parts (route cells and points, label nodes, looks).
+      subjects: members.filter((s) => kept.has(s) && !(this.ownersInBase.get(s) ?? []).some((o) => kept.has(o.parent))).sort(),
+      scope: new Set(members),
     }));
   }
 
-  /** The deleted subjects to keep, from those named. */
-  private keptOf(deleted: ReadonlySet<string>, seeds: readonly string[]): Set<string> {
+  /**
+   * Returns the nodes that `side` names with a line that it added. The two ends
+   * of a diagram line are one change, so for a line that names one end these are
+   * the nodes of both. If `side` moved one end, its version still needs the other.
+   */
+  private namedWith(line: string, side: MergeSide): string[] {
+    const { s, p } = this.parse(line);
+    if (!LINK_ENDS.has(p)) return this.nodesOf(line);
+    return this.side[side].of(s).flatMap((l) => (LINK_ENDS.has(this.parse(l).p) ? this.nodesOf(l) : []));
+  }
+
+  /** Checks whether undoing the deletions of `side` puts back this line, which the side removed. */
+  private comesBack(side: MergeSide, line: string): boolean {
+    const kept = this.kept[side];
+    const { s, p, refs } = this.parse(line);
+    if (!kept.has(s) && !refs.some((n) => kept.has(n))) return false;
+    // A relationship's connection comes back whole, or not at all.
+    const units = this.unitsOf(line);
+    if (units.some((unit) => unit.kind === 'connection')) return units.some((unit) => kept.has(unit.subject));
+    // Nothing comes back that names something that stays deleted.
+    if ([s, ...refs].some((n) => this.deleted[side].has(n) && !kept.has(n))) return false;
+    if (kept.has(s)) return true;
+    // Any other line is about something that this side still has. It comes back if it went with the deletion, as the
+    // `arch-vis:inNode` of a note inside a deleted box did. It does not if this side changed it before the deletion,
+    // for example by moving the note out of a deleted overlay.
+    if (this.deleted[other(side)].has(s) || REQUIRES.has(p)) return false;
+    const mine = this.side[side];
+    if (p === IRI.inNode) return sameList(this.placeIn(this.base, s).filter((l) => l !== line), this.placeIn(mine, s));
+    return !units.some((unit) => unit.kind === 'value' && this.contentOf(unit, mine).length > 0);
+  }
+
+  /**
+   * Returns the subjects deleted by `side` that are kept for now: `seeds`, which
+   * the other side's additions name; what those need (`REQUIRES`: their element,
+   * view, ends, overlay) and are made of (`OWNS`, both ways); and what was
+   * deleted with them that needs them and can come back whole.
+   *
+   * What a subject needs is read in the other side's version, because that is
+   * the version that is kept. So a note that the other side moved to another
+   * overlay is kept without the overlay that was deleted. If the other side
+   * deleted the subject as well, base has the only version of it.
+   */
+  private keptOf(side: MergeSide, seeds: readonly string[]): Set<string> {
+    const deleted = this.deleted[side];
+    const theirs = this.side[other(side)];
     const kept = new Set<string>();
     const queue: string[] = [];
     const keep = (n: string) => {
@@ -895,7 +1032,8 @@ class ThreeWay {
     const needsOf = (s: string) => {
       let list = needs.get(s);
       if (!list) {
-        list = this.base.of(s).flatMap((line) => (REQUIRES.has(this.parse(line).p) ? this.parse(line).refs : []));
+        const version = theirs.hasSubject(s) ? theirs : this.base;
+        list = version.of(s).flatMap((line) => (REQUIRES.has(this.parse(line).p) ? this.parse(line).refs : []));
         needs.set(s, list);
       }
       return list;
@@ -904,53 +1042,32 @@ class ThreeWay {
     for (;;) {
       while (queue.length > 0) {
         const s = queue.pop() as string;
-        for (const line of this.base.of(s)) {
-          const { p, refs } = this.parse(line);
-          if (REQUIRES.has(p) || OWNS.has(p)) refs.forEach(keep);
+        needsOf(s).forEach(keep);
+        for (const line of this.base.of(s)) if (OWNS.has(this.parse(line).p)) this.parse(line).refs.forEach(keep);
+        for (const { parent, via } of this.ownersInBase.get(s) ?? []) {
+          // Several nodes may share a look, so a look brings them back only when the other side changed it.
+          if (via !== IRI.visStyle || theirs.of(s).some((line) => !this.base.has(line))) keep(parent);
         }
-        for (const { parent } of this.ownersInBase.get(s) ?? []) keep(parent);
       }
       let grew = false;
       for (const d of deleted) {
         if (kept.has(d)) continue;
         const list = needsOf(d);
-        if (list.some((n) => kept.has(n)) && list.every((n) => !deleted.has(n) || kept.has(n))) {
-          keep(d);
-          grew = true;
-        }
+        if (!list.some((n) => kept.has(n)) || !list.every((n) => !deleted.has(n) || kept.has(n))) continue;
+        // Something that both sides deleted would come back as base has it. A line would then be in the overlay that
+        // its note was in, so it stays deleted if the note is in another one now.
+        if (!theirs.hasSubject(d) && list.some((n) => this.changedOverlay(n))) continue;
+        keep(d);
+        grew = true;
       }
       if (!grew) return kept;
     }
   }
 
-  /**
-   * `subjects`, and what `side` made that hangs on them: its new subjects that
-   * need one of them (`REQUIRES`) — a relationship to it, a node for it, a link
-   * of those — and their parts.
-   */
-  private hungOn(side: MergeSide, subjects: readonly string[]): Set<string> {
-    const scope = new Set(subjects);
-    const isNew = (s: string) => !this.base.hasSubject(s) && this.side[side].hasSubject(s);
-    for (let grew = true; grew; ) {
-      grew = false;
-      for (const line of this.added[side]) {
-        const { s, p, refs } = this.parse(line);
-        if (scope.has(s)) {
-          if (OWNS.has(p)) {
-            for (const ref of refs) {
-              if (isNew(ref) && !scope.has(ref)) {
-                scope.add(ref);
-                grew = true;
-              }
-            }
-          }
-        } else if (REQUIRES.has(p) && isNew(s) && refs.some((r) => scope.has(r))) {
-          scope.add(s);
-          grew = true;
-        }
-      }
-    }
-    return scope;
+  /** Checks whether either side moved something drawn into an overlay, out of it, or from one overlay to another. */
+  private changedOverlay(subject: string): boolean {
+    const overlayIn = (version: Version) => version.of(subject).filter((line) => this.parse(line).p === IRI.inOverlay);
+    return SIDES.some((side) => this.given[side].hasSubject(subject) && !sameList(overlayIn(this.given[side]), overlayIn(this.base)));
   }
 
   /** Record the deletions kept for now, with their lines in the merged model and on each side. */
@@ -986,19 +1103,54 @@ class ThreeWay {
       return out.map((list) => [...new Set(list)].sort());
     };
     const held = touching(this.merged);
-    const given = { ours: touching(this.given.ours), theirs: touching(this.given.theirs) };
-    deletions.forEach((deletion, i) => {
-      const subjects = deletion.subjects.filter((s) => held[i].some((line) => subjectOf(line) === s));
-      if (subjects.length === 0) return;
-      const deleting = given[deletion.deletedBy][i];
+    const given = { ours: touching(this.given.ours.lines), theirs: touching(this.given.theirs.lines) };
+    const merged = new Version(this.merged);
+    deletions.forEach(({ deletedBy, subjects, scope }, i) => {
+      const about = subjects.filter((s) => held[i].some((line) => subjectOf(line) === s));
+      if (about.length === 0) return;
+      const keeping = new Set(held[i]);
+      const deleting = new Set(given[deletedBy][i]);
+      // What the other side only re-pointed at something in the scope stays when that is deleted, and goes back to
+      // where the deleting side has it: a note that was moved into the deleted overlay, a line or a relationship that
+      // was reconnected to something deleted.
+      for (const line of held[i]) {
+        const { s, p, refs } = this.parse(line);
+        if (scope.has(s) || !refs.some((n) => scope.has(n)) || this.given[deletedBy].has(line)) continue;
+        for (const unit of PLACE.has(p) ? [{ kind: 'ends', subject: s } as const] : this.unitsOf(line)) {
+          for (const now of this.wholeOf(unit, merged)) keeping.add(now);
+          for (const before of this.wholeOf(unit, this.given[deletedBy])) {
+            // A node goes back into the node it was drawn inside only if the merged model still has that one.
+            const container = this.parse(before).p === IRI.inNode ? this.parse(before).o : undefined;
+            if (!container || merged.hasSubject(container)) deleting.add(before);
+          }
+        }
+      }
+      const lists = { kept: sortedOf(keeping), deleted: sortedOf(deleting) };
       this.conflicts.push({
         kind: 'deleted',
-        subjects: subjects.map(iriOf),
-        deletedBy: deletion.deletedBy,
-        held: held[i],
-        options: deletion.deletedBy === 'ours' ? { ours: deleting, theirs: held[i] } : { ours: held[i], theirs: deleting },
+        subjects: about.map(iriOf),
+        deletedBy,
+        held: lists.kept,
+        options: deletedBy === 'ours' ? { ours: lists.deleted, theirs: lists.kept } : { ours: lists.kept, theirs: lists.deleted },
       });
     });
+  }
+
+  /** Returns the lines of `version` that say where something drawn belongs (`PLACE`), sorted. */
+  private placeIn(version: Version, subject: string): string[] {
+    return version
+      .of(subject)
+      .filter((line) => PLACE.has(this.parse(line).p))
+      .sort();
+  }
+
+  /**
+   * Returns a unit's lines in `version`. For the ends of a diagram line, and for any other unit that is only a part
+   * of where something drawn belongs, returns all that says where it belongs ({@link placeIn}).
+   */
+  private wholeOf(unit: Unit, version: Version): string[] {
+    const placed = unit.kind === 'ends' || (unit.kind === 'value' && PLACE.has(unit.predicate));
+    return placed ? this.placeIn(version, unit.subject) : this.contentOf(unit, version);
   }
 
   // ── 2–4. Units, single values, triples ───────────────────────────────
@@ -1103,18 +1255,36 @@ class ThreeWay {
   }
 
   /**
+   * Checks whether `side` changed this unit so that it names something that the other side deleted and that is kept
+   * for now, such as the overlay that `side` moved a note into. The conflict over that deletion then decides about
+   * the unit as well, and until it is answered the merged model has the version of `side`.
+   */
+  private needsDeleted(unit: Unit, side: MergeSide): boolean {
+    const kept = this.kept[other(side)];
+    if (kept.size === 0) return false;
+    return this.wholeOf(unit, this.side[side]).some((line) => !this.base.has(line) && this.namedWith(line, side).some((n) => kept.has(n)));
+  }
+
+  /**
    * Merges one unit. Returns the unit's lines in base, which leave the merged model, and its merged lines, which
    * come in. A unit that the two sides changed differently is recorded as a conflict, and its merged lines are
-   * then those of base.
+   * then those of base, unless base names something that one side deleted.
    */
   private mergeUnit(unit: Unit, content: UnitContents = this.contentsOf(unit)): { base: string[]; result: string[] } {
     const { base, ours, theirs } = content;
+    const needing = SIDES.filter((side) => this.needsDeleted(unit, side));
     let result: string[];
-    if (sameList(ours, base)) result = theirs;
+    if (needing.length === 1) result = content[needing[0]];
+    else if (sameList(ours, base)) result = theirs;
     else if (sameList(theirs, base) || sameList(ours, theirs)) result = ours;
     else if (unit.kind === 'value' && unit.latest) result = latestOf(ours) >= latestOf(theirs) ? ours : theirs;
     else {
-      result = base;
+      // Base's version may name something that one side deleted, such as the overlay that it had moved a note out of.
+      // The merged model then has that side's version while the conflict is open. If both sides deleted it, the merged
+      // model has the version that sorts first, so that it does not depend on which side is "ours".
+      const deleting = SIDES.filter((side) => base.some((line) => this.nodesOf(line).some((n) => this.deleted[side].has(n))));
+      const versions = deleting.map((side) => content[side]).sort((a, b) => (a.join() < b.join() ? -1 : 1));
+      result = versions[0] ?? base;
       const predicate =
         unit.kind === 'value'
           ? unit.predicate
@@ -1130,7 +1300,7 @@ class ThreeWay {
         subjects: [iriOf(unit.subject)],
         ...(predicate ? { predicate } : {}),
         ...(unit.kind === 'value' && unit.language !== undefined ? { language: unit.language } : {}),
-        held: base,
+        held: result,
         options: { ours, theirs },
       });
     }
@@ -1188,7 +1358,7 @@ class ThreeWay {
           ? OWNS.has(p)
             ? refs.filter((r) => isNew(r) && !scope.has(r))
             : []
-          : LINK_ENDS.has(p) && isNew(s) && refs.some((r) => scope.has(r))
+          : (LINK_ENDS.has(p) || p === IRI.styleFor) && isNew(s) && refs.some((r) => scope.has(r))
             ? [s]
             : [];
         for (const n of reach) scope.add(n);
@@ -1223,7 +1393,7 @@ class ThreeWay {
     const found = check(merged, focus);
     if (found.length === 0) return;
     const key = (f: CountFinding) => `${f.focus} ${f.path} ${f.component}`;
-    const alone = new Set([...check(sortedOf(this.given.ours), focus), ...check(sortedOf(this.given.theirs), focus)].map(key));
+    const alone = new Set([...check(sortedOf(this.given.ours.lines), focus), ...check(sortedOf(this.given.theirs.lines), focus)].map(key));
     const seen = new Set<string>();
     for (const finding of found) {
       const k = key(finding);
@@ -1417,6 +1587,10 @@ class UnionFind {
     if (!this.parent.has(x)) this.parent.set(x, x);
   }
 
+  has(x: string): boolean {
+    return this.parent.has(x);
+  }
+
   find(x: string): string {
     this.add(x);
     let root = x;
@@ -1429,10 +1603,13 @@ class UnionFind {
     return root;
   }
 
-  union(a: string, b: string): void {
+  /** Joins the sets of `a` and `b`. Returns whether they were two sets. */
+  union(a: string, b: string): boolean {
     const ra = this.find(a);
     const rb = this.find(b);
-    if (ra !== rb) this.parent.set(ra < rb ? rb : ra, ra < rb ? ra : rb);
+    if (ra === rb) return false;
+    this.parent.set(ra < rb ? rb : ra, ra < rb ? ra : rb);
+    return true;
   }
 
   sets(): string[][] {

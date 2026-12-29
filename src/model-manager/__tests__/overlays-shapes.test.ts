@@ -10,12 +10,15 @@ import { NAMESPACES } from '../../rdf-engine/namespaces.js';
 import { OxigraphRdfStore } from '../../rdf-engine/rdf-store.js';
 import { encodeQuads } from '../../rdf-engine/term-codec.js';
 import { N3TtlParser } from '../../rdf-engine/ttl-parser.js';
+import { SingleValued } from '../../rdf-engine/single-valued.js';
 import { InlineValidationService } from '../../rdf-engine/validation-service.js';
 import { OxigraphElementManager } from '../element-manager.js';
+import { applyChoice, mergeSnapshots, quadsOfSnapshot } from '../model-merge.js';
 import { modelQuads } from '../model-queries.js';
 import { deleteOverlayChange, newOverlayChange } from '../overlays.js';
 import { OxigraphRelationshipManager } from '../relationship-manager.js';
 import { newNamedStyleChange, newStyleSetChange } from '../style-sets.js';
+import { snapshotOf } from '../version-history.js';
 import { OxigraphViewManager } from '../view-manager.js';
 import { T, nn, triple } from '../vocabulary.js';
 
@@ -155,6 +158,41 @@ describe('overlays, against core-vis-shapes 0.9.0', () => {
         const copy = views.duplicateView(view).value;
         views.removeElementFromView(copy, views.getNodes(copy).find((n) => !n.figure)!.elementIri);
         apply(deleteOverlayChange(store, views, board));
+      }),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ['before the conflict is answered', undefined],
+    ['after the overlay is deleted', 'ours'],
+    ['after the overlay is kept', 'theirs'],
+  ] as const)('conform when two versions are merged of which one deleted an overlay and the other used it, %s', async (_, answer) => {
+    expect(
+      await findings((parts) => {
+        const { store, views, apply, view, nodes, link, note, board, review } = parts;
+        const { inside, frame } = annotate(parts);
+        const read = () => snapshotOf(modelQuads(store));
+        const write = (lines: readonly string[]) => {
+          store.removeQuads(modelQuads(store));
+          store.addQuads(quadsOfSnapshot(lines));
+        };
+        const base = read();
+        const versionWith = (edit: () => void) => {
+          write(base);
+          edit();
+          return read();
+        };
+        const ours = versionWith(() => apply(deleteOverlayChange(store, views, board)));
+        const theirs = versionWith(() => {
+          const added = views.addFigure(view, { kind: 'note', text: 'Decided in March', bounds: box(520, 480), overlay: board, parentIri: frame });
+          views.addConnector(view, { sourceNodeIri: added, targetNodeIri: link });
+          views.setOverlayAppearance(view, nodes.booking, board, { fillColor: '#ffd600' });
+          views.setOverlay(view, note, board);
+          views.setOverlay(view, inside, review);
+        });
+        const { merged, conflicts } = mergeSnapshots(base, ours, theirs, { singleValued: SingleValued.from(store) });
+        expect(conflicts.map((c) => c.kind)).toContain('deleted');
+        write(answer ? conflicts.reduce((lines, conflict) => applyChoice(lines, conflict, answer), merged) : merged);
       }),
     ).toEqual([]);
   });
