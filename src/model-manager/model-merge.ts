@@ -23,11 +23,19 @@
  *    other side agree with a deletion, so deleting on both sides, or deleting a
  *    relationship the other side's deletion also took, merges cleanly. While the
  *    conflict is open the concept is kept: the deletion is undone, with what went
- *    with it (its relationships, nodes, links, routes, looks, and for an overlay
- *    everything in it) where those can come back whole. A relationship that is
+ *    with it (its relationships, nodes, links, routes and looks, its custom
+ *    properties, names and pictures, and for an overlay everything in it) where
+ *    those can come back whole. The line of a relationship does not come back if
+ *    the deleting side reconnected the relationship. A relationship that is
  *    kept comes back with the triple it reifies. Relationships that are kept
  *    and reify one triple in the other side's version are one conflict,
  *    because that triple stays or goes with all of them.
+ *
+ *    A view presents the concepts it draws (`arch:inView`). So a concept is
+ *    presented again if its box or its line is kept, or if the other side drew it
+ *    in the same view once more. If two boxes of one element are deleted from a
+ *    view and both are kept, they are one conflict, because the view presents the
+ *    element for either of them.
  *
  *    It is the other side's version that is kept (KD-51). So if the other side
  *    moved a note from the deleted overlay to another one, the note is kept there,
@@ -159,7 +167,8 @@ import { detectFormat, type AssetFormat } from '../metamodel-manager/asset-sourc
 import { parseModelText } from '../import-export/model-io.js';
 import { derivedNamespace } from './model-namespace.js';
 import { diffSnapshots, snapshotOf } from './version-history.js';
-import { IRI } from './vocabulary.js';
+import { IRI, nn } from './vocabulary.js';
+import { CUSTOM_PROPERTY, PAIR_VALUE, isCustomPropertyValuePart } from './custom-properties.js';
 import { iriOf, literalValue, parseLine, predicateOf, subjectOf, type Line } from './snapshot-lines.js';
 import { LA_GRAM_HOME } from './provenance.js';
 
@@ -287,8 +296,8 @@ const other = (side: MergeSide): MergeSide => (side === 'ours' ? 'theirs' : 'our
 const RDF_TYPE = IRI.rdfType;
 /**
  * The predicates by which a subject names something it cannot be without: a relationship its ends, a node its
- * element and its view, a diagram line its relationship and its ends, whatever is in an overlay that overlay, and
- * a highlight the node or line it is laid over.
+ * element and its view, a reference the view it opens, a diagram line its relationship and its ends, whatever is in
+ * an overlay that overlay, and a highlight the node or line it is laid over.
  */
 const REQUIRES = new Set<string>([
   IRI.source,
@@ -297,6 +306,7 @@ const REQUIRES = new Set<string>([
   IRI.legacyRelTarget,
   IRI.archElement,
   IRI.archRelationship,
+  IRI.referencesView,
   IRI.visView,
   IRI.visSource,
   IRI.visTarget,
@@ -304,10 +314,28 @@ const REQUIRES = new Set<string>([
   IRI.styleFor,
 ]);
 /**
- * The predicates by which a subject names a part of itself: a diagram line the cells of its route and its label, a
- * cell its point and the next cell, a node or a diagram line its look.
+ * The predicates by which a diagram line names the cells of its route and its label, and a cell its point and the
+ * next cell. Such a part belongs to one line, and the line cannot be without it.
  */
-const OWNS = new Set<string>([IRI.points, IRI.rdfFirst, IRI.rdfRest, IRI.visLabel, IRI.visStyle]);
+const LINE_PARTS = new Set<string>([IRI.points, IRI.rdfFirst, IRI.rdfRest, IRI.visLabel]);
+/**
+ * The predicates by which a subject names a part of itself: those of `LINE_PARTS`, a node or a diagram line its look,
+ * a look what its label says, and a concept its custom properties, its further names, its pictures and its own looks.
+ * Several subjects can share a part that is not a line's. The deletion of a concept takes the same parts (`cascade.ts`).
+ */
+const OWNS = new Set<string>([
+  ...LINE_PARTS,
+  IRI.visStyle,
+  IRI.labelExpression,
+  IRI.conceptStyle,
+  IRI.skosxlAltLabel,
+  IRI.prefVisNotation,
+  IRI.altVisNotation,
+  CUSTOM_PROPERTY,
+  PAIR_VALUE,
+]);
+/** The predicates by which something drawn in a view names the concept it stands for, which the view then presents. */
+const STANDS_FOR = new Set<string>([IRI.archElement, IRI.archRelationship, IRI.referencesView]);
 const LINK_ENDS = new Set<string>([IRI.visSource, IRI.visTarget]);
 /**
  * The predicates that say where something drawn belongs: a line's two ends, the overlay, and the node it is drawn
@@ -761,8 +789,10 @@ class ThreeWay {
   private readonly deleted: Record<MergeSide, Set<string>> = { ours: new Set(), theirs: new Set() };
   /** Those of them that are kept until the person decides. */
   private readonly kept: Record<MergeSide, ReadonlySet<string>> = { ours: new Set(), theirs: new Set() };
-  /** What owns a list cell, point, label node or look in base (by `OWNS`). */
+  /** What owns a part in base, such as a list cell, a look or a custom property (by `OWNS`). */
   private readonly ownersInBase = new Map<string, Array<{ parent: string; via: string }>>();
+  /** What {@link drawnInBase} returns, once it has been asked for. */
+  private presentedByDrawing?: Set<string>;
   /**
    * The lines whose predicate is in `POINTING`, keyed by their object: those of base, then those that ours added,
    * then those that theirs added. `ModelUnits` reads them to find the diagram line that a part of a route belongs
@@ -814,6 +844,7 @@ class ThreeWay {
     const deletions = SIDES.flatMap((side) => this.pendingDeletions(side, named[side]));
     this.merged = new Set(this.base.lines);
     this.mergeChanges();
+    this.presentWhatIsDrawn();
     this.recordDeletions(deletions);
     const placed = new Set<string>();
     this.placements(IRI.archElement, placed);
@@ -838,6 +869,39 @@ class ThreeWay {
     return [s, ...refs];
   }
 
+  /** Returns the parts of its subject that a line names, by the predicates in `OWNS`. */
+  private partsIn(line: string): readonly string[] {
+    const { s, p, refs } = this.parse(line);
+    if (!OWNS.has(p)) return EMPTY;
+    // The value of a custom property can also be a link to something else in the model, which is no part of it.
+    return p === PAIR_VALUE ? refs.filter((ref) => isCustomPropertyValuePart(iriOf(s), nn(iriOf(ref)))) : refs;
+  }
+
+  /**
+   * Returns the `arch:inView` lines of the concepts that something drawn stands for, given the lines about it: what a
+   * view says it presents because this node or line is drawn in it. No version has the line of a reference that opens
+   * the view it is drawn in, so callers look the lines up in a version.
+   */
+  private presenceOf(about: readonly string[]): string[] {
+    const own = about.map((line) => this.parse(line));
+    const concepts = own.filter(({ p }) => STANDS_FOR.has(p)).map(({ o }) => o);
+    if (concepts.length === 0) return [];
+    const views = own.filter(({ p }) => p === IRI.visView).map(({ o }) => o);
+    return concepts.flatMap((concept) => views.map((view) => `${concept} <${IRI.inView}> ${view} .`));
+  }
+
+  /** Returns the `arch:inView` lines of all that the views of base draw, whether base has these lines or not. */
+  private drawnInBase(): ReadonlySet<string> {
+    if (!this.presentedByDrawing) {
+      this.presentedByDrawing = new Set<string>();
+      for (const line of this.base.lines) {
+        if (!STANDS_FOR.has(predicateOf(line))) continue;
+        for (const presence of this.presenceOf(this.base.of(subjectOf(line)))) this.presentedByDrawing.add(presence);
+      }
+    }
+    return this.presentedByDrawing;
+  }
+
   /** Returns the triple that an `rdf:reifies` line reifies, as a line. Returns `undefined` for any other line. */
   private reifiedTripleOf(line: string): string | undefined {
     const { p, refs } = this.parse(line);
@@ -847,17 +911,16 @@ class ThreeWay {
   }
 
   /**
-   * Records which subject owns each list cell, point and label node in base, by the predicates in `OWNS`. Also
-   * indexes by their object the lines that `ModelUnits` looks up that way, in base and in what either side added.
+   * Records which subject owns each part in base, by the predicates in `OWNS`. Also indexes by their object the lines
+   * that `ModelUnits` looks up that way, in base and in what either side added.
    */
   private readStructure(): void {
     const read = (lines: Iterable<string>, inBase: boolean) => {
       for (const line of lines) {
         const p = predicateOf(line);
         if (POINTING.has(p)) push(this.pointing, this.parse(line).o, line);
-        if (!inBase || !OWNS.has(p)) continue;
-        const { s, refs } = this.parse(line);
-        for (const ref of refs) push(this.ownersInBase, ref, { parent: s, via: p });
+        if (!inBase) continue;
+        for (const part of this.partsIn(line)) push(this.ownersInBase, part, { parent: subjectOf(line), via: p });
       }
     };
     read(this.base.lines, true);
@@ -954,12 +1017,38 @@ class ThreeWay {
     // are one conflict, and so are two that the other side re-pointed one thing at, such as both ends of a line.
     const isNew = (s: string) => !this.base.hasSubject(s) && theirs.hasSubject(s);
     const needing = new Map<string, string>();
+    // What has each new part. A picture that the other side gave to two elements goes only with both of them.
+    const havingNew = new Map<string, string[]>();
+    // What stands for a concept that is presented in a view only by the other side. The `arch:inView` stays or goes with
+    // all that stands for the concept there, so in several conflicts it would depend on several answers.
+    const presenting: Array<{ subject: string; presence: string }> = [];
+    const drawn = new Set<string>(kept);
+    for (const line of this.added[other(side)]) {
+      for (const part of this.partsIn(line)) if (isNew(part)) push(havingNew, part, subjectOf(line));
+      if (STANDS_FOR.has(predicateOf(line))) drawn.add(subjectOf(line));
+    }
+    for (const subject of drawn) {
+      for (const presence of this.presenceOf(theirs.of(subject))) {
+        if (theirs.has(presence) && !this.given[side].has(presence)) presenting.push({ subject, presence });
+      }
+    }
     for (let grew = true; grew; ) {
       grew = false;
+      const firstToPresent = new Map<string, string>();
+      for (const { subject, presence } of presenting) {
+        if (!groups.has(subject)) continue;
+        const first = firstToPresent.get(presence);
+        if (first === undefined) firstToPresent.set(presence, subject);
+        else grew = groups.union(first, subject) || grew;
+      }
       for (const line of this.added[other(side)]) {
         const { s, p, refs } = this.parse(line);
+        if (groups.has(s)) {
+          for (const part of this.partsIn(line)) {
+            if (havingNew.get(part)?.every((having) => groups.has(having))) grew = groups.union(s, part) || grew;
+          }
+        }
         for (const ref of refs) {
-          if (OWNS.has(p) && groups.has(s) && isNew(ref)) grew = groups.union(s, ref) || grew;
           if (!REQUIRES.has(p) || !groups.has(ref)) continue;
           const first = isNew(s) ? s : (needing.get(s) ?? ref);
           needing.set(s, first);
@@ -969,7 +1058,7 @@ class ThreeWay {
     }
     return groups.sets().map((members) => ({
       deletedBy: side,
-      // The concepts, not their parts (route cells and points, label nodes, looks).
+      // The concepts, not their parts (such as route cells and points, looks and custom properties).
       subjects: members.filter((s) => kept.has(s) && !(this.ownersInBase.get(s) ?? []).some((o) => kept.has(o.parent))).sort(),
       scope: new Set(members),
     }));
@@ -991,6 +1080,9 @@ class ThreeWay {
     const kept = this.kept[side];
     const { s, p, refs } = this.parse(line);
     if (!kept.has(s) && !refs.some((n) => kept.has(n))) return false;
+    // A view presents what it draws, so this comes back with the box or the line and not by itself
+    // (`presentWhatIsDrawn`). A catalog or a matrix presents a concept that it does not draw.
+    if (p === IRI.inView && this.drawnInBase().has(line)) return false;
     // A relationship's connection comes back whole, or not at all.
     const units = this.unitsOf(line);
     if (units.some((unit) => unit.kind === 'connection')) return units.some((unit) => kept.has(unit.subject));
@@ -1012,6 +1104,10 @@ class ThreeWay {
    * view, ends, overlay) and are made of (`OWNS`, both ways); and what was
    * deleted with them that needs them and can come back whole.
    *
+   * Something that shares a part with others is kept with that part only if the
+   * other side changed the part. So a picture that is kept with one element does
+   * not bring back another element that had the same picture.
+   *
    * What a subject needs is read in the other side's version, because that is
    * the version that is kept. So a note that the other side moved to another
    * overlay is kept without the overlay that was deleted. If the other side
@@ -1021,12 +1117,14 @@ class ThreeWay {
     const deleted = this.deleted[side];
     const theirs = this.side[other(side)];
     const kept = new Set<string>();
+    // Those of them that the other side changed, or a part of them, as the amount of a custom property.
+    const changed = new Set<string>();
     const queue: string[] = [];
-    const keep = (n: string) => {
-      if (deleted.has(n) && !kept.has(n)) {
-        kept.add(n);
-        queue.push(n);
-      }
+    const keep = (n: string, isChanged = false) => {
+      if (!deleted.has(n) || (kept.has(n) && (!isChanged || changed.has(n)))) return;
+      kept.add(n);
+      if (isChanged || theirs.of(n).some((line) => !this.base.has(line))) changed.add(n);
+      queue.push(n);
     };
     const needs = new Map<string, string[]>();
     const needsOf = (s: string) => {
@@ -1038,15 +1136,14 @@ class ThreeWay {
       }
       return list;
     };
-    seeds.forEach(keep);
+    seeds.forEach((n) => keep(n));
     for (;;) {
       while (queue.length > 0) {
         const s = queue.pop() as string;
-        needsOf(s).forEach(keep);
-        for (const line of this.base.of(s)) if (OWNS.has(this.parse(line).p)) this.parse(line).refs.forEach(keep);
+        needsOf(s).forEach((n) => keep(n));
+        for (const line of this.base.of(s)) this.partsIn(line).forEach((part) => keep(part));
         for (const { parent, via } of this.ownersInBase.get(s) ?? []) {
-          // Several nodes may share a look, so a look brings them back only when the other side changed it.
-          if (via !== IRI.visStyle || theirs.of(s).some((line) => !this.base.has(line))) keep(parent);
+          if (LINE_PARTS.has(via) || changed.has(s)) keep(parent, changed.has(s));
         }
       }
       let grew = false;
@@ -1057,6 +1154,8 @@ class ThreeWay {
         // Something that both sides deleted would come back as base has it. A line would then be in the overlay that
         // its note was in, so it stays deleted if the note is in another one now.
         if (!theirs.hasSubject(d) && list.some((n) => this.changedOverlay(n))) continue;
+        // The line of a relationship that this side reconnected would lead between the elements that it left.
+        if (this.drawsReconnected(d, side)) continue;
         keep(d);
         grew = true;
       }
@@ -1068,6 +1167,36 @@ class ThreeWay {
   private changedOverlay(subject: string): boolean {
     const overlayIn = (version: Version) => version.of(subject).filter((line) => this.parse(line).p === IRI.inOverlay);
     return SIDES.some((side) => this.given[side].hasSubject(subject) && !sameList(overlayIn(this.given[side]), overlayIn(this.base)));
+  }
+
+  /** Checks whether `subject` is the diagram line of a relationship that `side` has and connects to other ends than base. */
+  private drawsReconnected(subject: string, side: MergeSide): boolean {
+    const endsIn = (version: Version, relationship: string) =>
+      version.of(relationship).filter((line) => RELATIONSHIP_ENDS.includes(this.parse(line).p)).sort();
+    return this.base.of(subject).some((line) => {
+      const { p, o } = this.parse(line);
+      return p === IRI.archRelationship && this.given[side].hasSubject(o) && !sameList(endsIn(this.given[side], o), endsIn(this.base, o));
+    });
+  }
+
+  /**
+   * Puts back the `arch:inView` of each concept that one side took out of a view with its last box or line there, if
+   * the merged model draws the concept in that view after all: the other side drew it there once more, or what the
+   * side took off is kept.
+   */
+  private presentWhatIsDrawn(): void {
+    for (const side of SIDES) {
+      const theirs = this.side[other(side)];
+      const drawn = new Set<string>(this.kept[side]);
+      for (const line of this.added[other(side)]) if (STANDS_FOR.has(predicateOf(line))) drawn.add(subjectOf(line));
+      for (const subject of drawn) {
+        for (const presence of this.presenceOf(theirs.of(subject))) {
+          if (!this.base.has(presence) || this.given[side].has(presence)) continue;
+          // If the other side draws the concept there and has no `arch:inView` for it, that was its own choice.
+          if (this.given[other(side)].has(presence) || !this.given[other(side)].hasSubject(subject)) this.merged.add(presence);
+        }
+      }
+    }
   }
 
   /** Record the deletions kept for now, with their lines in the merged model and on each side. */
@@ -1105,10 +1234,11 @@ class ThreeWay {
     const held = touching(this.merged);
     const given = { ours: touching(this.given.ours.lines), theirs: touching(this.given.theirs.lines) };
     const merged = new Version(this.merged);
+    const presences = this.presencesOnlyIn(deletions);
     deletions.forEach(({ deletedBy, subjects, scope }, i) => {
       const about = subjects.filter((s) => held[i].some((line) => subjectOf(line) === s));
       if (about.length === 0) return;
-      const keeping = new Set(held[i]);
+      const keeping = new Set([...held[i], ...presences[i]]);
       const deleting = new Set(given[deletedBy][i]);
       // What the other side only re-pointed at something in the scope stays when that is deleted, and goes back to
       // where the deleting side has it: a note that was moved into the deleted overlay, a line or a relationship that
@@ -1116,12 +1246,22 @@ class ThreeWay {
       for (const line of held[i]) {
         const { s, p, refs } = this.parse(line);
         if (scope.has(s) || !refs.some((n) => scope.has(n)) || this.given[deletedBy].has(line)) continue;
-        for (const unit of PLACE.has(p) ? [{ kind: 'ends', subject: s } as const] : this.unitsOf(line)) {
+        const units: Unit[] = PLACE.has(p)
+          ? [{ kind: 'ends', subject: s }]
+          : p === IRI.referencesView
+            ? [{ kind: 'value', subject: s, predicate: p }]
+            : this.unitsOf(line);
+        for (const unit of units) {
           for (const now of this.wholeOf(unit, merged)) keeping.add(now);
           for (const before of this.wholeOf(unit, this.given[deletedBy])) {
             // A node goes back into the node it was drawn inside only if the merged model still has that one.
             const container = this.parse(before).p === IRI.inNode ? this.parse(before).o : undefined;
             if (!container || merged.hasSubject(container)) deleting.add(before);
+          }
+          // A reference that opens its former view again: that view is presented again where the reference is drawn.
+          if (p !== IRI.referencesView) continue;
+          for (const presence of this.presenceOf(this.given[deletedBy].of(s))) {
+            if (this.given[deletedBy].has(presence) && !merged.has(presence)) deleting.add(presence);
           }
         }
       }
@@ -1134,6 +1274,30 @@ class ThreeWay {
         options: deletedBy === 'ours' ? { ours: lists.deleted, theirs: lists.kept } : { ours: lists.kept, theirs: lists.deleted },
       });
     });
+  }
+
+  /**
+   * Returns, for each deletion, the `arch:inView` lines of the merged model that go if the deletion stands: those of
+   * which everything that is drawn for them is in the deletion's scope, and that the deleting side does not have.
+   */
+  private presencesOnlyIn(deletions: readonly PendingDeletion[]): string[][] {
+    const found = deletions.map(({ deletedBy, scope }) => {
+      const kept = this.side[other(deletedBy)];
+      const lines = [...scope].flatMap((s) => this.presenceOf(kept.of(s).filter((line) => this.merged.has(line))));
+      return [...new Set(lines)].filter((line) => this.merged.has(line) && !this.given[deletedBy].has(line));
+    });
+    const asked = new Set(found.flat());
+    if (asked.size === 0) return found;
+    const concepts = new Set([...asked].map(subjectOf));
+    const drawnFor = new Map<string, string[]>();
+    for (const line of this.merged) {
+      if (!STANDS_FOR.has(predicateOf(line))) continue;
+      const { s, o } = this.parse(line);
+      if (!concepts.has(o)) continue;
+      const about = SIDES.flatMap((side) => this.side[side].of(s)).filter((l) => this.merged.has(l));
+      for (const presence of new Set(this.presenceOf(about))) if (asked.has(presence)) push(drawnFor, presence, s);
+    }
+    return found.map((lines, i) => lines.filter((line) => drawnFor.get(line)?.every((s) => deletions[i].scope.has(s))));
   }
 
   /** Returns the lines of `version` that say where something drawn belongs (`PLACE`), sorted. */
@@ -1355,9 +1519,7 @@ class ThreeWay {
       for (const line of this.added[side]) {
         const { s, p, refs } = this.parse(line);
         const reach = scope.has(s)
-          ? OWNS.has(p)
-            ? refs.filter((r) => isNew(r) && !scope.has(r))
-            : []
+          ? this.partsIn(line).filter((r) => isNew(r) && !scope.has(r))
           : (LINK_ENDS.has(p) || p === IRI.styleFor) && isNew(s) && refs.some((r) => scope.has(r))
             ? [s]
             : [];
