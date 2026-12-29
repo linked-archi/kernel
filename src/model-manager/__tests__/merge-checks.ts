@@ -1,17 +1,32 @@
 /**
- * Checks that the tests of the three-way merge share, for models whose
- * relationships share a plain triple (KReq 4.2, KD-50).
+ * Checks that the tests of the three-way merge share.
  *
- * A model has a plain triple exactly while one of its relationships reifies it.
- * So a relationship without its plain triple is a fault, and so is a plain
- * triple that no relationship reifies. A merge can also leave a relationship
- * with a line missing, or with one line from each side, so the first check
- * counts the lines that a relationship is written with as well.
+ * `relationshipFaults` is for models whose relationships share a plain triple
+ * (KReq 4.2, KD-50). A model has a plain triple exactly while one of its
+ * relationships reifies it. So a relationship without its plain triple is a
+ * fault, and so is a plain triple that no relationship reifies. A merge can
+ * also leave a relationship with a line missing, or with one line from each
+ * side, so the check counts the lines that a relationship is written with as
+ * well.
+ *
+ * `drawnFaults` and `placeFaults` are for what a model's diagrams draw: notes,
+ * lines and highlights, in an overlay or not (KReq 4.28).
+ *
+ * `mergedBothWays` and `answeredEveryWay` check what has to hold for every
+ * merge, whichever side is ours and in whatever order its conflicts are
+ * answered.
  */
 
 import { expect } from 'vitest';
 import { indexLines } from '../../rdf-engine/model-units.js';
-import { applyChoice, settleSharedTriples, type MergeConflict, type MergeResult, type MergeSide } from '../model-merge.js';
+import {
+  applyChoice,
+  mergeSnapshots,
+  settleSharedTriples,
+  type MergeConflict,
+  type MergeResult,
+  type MergeSide,
+} from '../model-merge.js';
 import { parseLine } from '../snapshot-lines.js';
 import { IRI } from '../vocabulary.js';
 
@@ -85,12 +100,157 @@ export function relationshipFaults(lines: readonly string[], classes: Readonly<R
   return faults;
 }
 
+/** A model's lines by subject. Terms are as the lines write them: `<https://example.org/shop/billing>`. */
+class Subjects {
+  private readonly bySubject = new Map<string, Array<{ p: string; o: string }>>();
+
+  constructor(lines: readonly string[]) {
+    for (const { s, p, o } of lines.map(parseLine)) {
+      const own = this.bySubject.get(s);
+      if (own) own.push({ p, o });
+      else this.bySubject.set(s, [{ p, o }]);
+    }
+  }
+
+  all(): Iterable<[string, ReadonlyArray<{ p: string; o: string }>]> {
+    return this.bySubject;
+  }
+
+  has(subject: string): boolean {
+    return this.bySubject.has(subject);
+  }
+
+  values(subject: string, predicate: string): string[] {
+    return (this.bySubject.get(subject) ?? []).filter((l) => l.p === predicate).map((l) => l.o);
+  }
+
+  isA(subject: string, type: string): boolean {
+    return this.values(subject, IRI.rdfType).includes(`<${type}>`);
+  }
+
+  /** The nodes and lines that a diagram line leads from and to. */
+  ends(line: string): string[] {
+    return [...this.values(line, IRI.visSource), ...this.values(line, IRI.visTarget)];
+  }
+}
+
+/** The predicates by which something drawn, or a relationship, names another subject of the model. */
+const NAMING = new Set<string>([
+  IRI.visView,
+  IRI.archElement,
+  IRI.archRelationship,
+  IRI.visSource,
+  IRI.visTarget,
+  IRI.inNode,
+  IRI.inOverlay,
+  IRI.styleFor,
+  IRI.visStyle,
+  IRI.basedOn,
+  IRI.visLabel,
+  IRI.points,
+  IRI.rdfFirst,
+  IRI.rdfRest,
+  IRI.source,
+  IRI.target,
+]);
+
+/**
+ * Returns what is wrong with the things that a model's diagrams draw, one
+ * sentence for each fault. Returns an empty list for a model that is right.
+ *
+ * - Whatever is named is in the model, such as the ends of a line, the overlay
+ *   that a note is in, or the box that a highlight is laid over.
+ * - Nothing is left in pieces. Everything has a type, except the cells of a
+ *   route. A route's cells and points belong to a line. A look belongs to a
+ *   node or a line or to a style set, or it is the highlight of an overlay.
+ * - Nothing is in more than one overlay, and a line has two ends.
+ *
+ * @param lines The model, as N-Triples lines.
+ */
+export function drawnFaults(lines: readonly string[]): string[] {
+  const model = new Subjects(lines);
+  const partsOfRoutes = new Set<string>();
+  const looks = new Set<string>();
+  for (const [, own] of model.all()) {
+    for (const { p, o } of own) {
+      if (p === IRI.points || p === IRI.rdfFirst || p === IRI.rdfRest) partsOfRoutes.add(o);
+      if (p === IRI.visStyle) looks.add(o);
+    }
+  }
+  const faults: string[] = [];
+  for (const [subject, own] of model.all()) {
+    for (const { p, o } of own) {
+      if (NAMING.has(p) && o !== `<${IRI.rdfNil}>` && !model.has(o)) faults.push(`${subject} names something that the model does not have: <${p}> ${o}`);
+    }
+    const isCell = own.some((l) => l.p === IRI.rdfRest);
+    if (!isCell && model.values(subject, IRI.rdfType).length === 0) faults.push(`${subject} has no type`);
+    if ((isCell || model.isA(subject, IRI.Point)) && !partsOfRoutes.has(subject)) faults.push(`${subject} is a part of a route that no line has`);
+    const overlays = model.values(subject, IRI.inOverlay);
+    if (overlays.length > 1) faults.push(`${subject} is in ${overlays.length} overlays`);
+    if (model.isA(subject, IRI.Link) && model.ends(subject).length !== 2) faults.push(`${subject} is a line with ${model.ends(subject).length} ends`);
+    if (model.isA(subject, IRI.Style) && !looks.has(subject) && model.values(subject, IRI.inStyleSet).length === 0) {
+      if (overlays.length === 0 || model.values(subject, IRI.styleFor).length !== 1) faults.push(`${subject} is a look that nothing has`);
+    }
+  }
+  return faults.sort();
+}
+
+/**
+ * Returns what a model draws in the wrong overlay, one sentence for each fault:
+ * a line that is not in the overlay that one of its ends is in, and a node that
+ * is not in the same overlay as the node that it is drawn inside.
+ *
+ * `drawnFaults` leaves these out, because a merge without any conflict can end
+ * so. One side draws a line from a note, and the other side moves the note to
+ * another overlay. The line then stays in the first overlay.
+ *
+ * @param lines The model, as N-Triples lines.
+ */
+export function placeFaults(lines: readonly string[]): string[] {
+  const model = new Subjects(lines);
+  const overlayOf = (subject: string): string | undefined => model.values(subject, IRI.inOverlay)[0];
+  const faults: string[] = [];
+  for (const [subject] of model.all()) {
+    for (const end of model.ends(subject)) {
+      if (overlayOf(end) && overlayOf(end) !== overlayOf(subject)) faults.push(`${subject} is not in the overlay that its end is in: ${end}`);
+    }
+    for (const container of model.values(subject, IRI.inNode)) {
+      if (overlayOf(container) !== overlayOf(subject)) faults.push(`${subject} is not in the overlay of the node that it is drawn inside: ${container}`);
+    }
+  }
+  return faults.sort();
+}
+
+/**
+ * Merges two versions of `base`. Checks that the merge with the sides swapped
+ * gives the same model and the same conflicts, seen from the other side.
+ */
+export function mergedBothWays(
+  base: readonly string[],
+  ours: readonly string[],
+  theirs: readonly string[],
+  options?: Parameters<typeof mergeSnapshots>[3],
+): MergeResult {
+  const result = mergeSnapshots(base, ours, theirs, options);
+  const swapped = mergeSnapshots(base, theirs, ours, options);
+  const mirrored = swapped.conflicts.map((c) => ({
+    ...c,
+    ...(c.deletedBy ? { deletedBy: c.deletedBy === 'ours' ? 'theirs' : 'ours' } : {}),
+    options: { ours: c.options.theirs, theirs: c.options.ours },
+  }));
+  const sorted = (conflicts: readonly unknown[]) => conflicts.map((c) => JSON.stringify(c)).sort();
+  expect(swapped.merged).toEqual(result.merged);
+  expect(sorted(mirrored)).toEqual(sorted(result.conflicts));
+  return result;
+}
+
 /**
  * Returns a function that answers the conflicts of a merge as a caller does
  * that keeps the model itself and does not call `applyChoice`. An editor's list
  * of conflicts works so: the lines that the conflict holds now and the chosen
  * side lacks go out, the lines that the chosen side has and the conflict does
- * not hold come in, and then the lines of `settleSharedTriples`.
+ * not hold come in, and then the lines of `settleSharedTriples`. A line that the
+ * answer to another conflict took away does not come in.
  *
  * The returned function answers conflict `index` with `side`, also when the
  * conflict has an answer already, and returns the model's lines, sorted.
@@ -100,8 +260,9 @@ function listsApplier(merged: readonly string[], conflicts: readonly MergeConfli
   const holds = conflicts.map((conflict) => conflict.held);
   return (index, side) => {
     const chosen = conflicts[index].options[side];
+    const takenAway = (line: string) => conflicts.some(({ held }, j) => j !== index && held.includes(line) && !holds[j].includes(line));
     for (const line of holds[index]) if (!chosen.includes(line)) model.delete(line);
-    for (const line of chosen) if (!holds[index].includes(line)) model.add(line);
+    for (const line of chosen) if (!holds[index].includes(line) && !takenAway(line)) model.add(line);
     holds[index] = chosen;
     const { add, remove } = settleSharedTriples(indexLines(model), conflicts[index]);
     for (const line of remove) model.delete(line);

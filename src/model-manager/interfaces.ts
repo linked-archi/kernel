@@ -426,18 +426,25 @@ export interface ViewManager {
    * lines that end on any of them, and the lines that end on those — a line moved out stays where its other end is
    * in the overlay. A node whose container does not move with it is drawn inside nothing afterwards.
    *
+   * `iri` may be a list of figures and lines, which are moved together. Two notes joined by a line go into another
+   * overlay only in one list: if one of them went alone, the line would have an end in each overlay. Either
+   * everything in the list goes into the overlay, or nothing changes.
+   *
    * Nothing changes for an element's placement, a reference or a relationship's line; for a figure that holds one
    * of them, moved into an overlay; for an IRI that is no overlay of the model; or where a line would have its
-   * ends in two overlays.
+   * ends in two overlays. If one figure or line of a list is of another view, nothing changes for any of them.
    */
-  setOverlay?(viewIri: string, iri: string, overlayIri: string | undefined): void;
+  setOverlay?(viewIri: string, iri: string | readonly string[], overlayIri: string | undefined): void;
   /** The quads {@link setOverlay} removes and adds, read before anything changes. */
-  setOverlayQuads?(viewIri: string, iri: string, overlayIri: string | undefined): { removed: Quad[]; added: Quad[] };
+  setOverlayQuads?(viewIri: string, iri: string | readonly string[], overlayIri: string | undefined): { removed: Quad[]; added: Quad[] };
   /**
    * Set how one of the model's overlays has a node or a link of the view look: a highlight (core-vis 0.13), a
    * style that names the overlay and what it is laid over (`arch-vis:styleFor`), and is none of that diagram
    * element's own styles. As {@link setAppearance}: a value sets it, `null` takes it away, and a style left saying
    * nothing goes. For every presentation context. `basedOn` may name a style set's style, and no other.
+   *
+   * A highlight of an overlay that the model does not have can be taken away, but not made or changed: nothing
+   * happens unless every change is `null`. Merging or editing a model's file as text can leave such a highlight.
    */
   setOverlayAppearance?(viewIri: string, iri: string, overlayIri: string, changes: AppearanceChanges): void;
   collectNodeQuads(viewIri: string, elementIri: string): Quad[];
