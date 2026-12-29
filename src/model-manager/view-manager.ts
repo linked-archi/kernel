@@ -714,17 +714,18 @@ export class OxigraphViewManager implements ViewManager {
 
   // ── Overlays (core-vis 0.13; KReq 4.28, KD-48) ─────────────────────────
 
-  setOverlay(viewIri: string, iri: string, overlayIri: string | undefined): void {
+  setOverlay(viewIri: string, iri: string | readonly string[], overlayIri: string | undefined): void {
     const { removed, added } = this.setOverlayQuads(viewIri, iri, overlayIri);
     this.remove(removed);
     if (added.length > 0) this.store.addQuads(added);
   }
 
-  setOverlayQuads(viewIri: string, iri: string, overlayIri: string | undefined): { removed: Quad[]; added: Quad[] } {
+  setOverlayQuads(viewIri: string, iri: string | readonly string[], overlayIri: string | undefined): { removed: Quad[]; added: Quad[] } {
     const unchanged = { removed: [], added: [] };
-    if (!this.objects(nn(iri), T.visView).includes(viewIri)) return unchanged;
+    const iris = typeof iri === 'string' ? [iri] : iri;
+    if (!iris.every((one) => this.objects(nn(one), T.visView).includes(viewIri))) return unchanged;
     if (overlayIri !== undefined && !this.isOverlay(overlayIri)) return unchanged;
-    return this.overlayMove([iri], overlayIri) ?? unchanged;
+    return this.overlayMove(iris, overlayIri) ?? unchanged;
   }
 
   setOverlayAppearance(viewIri: string, iri: string, overlayIri: string, changes: AppearanceChanges): void {
@@ -1115,10 +1116,10 @@ export class OxigraphViewManager implements ViewManager {
   /**
    * What putting the nodes and lines `start` in `overlay` — or, `undefined`, in none — changes, with what has to
    * go with them (core-vis-shapes 0.9.0): the nodes drawn inside a node moved, at any depth; the lines that end on
-   * what is moved, and on those. A line moved out of its overlay stays where another of its ends is still in one. A
-   * node whose container does not move with it is drawn inside nothing. `ends` gives a line's ends where they are
-   * about to change. `undefined` where it cannot be: something moved into an overlay may not be in one, or a line
-   * would have its ends in two.
+   * what is moved, and on those. A line moved out of its overlay stays where another of its ends is still in one,
+   * also a line of `start`. A node whose container does not move with it is drawn inside nothing. `ends` gives a
+   * line's ends where they are about to change. `undefined` where it cannot be: something moved into an overlay may
+   * not be in one, or a line would have its ends in two.
    */
   private overlayMove(
     start: readonly string[],
@@ -1137,17 +1138,19 @@ export class OxigraphViewManager implements ViewManager {
       if (overlay && !this.mayBeInOverlay(nn(iri))) return undefined;
       moved.add(iri);
       if (!isLine(iri)) for (const inside of this.read(null, T.inNode, nn(iri))) queue.push(inside.subject.value);
-      for (const line of linesAt(iri)) {
-        if (moved.has(line)) continue;
-        // Into an overlay, every line at it follows. Out of one, a line stays where another end keeps it in.
-        const kept = !overlay && endsOf(line).some((end) => !moved.has(end) && !queue.includes(end) && this.overlayOf(nn(end)) !== undefined);
-        if (!kept) queue.push(line);
-      }
+      queue.push(...linesAt(iri));
     }
     // No line with its ends in two overlays: an end that does not move is in this one, or in none.
     if (overlay) {
       for (const iri of moved) {
         if (isLine(iri) && endsOf(iri).some((end) => !moved.has(end) && ![undefined, overlay].includes(this.overlayOf(nn(end))))) return undefined;
+      }
+    }
+    // Out of an overlay, a line stays where an end that does not move is in one, and the lines that end on it stay too.
+    for (let again = !overlay; again; ) {
+      again = false;
+      for (const iri of moved) {
+        if (isLine(iri) && endsOf(iri).some((end) => !moved.has(end) && this.overlayOf(nn(end)) !== undefined)) again = moved.delete(iri);
       }
     }
     const removed: Quad[] = [];

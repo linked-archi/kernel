@@ -17,7 +17,7 @@ import { deleteOverlayChange, isOverlay, newOverlayChange, overlaysOf, renameOve
 import { OxigraphRelationshipManager } from '../relationship-manager.js';
 import { shortHash } from '../short-hash.js';
 import { newNamedStyleChange, newStyleSetChange } from '../style-sets.js';
-import { snapshotOf } from '../version-history.js';
+import { diffSnapshots, snapshotOf } from '../version-history.js';
 import { OxigraphViewManager } from '../view-manager.js';
 import { IRI, T, langLiteral, nn, quadKey, triple } from '../vocabulary.js';
 
@@ -347,6 +347,73 @@ describe('moving into an overlay and out of it', () => {
     // Back into the one its line is in.
     views.setOverlay(view, first, board);
     expect(objects(first, IRI.inOverlay)).toEqual([board]);
+  });
+
+  it('leaves a line in the overlay that one of its ends is in, also when the line itself is moved, with the lines that end on it', () => {
+    const first = note('First', board);
+    const second = note('Second', board, box(0, 500));
+    const between = views.addConnector(view, { sourceNodeIri: first, targetNodeIri: second })!;
+    const onThat = views.addConnector(view, { sourceNodeIri: crmNode, targetNodeIri: between })!;
+    const before = snapshot();
+    for (const lines of [between, onThat, [between, onThat]]) {
+      expect(views.setOverlayQuads(view, lines, undefined)).toEqual({ removed: [], added: [] });
+      views.setOverlay(view, lines, undefined);
+      expect(snapshot()).toEqual(before);
+    }
+    // With one of its notes, too: the other note is still in the overlay.
+    views.setOverlay(view, [onThat, between, first], undefined);
+    expect(subjectsOf(IRI.inOverlay, board).sort()).toEqual([second, between, onThat].sort());
+    views.setOverlay(view, [second], undefined);
+    expect(subjectsOf(IRI.inOverlay, board)).toEqual([]);
+  });
+
+  it('moves several things together, so that two notes joined by a line can go into another overlay', () => {
+    const first = note('First', board);
+    const second = note('Second', board, box(0, 500));
+    const stays = note('Stays', board, box(0, 800));
+    const between = views.addConnector(view, { sourceNodeIri: first, targetNodeIri: second })!;
+    const before = snapshot();
+    // One of them alone, the line would have an end in each overlay: nothing moves.
+    views.setOverlay(view, first, review);
+    views.setOverlay(view, [second], review);
+    expect(snapshot()).toEqual(before);
+
+    const { removed, added } = views.setOverlayQuads(view, [first, second], review);
+    views.setOverlay(view, [first, second], review);
+    expect(diffSnapshots(before, snapshot())).toEqual({ added: snapshotOf(added), removed: snapshotOf(removed) });
+    expect(subjectsOf(IRI.inOverlay, review).sort()).toEqual([first, second, between].sort());
+    expect(subjectsOf(IRI.inOverlay, board)).toEqual([stays]);
+    // In the other order as well, and out of the overlay together.
+    views.setOverlay(view, [second, first], board);
+    expect(snapshot()).toEqual(before);
+    views.setOverlay(view, [first, second], undefined);
+    expect(subjectsOf(IRI.inOverlay, board)).toEqual([stays]);
+  });
+
+  it('moves all of several things or none of them', () => {
+    const first = note('First', board);
+    const second = note('Second', board, box(0, 500));
+    const stays = note('Stays', board, box(0, 800));
+    views.addConnector(view, { sourceNodeIri: second, targetNodeIri: stays });
+    const other = views.createView('Diagram', undefined, { modelIri: MODEL, label: 'Billing' }).value;
+    const inOther = views.addFigure(other, { kind: 'note', text: 'Out of scope', bounds: box(0, 0) });
+    const before = snapshot();
+    const refused = [
+      // A line leads from the second to a note that stays: it would have an end in each overlay.
+      [first, second],
+      // What stands for a model concept is in no overlay.
+      [first, crmNode],
+      [first, line],
+      // A note of another view, and what is in no view at all.
+      [first, inOther],
+      [first, crm],
+      [],
+    ];
+    for (const several of refused) {
+      expect(views.setOverlayQuads(view, several, review)).toEqual({ removed: [], added: [] });
+      views.setOverlay(view, several, review);
+    }
+    expect(snapshot()).toEqual(before);
   });
 
   it('draws a node inside nothing once its container stays behind', () => {
