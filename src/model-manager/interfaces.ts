@@ -442,6 +442,9 @@ export interface ViewManager {
    * style that names the overlay and what it is laid over (`arch-vis:styleFor`), and is none of that diagram
    * element's own styles. As {@link setAppearance}: a value sets it, `null` takes it away, and a style left saying
    * nothing goes. For every presentation context. `basedOn` may name a style set's style, and no other.
+   *
+   * A highlight of an overlay that the model does not have can be taken away, but not made or changed: nothing
+   * happens unless every change is `null`. Merging or editing a model's file as text can leave such a highlight.
    */
   setOverlayAppearance?(viewIri: string, iri: string, overlayIri: string, changes: AppearanceChanges): void;
   collectNodeQuads(viewIri: string, elementIri: string): Quad[];

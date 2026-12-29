@@ -733,9 +733,10 @@ export class OxigraphViewManager implements ViewManager {
     // A node or a link of this view, named by its own IRI, and one of the model's overlays.
     if (!this.objects(subject, T.visView).includes(viewIri)) return;
     if (!this.readNode(subject) && !this.objects(subject, T.rdfType).includes(IRI.Link)) return;
-    if (!this.isOverlay(overlayIri)) return;
     const keys = STYLE_KEYS.filter((key) => changes[key] !== undefined);
     if (keys.length === 0) return;
+    // A highlight of an overlay that the model does not have can only be taken away.
+    if (!this.isOverlay(overlayIri) && keys.some((key) => changes[key] !== null)) return;
     // The overlay's style laid over it — one another tool wrote keeps its name — else named after both:
     // `{subject}-highlight-{hash}` (DD-41's part of a shape, keyed as a presentation context's style is).
     const found = this.laidOver(subject)

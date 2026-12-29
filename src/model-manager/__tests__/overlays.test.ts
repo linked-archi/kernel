@@ -490,6 +490,20 @@ describe('a highlight: the style an overlay lays over a node or a line', () => {
     expect(snapshot()).toEqual(before);
   });
 
+  it('can be taken away, but neither made nor changed, when the model does not have its overlay', () => {
+    // Git's own merge can leave a highlight so, when one branch deleted the overlay.
+    views.setOverlayAppearance(view, crmNode, board, { fillColor: '#ffd600', lineWidth: 3 });
+    store.removeQuads(store.getQuads(nn(board)));
+    const before = snapshot();
+    views.setOverlayAppearance(view, crmNode, board, { fillColor: '#d93025' });
+    views.setOverlayAppearance(view, crmNode, board, { fillColor: '#d93025', lineWidth: null });
+    views.setOverlayAppearance(view, billingNode, board, { fillColor: '#ffd600' });
+    expect(snapshot()).toEqual(before);
+    views.setOverlayAppearance(view, crmNode, board, { fillColor: null, lineWidth: null });
+    expect(store.getQuads(nn(highlight(crmNode, board)))).toEqual([]);
+    expect(store.getQuads(null, T.styleFor, null)).toEqual([]);
+  });
+
   it('keeps the name another tool gave it', () => {
     const theirs = `${NS}looks/crm-for-the-board`;
     store.addQuads([
