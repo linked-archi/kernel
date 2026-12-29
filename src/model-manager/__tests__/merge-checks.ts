@@ -10,7 +10,10 @@
  * well.
  *
  * `drawnFaults` and `placeFaults` are for what a model's diagrams draw: notes,
- * lines and highlights, in an overlay or not (KReq 4.28).
+ * lines and highlights, in an overlay or not (KReq 4.28). `presenceFaults` is
+ * for what a view says it presents. `partFaults` is for the resources that
+ * belong to an element: its custom properties, its further names, its pictures
+ * and its own looks.
  *
  * `mergedBothWays` and `answeredEveryWay` check what has to hold for every
  * merge, whichever side is ours and in whatever order its conflicts are
@@ -27,6 +30,7 @@ import {
   type MergeResult,
   type MergeSide,
 } from '../model-merge.js';
+import { CUSTOM_PROPERTY, MONETARY_AMOUNT, PAIR_VALUE, PROPERTY_VALUE } from '../custom-properties.js';
 import { parseLine } from '../snapshot-lines.js';
 import { IRI } from '../vocabulary.js';
 
@@ -144,7 +148,9 @@ const NAMING = new Set<string>([
   IRI.inNode,
   IRI.inOverlay,
   IRI.styleFor,
+  IRI.referencesView,
   IRI.visStyle,
+  IRI.conceptStyle,
   IRI.basedOn,
   IRI.visLabel,
   IRI.points,
@@ -162,7 +168,8 @@ const NAMING = new Set<string>([
  *   that a note is in, or the box that a highlight is laid over.
  * - Nothing is left in pieces. Everything has a type, except the cells of a
  *   route. A route's cells and points belong to a line. A look belongs to a
- *   node or a line or to a style set, or it is the highlight of an overlay.
+ *   node, a line or a concept or to a style set, or it is the highlight of an
+ *   overlay.
  * - Nothing is in more than one overlay, and a line has two ends.
  *
  * @param lines The model, as N-Triples lines.
@@ -174,7 +181,7 @@ export function drawnFaults(lines: readonly string[]): string[] {
   for (const [, own] of model.all()) {
     for (const { p, o } of own) {
       if (p === IRI.points || p === IRI.rdfFirst || p === IRI.rdfRest) partsOfRoutes.add(o);
-      if (p === IRI.visStyle) looks.add(o);
+      if (p === IRI.visStyle || p === IRI.conceptStyle) looks.add(o);
     }
   }
   const faults: string[] = [];
@@ -219,6 +226,73 @@ export function placeFaults(lines: readonly string[]): string[] {
     }
   }
   return faults.sort();
+}
+
+/** The predicates by which a subject has a part of its own, and the class of the part. */
+const PARTS: ReadonlyArray<{ via: string; type: string }> = [
+  { via: CUSTOM_PROPERTY, type: PROPERTY_VALUE },
+  { via: PAIR_VALUE, type: MONETARY_AMOUNT },
+  { via: IRI.skosxlAltLabel, type: IRI.skosxlLabel },
+  { via: IRI.prefVisNotation, type: IRI.ImageObject },
+  { via: IRI.altVisNotation, type: IRI.ImageObject },
+  { via: IRI.labelExpression, type: IRI.LabelExpression },
+];
+
+/**
+ * Returns what is wrong with the parts of a model's elements and boxes, one
+ * sentence for each fault: a part that belongs to nothing, a part that is named
+ * and is not in the model, and a part without a class. The parts are custom
+ * properties and amounts, further names, pictures and label expressions. A look
+ * that belongs to nothing is left to `drawnFaults`.
+ *
+ * It takes every IRI that these predicates name for a part, so the models may
+ * not have a property whose value is a link, or a picture that is named by its
+ * address alone.
+ *
+ * @param lines The model, as N-Triples lines.
+ */
+export function partFaults(lines: readonly string[]): string[] {
+  const model = new Subjects(lines);
+  const named = new Set<string>();
+  const faults: string[] = [];
+  for (const [subject, own] of model.all()) {
+    for (const { p, o } of own) {
+      if (o.startsWith('"') || (p !== IRI.conceptStyle && !PARTS.some(({ via }) => via === p))) continue;
+      named.add(o);
+      if (model.values(o, IRI.rdfType).length === 0) faults.push(`${subject} has a part that the model does not have: <${p}> ${o}`);
+      if (model.values(subject, IRI.rdfType).length === 0) faults.push(`${subject} has a part and no type`);
+    }
+  }
+  for (const [subject] of model.all()) {
+    if (!named.has(subject) && PARTS.some(({ type }) => model.isA(subject, type))) faults.push(`${subject} is a part that nothing has`);
+  }
+  return faults.sort();
+}
+
+/** The predicates by which something drawn stands for a concept: an element, a relationship or another view. */
+const STANDS_FOR: readonly string[] = [IRI.archElement, IRI.archRelationship, IRI.referencesView];
+
+/**
+ * Returns where a model's `arch:inView` differs from what its views draw, one
+ * sentence for each fault: a concept that a view draws and does not present, and
+ * a concept that a view presents and does not draw. A catalog or a matrix
+ * presents concepts without drawing them, so every view has to be a diagram.
+ *
+ * @param lines The model, as N-Triples lines.
+ */
+export function presenceFaults(lines: readonly string[]): string[] {
+  const model = new Subjects(lines);
+  const drawn = new Set<string>();
+  for (const [subject] of model.all()) {
+    for (const concept of STANDS_FOR.flatMap((p) => model.values(subject, p))) {
+      for (const view of model.values(subject, IRI.visView)) if (concept !== view) drawn.add(`${concept} <${IRI.inView}> ${view} .`);
+    }
+  }
+  const presented = new Set(lines.filter((line) => parseLine(line).p === IRI.inView));
+  return [
+    ...[...drawn].filter((line) => !presented.has(line)).map((line) => `the view draws this and does not present it: ${line}`),
+    ...[...presented].filter((line) => !drawn.has(line)).map((line) => `the view presents this and does not draw it: ${line}`),
+  ].sort();
 }
 
 /**
