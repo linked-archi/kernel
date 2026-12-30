@@ -355,10 +355,15 @@ export class EditProvenance {
     return this.store.getQuads(subject, predicate ? nn(predicate) : null, (object ?? null) as NamedNode | null, MODEL);
   }
 
+  /**
+   * Removes and adds statements, except those that are in both lists: they stay as they are. An import changes thousands
+   * of concepts in one edit, so each statement is looked up in a set and not searched for in the other list.
+   */
   private write(remove: Quad[], add: Quad[]): void {
-    const keys = new Set(add.map(key));
-    const stale = remove.filter((q) => !keys.has(key(q)));
-    const fresh = add.filter((q) => !remove.some((r) => key(r) === key(q)));
+    const added = new Set(add.map(key));
+    const removed = new Set(remove.map(key));
+    const stale = remove.filter((q) => !added.has(key(q)));
+    const fresh = add.filter((q) => !removed.has(key(q)));
     if (stale.length > 0) this.store.removeQuads(stale);
     if (fresh.length > 0) this.store.addQuads(fresh);
   }
